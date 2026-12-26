@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Phone enrollment and return across real Forge restarts on scratch TLS."""
+import errno
 import http.client
 import json
 import os
@@ -408,24 +409,45 @@ runpy.run_path('bin/spark', run_name='__main__')
         record.write_text(local)
         self.assertEqual(self.owner("status")["scope"], "local")
 
+    def start_guide(self):
+        # A parallel suite can take the second port before Forge binds it.
+        # Page health alone does not mean the guide is listening.
+        log = self.state / "forge.log"
+        for _ in range(12):
+            # Keep rejected first ports bound: macOS can immediately
+            # hand the same port back when its neighbour is busy.
+            first = socket.socket()
+            self.addCleanup(first.close)
+            first.bind(("127.0.0.1", 0))
+            self.port = first.getsockname()[1]
+            if self.port == 65535:
+                continue
+            with socket.socket() as second:
+                try:
+                    second.bind(("127.0.0.1", self.port + 1))
+                except OSError as e:
+                    if e.errno != errno.EADDRINUSE:
+                        raise
+                    continue
+            self.url = "https://127.0.0.1:%d" % self.port
+            self.env["SPARK_FORGE_PORT"] = str(self.port)
+            offset = log.stat().st_size if log.exists() else 0
+            first.close()
+            self.start()
+            scope = self.owner("status")["scope"]
+            if scope == "local":
+                return
+            self.assertEqual(scope, "guide")
+            self.stop(self.proc)  # flush this launch's log before checking it
+            collision = b" warning: root listener: [Errno %d]" % errno.EADDRINUSE
+            if collision not in log.read_bytes()[offset:]:
+                self.fail("guide unavailable without a recorded port conflict")
+        self.fail("no pair of local ports")
+
     def test_guide(self):
         """The QR and both owner labels agree with the actual guide and login."""
         from spark import qr
         self.stop(self.proc)
-        # The supplied pair needs one socket, own mode needs two adjacent ones.
-        for _ in range(12):
-            with socket.socket() as first, socket.socket() as second:
-                first.bind(("127.0.0.1", 0))
-                self.port = first.getsockname()[1]
-                try:
-                    second.bind(("127.0.0.1", self.port + 1))
-                except (OSError, OverflowError):
-                    continue
-                break
-        else:
-            self.fail("no pair of local ports")
-        self.url = "https://127.0.0.1:%d" % self.port
-        self.env["SPARK_FORGE_PORT"] = str(self.port)
         for key in ("SPARK_FORGE_CERT", "SPARK_FORGE_KEY", "SPARK_CA_FILE"):
             self.env.pop(key)
         # Match the Forge TLS fixture. The certificate label belongs to
@@ -442,7 +464,7 @@ runpy.run_path('bin/spark', run_name='__main__')
         setup = subprocess.run(SPARK + ["serve", "https", "own"], env=self.env, capture_output=True)
         self.assertEqual(setup.returncode, 0, (setup.stdout + setup.stderr)[-500:])
         self.ctx = ssl.create_default_context(cafile=str(self.state / "https/root.crt"))
-        self.start()
+        self.start_guide()
         invite = self.owner("invite")
         guide = "http://127.0.0.1:%d/" % (self.port + 1)
         self.assertEqual(invite["link"], guide)
