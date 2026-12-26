@@ -404,8 +404,19 @@ runpy.run_path('bin/spark', run_name='__main__')
         self.env["SPARK_FORGE_PORT"] = str(self.port)
         for key in ("SPARK_FORGE_CERT", "SPARK_FORGE_KEY", "SPARK_CA_FILE"):
             self.env.pop(key)
-        subprocess.run(SPARK + ["serve", "https", "own"], env=self.env, check=True,
-                       stdout=subprocess.DEVNULL)
+        # Match the Forge TLS fixture. The certificate label belongs to
+        # the disposable account and no host service is queried or changed.
+        bins = self.home / "bin"
+        bins.mkdir()
+        for name in ("launchctl", "systemctl"):
+            tool = bins / name
+            tool.write_text("#!/bin/sh\nexit 1\n")
+            tool.chmod(0o755)
+        self.env.update(smoke.init_env(str(self.home)), SITE_NAME="fixture", LANG="C.UTF-8",
+                        SHELL="/bin/bash", PATH=str(bins) + os.pathsep + self.env["PATH"])
+        (self.state / "serve-url").write_text(self.env.pop("SPARK_BASE_URL") + "\n")
+        setup = subprocess.run(SPARK + ["serve", "https", "own"], env=self.env, capture_output=True)
+        self.assertEqual(setup.returncode, 0, (setup.stdout + setup.stderr)[-500:])
         self.ctx = ssl.create_default_context(cafile=str(self.state / "https/root.crt"))
         self.start()
         invite = self.owner("invite")
