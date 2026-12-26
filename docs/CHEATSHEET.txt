@@ -115,13 +115,14 @@ THE SERVER AND OTHER MACHINES
   spark serve                     what answers, the models, the page
   spark serve on | off [--force]  start or stop the engine and the page
   spark serve boot [on|off]       start spark at every boot: always on, headless
+  spark serve boot --confirm       review the request from page settings
   spark serve share [on|off]      one model for the group here (Linux)
                                   off rotates the managed engine key
   spark serve --login             the page's address and admin login
   spark serve --login --new       a new admin token. Old logins end
   spark serve --audit [N]         what the admin did
   spark serve https               the page's certificate, who must trust it
-  spark serve https network       approved Wi-Fi: status, add or pause
+  spark serve https --wifi       approved Wi-Fi: status, add or pause
   spark serve https CERT KEY      serve the page with your pair (--name HOST)
   spark serve https own | off     a pair of this machine's; or plain http again
   spark user [list]               the users here

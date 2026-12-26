@@ -101,6 +101,7 @@ class Phones(unittest.TestCase):
         self.call("/api/phone", claim, expect=409)
         self.call("/api/phones", {"action": "list"}, first, 403)
         self.call("/api/user/token", {}, first, 403)
+        self.call("/api/phones", dict(action="power-request", choice="on"), first, 403)
         self.call("/api/threads", {"id": "old-chat"}, first, 201)
         self.call("/api/threads/old-chat/append", {"role": "user", "text": "sample"}, first)
         self.stop(self.proc)
@@ -224,13 +225,65 @@ sys.exit(forgeserve.cmd_foreground([]))
 
     def test_network_pause(self):
         self.stop(self.proc)
-        p = subprocess.run(SPARK + ["serve", "https", "network", "pause"], env=self.env,
+        p = subprocess.run(SPARK + ["serve", "https", "--wifi", "pause"], env=self.env,
                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
         self.assertEqual(p.returncode, 0, p.stdout)
         self.start()
         self.call("/api/phones", dict(action="invite", name="guest"), self.admin, 409)
         self.assertNotIn("SPARK_FORGE_NETWORKS", json.dumps(self.call("/api/config", headers=self.admin)))
         self.assertFalse(self.owner("status")["active"])
+
+    def test_power_confirmation(self):
+        """Use the production CLI, a simulated manager and no real apply."""
+        import pty
+        import select
+        self.stop(self.proc)
+        shim = """
+import sys, runpy
+sys.path.insert(0, 'lib')
+from spark import site
+site.power_supported = lambda: True
+sys.argv[0] = 'bin/spark'
+runpy.run_path('bin/spark', run_name='__main__')
+"""
+        cmd = [sys.executable, "-c", shim]
+        self.proc = subprocess.Popen(cmd + ["forge", "--foreground"], env=self.env, cwd=ROOT,
+                                     stdout=subprocess.DEVNULL)
+        self.addCleanup(self.stop, self.proc)
+        for _ in range(100):
+            try:
+                self.call("/api/health")
+                break
+            except OSError:
+                time.sleep(.1)
+        path = self.home / ".config/spark/site.env"
+        a = self.owner("power-request", choice="on")
+        self.assertFalse(path.exists())
+        self.owner("power-request", choice="off")
+        self.call("/api/phones", dict(action="power-cancel", id=a["id"]), self.admin, 409)
+        self.assertEqual(self.owner("power-review")["choice"], "off")
+
+        def approve(answer):
+            self.owner("power-request", choice="on")
+            master, slave = pty.openpty()
+            self.addCleanup(os.close, master)
+            self.addCleanup(os.close, slave)
+            p = subprocess.Popen(cmd + ["serve", "boot", "--confirm"], env=self.env, cwd=ROOT,
+                                 stdin=slave, stdout=slave, stderr=slave)
+            self.addCleanup(self.stop, p)
+            buf = b""
+            while b"yes/NO" not in buf:
+                self.assertTrue(select.select([master], [], [], 8)[0])
+                buf += os.read(master, 1024)
+            self.assertIn(b"bag", buf)
+            os.write(master, answer)
+            return p.wait(timeout=10)
+
+        self.assertNotEqual(approve(b"n\n"), 0)
+        self.assertFalse(path.exists())
+        self.assertEqual(approve(b"y\n"), 0)
+        self.assertIn("SITE_HEADLESS=yes", path.read_text())
+        self.call("/api/phones", dict(action="power-review"), self.admin, 409)
 
     def test_terminal(self):
         import pty
@@ -268,6 +321,64 @@ sys.exit(forgeserve.cmd_foreground([]))
         self.start()
         self.call("/api/phone", dict(action="poll", ticket=ticket), expect=409)
         self.assertFalse((self.state / "users/guest").exists())
+
+
+@unittest.skipUnless(sys.platform.startswith("linux"), "Linux systemd rows")
+class Power(unittest.TestCase):
+    def test_restore(self):
+        """Run the bootstrap power rows in a disposable tree, no sudo."""
+        with tempfile.TemporaryDirectory() as temp:
+            base = Path(temp)
+            system = base / "system"
+            system.mkdir()
+            lid = base / "logind.conf.d/spark.conf"
+            script = (ROOT / "bootstrap.sh").read_text()
+            rows = script[script.index("power_mark() {"):script.index("root_pending() {")]
+            rows = rows.replace("/etc/systemd", '"$HOME"')
+            funcs = script[script.index("todo=0 "):script.index("as_root() {")]
+            made = script[script.index("made() {"):script.index("power_mark() {")]
+            shell = funcs + made + rows + """
+set -eu
+MODE=apply
+VERBOSE=1
+SPARK_STATE_DIR=$HOME
+SPARK_HEADLESS_UNDO=1
+is_wsl() { return 1; }
+as_root() { "$@"; }
+systemctl() {
+    case "$1" in
+        mask) ln -s /dev/null "$HOME/system/$2" ;;
+        unmask) unlink "$HOME/system/$2" ;;
+        is-enabled) if [ -L "$HOME/system/$2" ]; then echo masked; else echo static; fi ;;
+        kill) : ;;
+        *) exit 1 ;;
+    esac
+}
+headless=$1
+power_rows
+"""
+
+            def apply(mode):
+                return subprocess.run(["sh", "-c", shell, "test", mode], check=True,
+                                      env={"HOME": temp, "PATH": "/bin:/usr/bin"}, capture_output=True).stdout
+
+            (system / "suspend.target").symlink_to("/dev/null")
+            apply("1")
+            self.assertTrue(lid.is_file())
+            self.assertEqual(len(list(system.iterdir())), 4)
+            apply("1")
+            applied = system / "sleep.target"
+            applied.rename(system / "saved")
+            applied.symlink_to("/dev/null")
+            apply("0")
+            self.assertFalse(lid.exists())
+            self.assertTrue(applied.is_symlink())
+            self.assertTrue((system / "suspend.target").is_symlink())
+            self.assertFalse((system / "hibernate.target").is_symlink())
+            lid.write_text("other policy\n")
+            apply("1")
+            apply("0")
+            self.assertEqual(lid.read_text(), "other policy\n")
 
 
 class Network(unittest.TestCase):

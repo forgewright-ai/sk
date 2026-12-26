@@ -269,6 +269,7 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
 HEADLESS_USAGE = """%s serve boot -- keep this machine on and answering
 
   spark serve boot        what is set, and what is in effect
+  spark serve boot --confirm    review the choice from page settings here
   spark serve boot on     up from boot, nobody logged in, never asleep
   spark serve boot off    up only while you are logged in
 """ % MARK
@@ -359,6 +360,43 @@ def headless_facts(cfg):
     return facts
 
 
+def power_supported():
+    return not IS_MAC and not is_wsl() and init_shape() == "systemd" and os.path.isdir("/run/systemd/system")
+
+
+def power_status(cfg):
+    """Facts for the owner. A saved preference is separate from each
+    observation. Unknown is not a successful on or off receipt."""
+    from . import engine, run
+    info = {"supported": power_supported(), "requested": cfg.headless}
+    if not info["supported"]:
+        return info
+    rc, value = run(["loginctl", "show-user", pwd.getpwuid(os.getuid()).pw_name,
+                     "-p", "Linger", "--value"], timeout=3)
+    info["linger"] = {"yes": True, "no": False}.get(value.strip()) if rc == 0 else None
+    for unit in ("serve", "forge"):
+        state, pid = engine.unit_state(cfg, unit)
+        rc, value, _ = engine.sysctl(["is-enabled", engine.unit_name(unit)], timeout=3)
+        info[unit] = {"running": True if state == "run" and pid else False if state == "down" else None,
+                      "enabled": True if not rc and value.strip() == "enabled" else
+                      False if value.strip() in ("disabled", "masked", "enabled-runtime") else None}
+    masked = []
+    for target in SLEEP_TARGETS:
+        rc, value = run(["systemctl", "is-enabled", target], timeout=3)
+        masked.append(value.strip() == "masked" if value.strip() in ("masked", "static", "disabled", "enabled") else None)
+    info["masked"] = sum(masked) if None not in masked else None
+    try:
+        with open(LOGIND_DROPIN, encoding="utf-8") as f:
+            text = f.read(4096)
+        info["lid"] = True if text.strip() == ("[Login]\nHandleLidSwitch=ignore\n"
+                                               "HandleLidSwitchExternalPower=ignore") else None
+    except FileNotFoundError:
+        info["lid"] = False
+    except (OSError, UnicodeError):
+        info["lid"] = None
+    return info
+
+
 def cmd_headless(args):
     cfg = config.load()
     if args and args[0] in ("-h", "--help", "help"):
@@ -372,6 +410,12 @@ def cmd_headless(args):
         for piece, good, detail in headless_facts(cfg):
             say("  %s %-26s %s" % (glyph("ok") if good else ("!" if cfg.headless else glyph("na")), piece, detail))
         return 0
+    if args == ["--confirm"]:
+        from . import forgeserve
+        choice = forgeserve.confirm_power()
+        if not choice:
+            return 1
+        args = [choice]
     if args[0] not in ("on", "off"):
         say(HEADLESS_USAGE.rstrip())
         return 2
@@ -381,7 +425,12 @@ def cmd_headless(args):
     set_keys(SITE_HEADLESS="yes" if args[0] == "on" else "no")
     if args[0] == "off":
         os.environ["SPARK_HEADLESS_UNDO"] = "1"    # only this verb unmasks sleep and frees the lid
-    return apply(HEADLESS_ROWS, settings_saved=True)
+    rc = apply(HEADLESS_ROWS, settings_saved=True)
+    if args[0] == "on":
+        say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
+    elif power_supported():
+        say("* shared login settings stay in place -- check spark serve boot status")
+    return rc
 
 
 # ------------------------------------------------------------------ share

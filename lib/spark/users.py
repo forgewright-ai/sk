@@ -40,6 +40,7 @@ USAGE = """%s user -- the users of this machine
   spark user                  who you are, and the users here
   spark user list             the users: threads, last seen
   spark user add NAME         add a user; shows the token once
+                              (--no-qr still accepted; --show-token when piped)
   spark user invite NAME      invite a phone over HTTPS
   spark user remove NAME      delete a user and all they kept (asks;
                               SPARK_YES=1 for a script)
@@ -50,7 +51,7 @@ USAGE = """%s user -- the users of this machine
   spark user claim            move older chats into your account
 
   A name is a-z, 0-9 and -, starting with a letter, at most 32 characters.
-  The token is the only key to your data: keep it, there is no reset.
+  Keep your personal login. The owner cannot reset access to old chats.
 """ % MARK
 
 

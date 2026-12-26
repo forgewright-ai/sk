@@ -950,7 +950,7 @@ def row_https(ctx):
         return warn("%s ends in %d days" % (names, days),
                     "spark check from the timer renews it; %s mints it now" % again if own else "%s with the renewed pair" % again)
     if cfg.own("SPARK_FORGE_NETWORKS") and url.startswith("https://127.0.0.1:"):
-        return na("Wi-Fi paused, page local only", "spark serve https network status")
+        return na("Wi-Fi paused, page local only", "spark serve https --wifi status")
     return ok("%s, %d days left%s%s" % (names, days, renewed, ", the root on each device" if own else ""))
 
 

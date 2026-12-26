@@ -106,14 +106,14 @@ def command(cfg, args, restart):
         ids = set(saved.split(",")) - {"", "local"}
         ids.add(_id(cfg, uid))
         if len(ids) > 16 or any(not re.fullmatch("[a-f0-9]{64}", i) for i in ids):
-            say("! check saved networks -- spark serve https network pause clears the list")
+            say("! check saved networks -- spark serve https --wifi pause clears the list")
             return 2
         value = ",".join(sorted(ids))
         say("* approving the current Wi-Fi for %s at %s" % (cfg.forge_name, ip))
     elif args == ["pause"]:
         value = "local"
     else:
-        say("spark serve https network [status|add|pause]")
+        say("spark serve https --wifi [status|add|pause]")
         return 2
     try:
         site.set_keys(_file=SPARK_ENV, _quiet=True, _expected=snapshot[0] if snapshot else "",

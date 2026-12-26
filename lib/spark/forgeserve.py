@@ -624,6 +624,8 @@ class ForgeServer(ThreadingHTTPServer):
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
         self.network = None
+        self.power_choice = None
+        self.power_lock = threading.Lock()
         self.invitations = phones.Invitations()
         self.trust_url = self.root_print = ""
         self._auth_lock = threading.Lock()
@@ -1295,12 +1297,38 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(200, {"ok": True, "name": self.server.cfg.name, "role": role, "user": uname},
                           {"Set-Cookie": set_cookie(sid, self.server.scheme == "https")})
 
+    def api_power(self, body):
+        """Admin UI may stage a short-lived choice only. No subprocess
+        applies settings from the page, even with passwordless sudo."""
+        from . import site
+        action = body["action"]
+        if action == "power":
+            return self._json(200, site.power_status(self.server.cfg))
+        if not site.power_supported():
+            return self._error(409, "unsupported", "check power on the computer")
+        with self.server.power_lock:
+            now = time.monotonic()
+            choice = self.server.power_choice
+            if action == "power-request" and body.get("choice") in ("on", "off"):
+                choice = self.server.power_choice = (body["choice"], secrets.token_hex(12), now + 300)
+            if not choice or choice[2] <= now:
+                return self._error(409, "expired", "choose again in settings")
+            if action == "power-cancel":
+                if body.get("id") != choice[1]:
+                    return self._error(409, "expired", "check settings")
+                self.server.power_choice = None
+            elif action not in ("power-request", "power-review"):
+                return self._error(400, "invalid", "check settings")
+        return self._json(200, {"choice": choice[0], "id": choice[1]})
+
     def api_phone(self, body, mode="personal"):
         action = body.get("action")
         if not isinstance(action, str):
             return self._error(400, "invalid", "choose an action")
         if self.server.scheme != "https":
             return self._error(409, "https", "open the secure page")
+        if mode == "owner" and action.startswith("power"):
+            return self.api_power(body)
         invitations = self.server.invitations
         try:
             with invitations.lock:
@@ -2706,24 +2734,18 @@ def cmd_stop(args):
     return 0
 
 
-def cmd_invite(args):
-    """One invitation at the serving terminal. Contact only this process's
-    local, pinned page. No address from the network selects the owner key."""
-    import http.client
-    from . import own_address, users
-    if len(args) != 1 or not users.NAME_RE.fullmatch(args[0]):
-        return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
-    if not sys.stdin.isatty() or not sys.stdout.isatty():
-        return _die("invite a phone at a terminal or in page settings", 2)
+def _owner_post():
+    """Only the pinned local page may receive this machine's admin key."""
+    from . import own_address
     cfg = config.load()
     origin = http_origin(forge_url())
     if not origin or origin[0] != "https" or not own_address(origin[1]):
-        return _die("no local secure page -- check spark serve https", 2)
+        raise OSError("no local secure page")
     _, host, port = origin
     pin = tls.local_pins(cfg).get(host)
     admin = os.environ.get("SPARK_FORGE_TOKEN") or _read_token(cfg.forge_token_file)
     if not pin or not admin:
-        return _die("cannot confirm this page -- check spark serve https", 2)
+        raise OSError("cannot confirm this page")
 
     def post(action, **fields):
         c = tls._PinnedConnection(pin, host, port, timeout=5)
@@ -2732,12 +2754,51 @@ def cmd_invite(args):
                       {"Content-Type": "application/json", "X-Spark": "1", "Authorization": "Bearer " + admin})
             res = c.getresponse()
             if res.status != 200:
-                raise OSError("invitation unavailable")
+                raise OSError("request unavailable")
             return json.loads(res.read(65536))
         finally:
             c.close()
 
+    return post
+
+
+def confirm_power():
+    """Consume one pending choice, after showing it on the serving machine."""
+    import http.client
+    from . import site
+    if not site.power_supported() or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        say("! confirm at a terminal on the computer running systemd")
+        return ""
     try:
+        post = _owner_post()
+        request = post("power-review")
+        choice = request["choice"]
+        if choice == "on":
+            say("! start before login and prevent sleep, even with the lid closed")
+            say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
+        else:
+            say("* restore spark's sleep and lid changes -- shared login settings stay")
+        answer = input("turn always on %s? yes/NO: " % choice).strip().lower()
+        post("power-cancel", id=request["id"])
+        if answer in ("y", "yes") and choice in ("on", "off"):
+            return choice
+        say("* cancelled")
+    except (OSError, http.client.HTTPException, KeyError, ValueError, EOFError, KeyboardInterrupt):
+        say("! no matching request -- choose again in page settings")
+    return ""
+
+
+def cmd_invite(args):
+    """One invitation at the serving terminal. Contact only this process's
+    local, pinned page. No address from the network selects the owner key."""
+    import http.client
+    from . import users
+    if len(args) != 1 or not users.NAME_RE.fullmatch(args[0]):
+        return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return _die("invite a phone at a terminal or in page settings", 2)
+    try:
+        post = _owner_post()
         invite = post("invite", name=args[0])
         say("* scan to join as %s -- keep this screen open" % args[0])
         code = qr.render(invite["link"])
@@ -2870,7 +2931,7 @@ HTTPS_USAGE = """%s serve https -- the page over https
                                (--name HOST: the name in the page's links)
   spark serve https own        a root and a certificate of this machine's
                                own: each device installs the root once
-  spark serve https network    follow approved Wi-Fi (add, pause or status)
+  spark serve https --wifi    follow approved Wi-Fi (add, pause or status)
   spark serve https off        plain http on this machine only
 """ % MARK
 
@@ -2890,7 +2951,7 @@ def cmd_https(args):
         return 0
     if not args:
         return _https_show(cfg)
-    if args[0] == "network":
+    if args[0] == "--wifi":
         return phone_network.command(cfg, args[1:], _restart_page)
     name = ""
     if "--name" in args:

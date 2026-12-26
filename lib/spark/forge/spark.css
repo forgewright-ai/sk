@@ -346,6 +346,7 @@ pre.block { margin: 0.4rem 0 0; overflow-x: auto; white-space: pre; }
 .login, .login-card, .login form, .token-row, .token-row input, .phone-card, .phone-card > * { min-width: 0; }
 #language { min-height: 44px; font-size: .95rem; max-width: 6rem; }
 .top { flex-wrap: wrap; }
+@media (min-width: 521px) { #mobile-theme { display: none; } }
 @media (max-width: 520px) {
   .login-card { padding: 1.25rem 1rem; overflow-wrap: anywhere; }
   .top .face, .top #theme { display: none; }
