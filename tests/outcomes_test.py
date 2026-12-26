@@ -92,7 +92,8 @@ class Commands(unittest.TestCase):
             if sys.platform.startswith("linux"):
                 self.assertIn("Debian GNU/Linux 13", brief)
                 self.assertNotIn("rewrite it for this machine", brief)
-            self.assertIn("device type", brief)
+            self.assertIn("both device types", brief)
+            self.assertIn("without running commands or asking for approval", brief)
             self.assertIn("Plain spark do runs commands directly after user approval", brief)
             self.assertIn(args[-1], messages[-1]["content"])
 
@@ -107,6 +108,57 @@ class Commands(unittest.TestCase):
             self.server.answers = [good + " " + bad]
             p = self.spark("read", question, stdin=source)
             self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+
+    def test_short_source_quotes(self):
+        source = "The gates open at noon. Gate A is in SP."
+        claim = 'It says "open at noon"'
+        for start, end in (('"', '"'), ("\u201c", "\u201d"), ("`", "`")):
+            with self.subTest(start=start):
+                lines = [claim + " at " + start + tag + end for tag in ("A", "B", "SP", "NY")]
+                self.server.answers = ["\n".join(lines)]
+                p = self.spark("read", "Which gate?", stdin=source)
+                self.assertEqual((p.returncode, p.stdout), (0, lines[0] + "\n" + lines[2] + "\n"), p.stderr)
+        self.server.answers = ['"SP" says "open at noon"']
+        p = self.spark("read", "Which gate?", stdin=source)
+        self.assertEqual((p.returncode, p.stdout), (0, '"SP" says "open at noon"\n'), p.stderr)
+        for line in ('"NY" -> ' + claim, claim + ' at "1" with 17 readers', '"SP"'):
+            self.server.answers = [line]
+            p = self.spark("read", "Which gate?", stdin=source + " Row 1.")
+            self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+
+    def test_failure_identity(self):
+        import base64
+        from spark import vault
+        done = dict(kind="done", hint="Everything worked.")
+        root = Path(self.home, ".local/state/spark")
+        missing = subprocess.run(["ls", "absent"], cwd=self.home, capture_output=True).returncode
+        for first, second, status in (("ls absent", "false", 1), ("false", "ls absent", missing),
+                                      ("grep x absent", "false", 1), ("false", "grep x absent", 2)):
+            for porcelain in (True, False):
+                with self.subTest(first=first, porcelain=porcelain):
+                    before = set(root.rglob("threads/*.sealed"))
+                    steps = [dict(kind="cmd", command=c, hint="inspect") for c in (first, second)]
+                    self.server.answers = steps + [done, done]
+                    args = ("do", "--porcelain", "inspect") if porcelain else ("do", "inspect")
+                    p = self.spark(*args, stdin="run\nrun\n" if porcelain else "\n\n", SPARK_DO_STDIN="1")
+                    result = "the last step exited %d" % status
+                    hint = "failed -- " + result
+                    self.assertEqual(p.returncode, 1, p.stderr)
+                    if porcelain:
+                        self.assertEqual(json.loads(p.stdout.splitlines()[-1]),
+                                         dict(ev="end", reason="done", rc=1, hint=hint))
+                    else:
+                        self.assertIn(hint, p.stdout)
+                    self.assertIn(result.capitalize() + ".", self.server.bodies[-1]["messages"][-1]["content"])
+                    path, = set(root.rglob("threads/*.sealed")) - before
+                    dk = base64.b64decode((root / "account-key").read_text().split()[-1])
+                    records = [json.loads(row) for row in vault.read_sealed(str(path), dk)]
+                    self.assertEqual([row["text"] for row in records if row.get("kind") == "done"], [hint, hint])
+        check = dict(kind="cmd", command="pwd", proof="test -f absent", hint="check")
+        missing = dict(kind="cmd", command="ls absent", hint="missing")
+        for a, b in ((check, missing), (missing, check)):
+            events = self.task(a, b, done, done, stdin="run\n" * 3)
+            self.assertEqual(events[-1]["hint"], "failed -- the proof exited 1")
 
     def test_task_receipt(self):
         done = dict(kind="done", hint="Arquivo criado e verificado.")

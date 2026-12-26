@@ -1281,6 +1281,9 @@ and may change freely.
    successful repeat of the same command or check clears its failure.
    A later unrelated success leaves that failure pending. A second
    done reports the unresolved exit code and the run exits 1.
+   A failed proof takes precedence. Otherwise the retry and final
+   report use the last step's exit if it failed, or identify an
+   earlier failure if the last step succeeded.
    The task grammar (`do.DO_SCHEMA`) separates an action from a result.
    A result has empty command and proof strings. An engine that returns
    an action with a result still fails validation. In a plain run,
@@ -1288,6 +1291,9 @@ and may change freely.
    success. A run without an executed step, a last step that could not
    run or a skipped check still outstanding is incomplete. The model
    still judges whether successful steps meet the user's whole goal.
+   For example, after a skipped command and an unrelated successful
+   step, the model may claim the skipped work was completed. Check
+   what ran before relying on its summary.
    A step is
    a line or a block: two or more lines, kept exactly as written and
    never joined
@@ -2450,7 +2456,10 @@ and may change freely.
     line). A line whose quotes are not in the source is dropped
     (`text.UNGROUNDED`). Even with a matching quote, a line drops
     if another quote fails to match, including a name or a quote
-    after an arrow. Matching quotes cannot establish whether the
+    after an arrow. This includes one- and two-character names in
+    double quotes, curly double quotes or backticks. These short
+    spans cannot ground a claim alone. The parser checks spans up
+    to 200 characters. Matching quotes cannot establish whether the
     model interpreted the source correctly. A line that quotes nothing
     also drops
     (`text.UNQUOTED`): an unquoted sentence about a source is the

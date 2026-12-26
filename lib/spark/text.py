@@ -1049,8 +1049,14 @@ class Fence:
 # pairs inside the span, and the span is read unescaped (quoted). A lone
 # backslash before a quote escapes nothing: `"C:\temp\"` is a path, and
 # its quote closes the span.
-QUOTE = re.compile(r'"((?:[^"\\\n]|\\[^"\n]|\\"[^"\\\n]*\\"){3,200}\\?)"'
-                   r'|“([^”\n]{3,200})”|`([^`\n]{3,200})`')
+def _quote_pattern(minimum):
+    return re.compile(r'"((?:[^"\\\n]|\\[^"\n]|\\"[^"\\\n]*\\"){%d,200}\\?)"'
+                      r'|“([^”\n]{%d,200})”|`([^`\n]{%d,200})`' % ((minimum,) * 3))
+
+
+QUOTE = _quote_pattern(3)
+# Only spark read checks shorter names alongside substantial evidence.
+SOURCE_QUOTE = _quote_pattern(1)
 ANCHOR_MARK = " [not in the text]"
 PROPOSED_MARK = " [proposed]"
 
@@ -1074,23 +1080,23 @@ def quoted(m):
     return span.replace('\\"', '"') if m.lastindex == 1 else span
 
 
-def open_quote(line):
+def open_quote(line, pattern=QUOTE):
     """Does `line` hold a quote mark that opens no span QUOTE reads: a
     quote the line break split, or an inch (`27"`) -- the gate's join
     tells the two apart by what anchors."""
-    rest = QUOTE.sub("", line)
+    rest = pattern.sub("", line)
     return '"' in rest or "`" in rest or "\u201c" in rest
 
 
-def quotes(line, proposals=True):
+def quotes(line, proposals=True, pattern=QUOTE):
     """[(span, start, end)] -- every quoted span on one line (double
-    quotes, curly double quotes or backticks; 3..200 chars) with the index
+    quotes, curly double quotes or backticks; normally 3..200 chars) with the index
     of its opening mark and the one just past its closing mark. A span
     right after an arrow (`"was" -> "should be"`), or after an arrow and
     a few words of instruction (`-> change to "now"`, PROPOSAL), is the
     model's own proposal, not a quote of the text: left out, unless
     `proposals` is False (a reader's source, where nothing is proposed)."""
-    return [(quoted(m), m.start(), m.end()) for m in QUOTE.finditer(line)
+    return [(quoted(m), m.start(), m.end()) for m in pattern.finditer(line)
             if not (proposals and PROPOSAL.search(line[:m.start()]))]
 
 
@@ -1556,7 +1562,8 @@ class Ground:
     `misses`: it does point at the text, and mark() says which half to
     distrust."""
 
-    def __init__(self, data):
+    def __init__(self, data, pattern=QUOTE):
+        self.pattern = pattern
         self.data = data
         self.folded = fold(data)
         self.proposals = True   # a span after an arrow is a proposal (mark)
@@ -1569,7 +1576,7 @@ class Ground:
         only spans weigh nothing is UNQUOTED -- the contracts that demand
         a quote refuse it -- unless the whole unit is a verbatim copy of
         the source."""
-        spans = [q[0] for q in quotes(unit) if self.weighs(q[0])]
+        spans = [q for q, _, _ in quotes(unit, pattern=self.pattern) if len(q) >= 3 and self.weighs(q)]
         if not spans:
             return (GROUNDED if self.verbatim(unit) else UNQUOTED), []
         misses = [q for q in spans if not anchor(q, self.data, self.folded)]
@@ -1636,7 +1643,7 @@ class Ground:
         holds it, between backticks, so the reader never sees the
         backslashes."""
         out, last = [], 0
-        for m in QUOTE.finditer(unit):
+        for m in self.pattern.finditer(unit):
             span = quoted(m)
             out.append(unit[last:m.start()])
             raw = unit[m.start():m.end()]
@@ -1681,9 +1688,9 @@ class Gate:
 
     JOIN_MAX = 2
 
-    def __init__(self, stream, data, keep=None):
+    def __init__(self, stream, data, keep=None, pattern=QUOTE):
         self.stream, self.data = stream, data
-        self.ground = Ground(data)
+        self.ground = Ground(data, pattern)
         self.keep = keep
         self.buf = ""
         self.held = []                     # the lines of a quote a line break split, so far
@@ -1707,7 +1714,7 @@ class Gate:
                 self.dropped += 1
                 return
             self.kept += 1
-        qs = quotes(line, self.ground.proposals)
+        qs = quotes(line, self.ground.proposals, self.ground.pattern)
         self.quoted += len(qs)
         self.missed += sum(1 for q, _s, _e in qs
                            if not anchor(q, self.data, self.ground.folded))
@@ -1723,10 +1730,10 @@ class Gate:
             self._let_go()
         elif self.held:
             self.held.append(line)
-            if not open_quote(" ".join(self.held)) or len(self.held) > self.JOIN_MAX:
+            if not open_quote(" ".join(self.held), self.ground.pattern) or len(self.held) > self.JOIN_MAX:
                 self._let_go()
             return
-        if line.strip() and open_quote(line) and not line.rstrip().endswith("?"):
+        if line.strip() and open_quote(line, self.ground.pattern) and not line.rstrip().endswith("?"):
             self.held = [line]
             return
         self._unit(line, True)
@@ -1744,7 +1751,8 @@ class Gate:
                 at += len(p)
                 breaks.append(at)       # the space that stands for the line break
                 at += 1
-            across = [m for m in QUOTE.finditer(joined) if any(m.start() < b < m.end() for b in breaks)]
+            across = [m for m in self.ground.pattern.finditer(joined)
+                      if any(m.start() < b < m.end() for b in breaks)]
             if across and all(anchor(quoted(m), self.data, self.ground.folded)
                               for m in across):
                 verdict, misses = self.ground.verdict(joined)

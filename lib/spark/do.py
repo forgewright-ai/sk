@@ -891,6 +891,16 @@ def _unresolved(pending):
     return next((v for v in pending.values() if v[1]), next(iter(pending.values()), (0, False)))
 
 
+def _failure(pending, last):
+    """The status and subject for every report of the same failure."""
+    rc, proof = _unresolved(pending)
+    if proof:
+        return rc, "proof"
+    if last in pending:
+        return pending[last][0], "last step"
+    return rc, "earlier step" if rc else ""
+
+
 def read_only(command):
     """spark's read-only proof for a step (judge.read_only): every stage
     an allowlisted reading head, nothing dangerous. A block is never one."""
@@ -1632,7 +1642,7 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
     early = False                            # a done before any step, asked again once
     wrote, still = False, False              # a step that can write ran; a done with nothing changed, asked again once
     last_rc, failed = None, False            # unresolved exit code and whether this done was retried
-    proof_failed, last_command = False, ""
+    subject = ""
     pending = {}  # actual command or proof -> (status, is proof)
     skipped_checks = set()
     gap = None  # reason and exit status when the last proposal did not run
@@ -1653,7 +1663,6 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
             seen.append(text)
             # Decide what a completion could claim from local results,
             # never from the wording of the model or a command's stdout.
-            subject = "proof" if proof_failed else ("last step" if last_command in pending else "earlier step")
             status, reason, receipt = (1 if last_rc else 0), "done", ""
             if box is None:
                 if last_rc:
@@ -1668,9 +1677,9 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
                 hint = e.hint
                 if steps:
                     hint += " -- %s ran, " % _plural(steps, "step")
-                    if proof_failed:
+                    if subject == "proof":
                         hint += "check failed (exit %d)" % last_rc
-                    elif last_rc and last_command not in pending:
+                    elif subject == "earlier step":
                         hint += "earlier step failed (exit %d)" % last_rc
                     else:
                         hint += "last exit %d" % rc
@@ -1797,8 +1806,7 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
                     skipped_checks.discard(proof)
                 elif pchoice == "skip":
                     skipped_checks.add(proof)
-            last_rc, proof_failed = _unresolved(pending)
-            last_command = command
+            last_rc, subject = _failure(pending, command)
             # the record of what ran, on the thread now -- not inside the
             # next request, which a quit or the step limit never sends
             # the copy as the step left it, read once: what it changed, and

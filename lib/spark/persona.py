@@ -1356,10 +1356,11 @@ MODE_LINE = (
 _HELP = (
     " Use the user's language and length. Cite supplied text and say when evidence is missing. "
     "Give local advice for the computer above only. Never assume apps, paths or other devices. "
-    "Here you can only advise. Plain spark do runs commands directly after user approval. "
+    "When asked what you can do, give these examples. Here and in spark chat you answer "
+    "without running commands or asking for approval. Plain spark do runs commands directly after user approval. "
     "When files are visible, use the same app unless asked for commands. "
-    "If a device type needed for a transfer is missing, ask one question only. "
-    "For an unspecified phone, ask only: Is it Android or iPhone? Use the user's language."
+    "For phone transfers you need both device types. Even if you know the computer OS, "
+    "if the phone type is missing, ask only in the user's language: Is it Android or iPhone?"
 )
 MODE_ANSWER = (
     "Answer the question in a few lines of plain text. Read any pasted output first. "

@@ -578,10 +578,9 @@ def figures(text):
 def unsourced(line, have):
     """The figures `line` states outside its quotes that the source does
     not hold (`have`, the source's figures)."""
-    bare = line
-    for q in textmod.quotes(line):
-        bare = bare.replace(q[0], " ")
-    return figures(bare) - have
+    # Remove only the quoted spans. A quoted "1" cannot hide an
+    # unsupported 17 elsewhere on the same line.
+    return figures(textmod.SOURCE_QUOTE.sub(" ", line)) - have
 
 
 def _ask(cfg, part, want, total, text, stream, name="", on_ask=None, thread=None, on_read=None, held=0, on_origin=None):
@@ -600,11 +599,11 @@ def _ask(cfg, part, want, total, text, stream, name="", on_ask=None, thread=None
         # it. Check short names and text after arrows too (no edits here).
         return (verdict == textmod.GROUNDED and not misses and not unsourced(line, have)
                 and all(textmod.anchor(q, part, gate.ground.folded)
-                        for q, _, _ in textmod.quotes(line, proposals=False)))
+                        for q, _, _ in textmod.quotes(line, proposals=False, pattern=textmod.SOURCE_QUOTE)))
 
     header = "[part %d of %d]" % (want, total) if total > 1 else ""
     out = _Part(stream, header)
-    gate = textmod.Gate(out, part, keep)
+    gate = textmod.Gate(out, part, keep, pattern=textmod.SOURCE_QUOTE)
     fence = textmod.Fence(gate, newline=None)
     first = Reading(fence, on_read)
 
