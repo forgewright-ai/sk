@@ -59,6 +59,8 @@ BODY_SECONDS = 30 * 60
 READ_BYTES = 32 * 1024
 # The active page request only. Ordinary CLI calls have no downstream peer.
 BODY_PEER = ContextVar("body_peer", default=None)
+# Installed only for a family browser request, including a fresh retry.
+MODEL_SCOPE = ContextVar("model_scope", default=None)
 GENERATION_END = ContextVar("generation_end", default=None)
 PEER_INTERVAL = 0.2
 
@@ -346,9 +348,18 @@ class _PageHTTPS(_WatchHeaders, tls.TrustHandler):
     pass
 
 
+_DIRECT_MODEL = urllib.request.build_opener(urllib.request.ProxyHandler({}), _OriginRedirect(), _PageHTTP(), _PageHTTPS())
+
+
 def open_request(req, timeout, *, forge=False):
     """A known Forge's account, store and model requests are private even
     without a token. Public discovery uses forge_health, not this path."""
+    allowed = MODEL_SCOPE.get()
+    if allowed is not None:
+        if not allowed(req.type + "://" + req.host):
+            raise ForgeTransportError("phone chat paused -- check the local model and Wi-Fi")
+        req._spark_private_forge = True  # same origin only, including requests without a bearer
+        return _DIRECT_MODEL.open(req, timeout=timeout)
     if forge:
         if not private_forge_transport(req.full_url):
             raise ForgeTransportError(FORGE_TLS_HINT)
@@ -489,7 +500,7 @@ LOADING = "loading the model -- ask again in a moment"
 def health(url, timeout=HEALTH_TIMEOUT):
     """'ok' | 'loading' | 'down' for a llama-server base URL"""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url + "/health"), timeout=timeout) as r:
+        with open_request(urllib.request.Request(url + "/health"), timeout=timeout) as r:
             return "ok" if r.status == 200 else "down"
     except urllib.error.HTTPError as e:
         return "loading" if e.code == 503 else "down"
@@ -746,7 +757,7 @@ def props_ctx(cfg, url, timeout=HEALTH_TIMEOUT):
     """n_ctx of a llama-server (GET /props, default_generation_settings),
     0 when it does not say."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url + "/props", headers=request_headers(cfg, url)), timeout=timeout) as r:
+        with open_request(urllib.request.Request(url + "/props", headers=request_headers(cfg, url)), timeout=timeout) as r:
             n = _metadata(r, timeout)["default_generation_settings"]["n_ctx"]
         return n if isinstance(n, int) and not isinstance(n, bool) and n > 0 else 0
     except (urllib.error.URLError, OSError, ValueError, KeyError, TypeError):
@@ -758,7 +769,7 @@ def props_slots(cfg, url, timeout=HEALTH_TIMEOUT):
     and default_generation_settings.n_ctx; (0, 0) when it does not say.
     With a unified cache the slots share one pool of that size (#157)."""
     try:
-        with urllib.request.urlopen(urllib.request.Request(url + "/props", headers=request_headers(cfg, url)), timeout=timeout) as r:
+        with open_request(urllib.request.Request(url + "/props", headers=request_headers(cfg, url)), timeout=timeout) as r:
             d = _metadata(r, timeout)
         slots, n = d.get("total_slots"), d["default_generation_settings"]["n_ctx"]
         ok = all(isinstance(x, int) and not isinstance(x, bool) and x > 0 for x in (slots, n))

@@ -12,8 +12,8 @@
 # and memory to their own sealed store -- the server holds the key in
 # memory only. Bearer auth is stateless; a cookie login, the admin's
 # too, is a session id minted at random and kept in memory, so a restart
-# sends every browser back to the login (the key cannot come back from a
-# cookie). The v1.3 shared ember-token is gone: the server no longer
+# requires a fresh login. A remembered phone can present its own key
+# again over HTTPS. The v1.3 shared ember-token is gone: the server no longer
 # accepts it. Plain HTTP is loopback-only; sharing the page needs HTTPS.
 
 import fcntl
@@ -44,7 +44,7 @@ from . import (CHECK_JSON, FORGE_LOCK, FORGE_LOG, FORGE_PID,
                FORGE_URL_FILE, HOME, IS_MAC, MARK, OFF_FLAG, REPO, SERVE_URL_FILE, SPARK_ENV,
                bind_check, config, confirm, forge_url, lan_ip, log_exc, own_hostnames, say, state_dir, wait_lan_ip,
                wait_ready)
-from . import engine, mem_total_gb, qr, tls, vault, wire
+from . import engine, mem_total_gb, phone_network, phones, qr, tls, vault, wire
 from . import version as _version
 
 # resolved once, at daemon import: `spark forge` is a long-running process,
@@ -73,7 +73,7 @@ GENERATION_TIMEOUT = 30         # seconds to wait, like the HTTP socket timeout
 SESSIONS_PER_NAME = 20          # logins kept per name (the admin's one name too); the oldest drops past it
 NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}   # every API answer's headers
 STATIC = {"index.html": "text/html; charset=utf-8", "spark.css": "text/css; charset=utf-8",
-          "spark.js": "text/javascript; charset=utf-8",
+          "spark.js": "text/javascript; charset=utf-8", "phones.js": "text/javascript; charset=utf-8",
           "manifest.webmanifest": "application/manifest+json; charset=utf-8",
           "favicon.svg": "image/svg+xml; charset=utf-8",
           "mark.svg": "image/svg+xml; charset=utf-8",
@@ -124,6 +124,9 @@ ROUTES = {
     ("GET", "/apple-touch-icon.png"): "none",
     ("GET", "/api/health"): "none",
     ("POST", "/api/login"): "none",
+    ("POST", "/api/phone"): "none",
+    ("POST", "/api/my-phone"): "user",
+    ("POST", "/api/phones"): "admin",
     ("GET", "/api/me"): "user",
     ("GET", "/api/check"): "user",
     ("GET", "/api/stats"): "admin",
@@ -223,10 +226,10 @@ def same_token(a, b):
         return False
 
 
-def set_cookie(sid, secure=False):
+def set_cookie(sid, secure=False, age=COOKIE_AGE):
     """The Set-Cookie value for a session id: HttpOnly, same-site, the
     whole page, 90 days; Secure when the page is served over TLS."""
-    return "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s" % (COOKIE, sid, COOKIE_AGE,
+    return "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s" % (COOKIE, sid, age,
                                                                      "; Secure" if secure else "")
 
 
@@ -613,6 +616,7 @@ class ForgeServer(ThreadingHTTPServer):
         self.scheme = "https" if served else "http"
         self._tls_t = 0.0                       # the last "tls" log line (a scanner is a flood)
         self.upstream = Upstream(cfg, url)
+        self.config_valid = True
         self.generations = GenerationQueue()   # one generation at a time: the model is one
         self.run_lock = threading.Lock()       # one verb at a time
         self.tasks = {}
@@ -620,6 +624,11 @@ class ForgeServer(ThreadingHTTPServer):
         self._admin, self._admin_t = "", None
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
+        self.network = None
+        self.power_choice = None
+        self.power_lock = threading.Lock()
+        self.invitations = phones.Invitations()
+        self.trust_url = self.root_print = ""
         self._auth_lock = threading.Lock()
         self._models = (0.0, [])               # (epoch, [(alias, stem, loaded)])
         self._fails = {}                        # ip -> [epoch of wrong login]
@@ -631,6 +640,11 @@ class ForgeServer(ThreadingHTTPServer):
         if served:
             names |= own_hostnames() | {cfg.forge_name, lan_ip()} | set(served.names())
         self.hosts = {n.lower() for n in names if n} | {"%s:%d" % (n.lower(), self.port) for n in names if n}
+
+    def invite_link(self):
+        page = link_url(self.cfg, self.url) + "/login#phone"
+        url = self.trust_url or page
+        return {"link": url, "page": page, "qr": qr.encode(url) or [], "root": self.root_print}
 
     def page_task(self, token, thread=None):
         """Short-lived admin-only outcomes independent of retained chats.
@@ -747,7 +761,8 @@ class ForgeServer(ThreadingHTTPServer):
         out = []
         for p in (config.SITE_ENV, config.SPARK_ENV):
             try:
-                out.append(os.stat(p).st_mtime_ns)
+                st = os.stat(p)
+                out.append((st.st_ino, st.st_mtime_ns, st.st_size))
             except OSError:
                 out.append(-2)
         return tuple(out)
@@ -764,8 +779,9 @@ class ForgeServer(ThreadingHTTPServer):
         if stamp != self._cfg_t:
             try:
                 self._cfg = config.load()
-            except SystemExit:
-                pass
+                self.config_valid = True
+            except (SystemExit, ValueError):
+                self.config_valid = False
             self._cfg_t = stamp
         return self._cfg
 
@@ -830,11 +846,20 @@ class ForgeServer(ThreadingHTTPServer):
             admin = self.admin_token()
             if not admin or not hmac.compare_digest(h, vault.token_hash(admin)):
                 return None
+        elif isinstance(h, tuple):
+            if not phones.active(name, h):
+                self.drop_session(sid)
+                return None
         elif not _hash_current(name, h):
             return None
         return role, name, dk
 
-    def new_session(self, role, token, name, dk):
+    def marker(self, sid):
+        with self._auth_lock:
+            row = self.sessions.get(sid)
+            return row[3] if row else None
+
+    def new_session(self, role, token, name, dk, *, device=None):
         """Mint a session for a login: the id is random, never derived
         from the token, so no two logins share one and none can be
         computed from a captured token. Expired ones are swept here, and
@@ -848,7 +873,8 @@ class ForgeServer(ThreadingHTTPServer):
             mine = sorted((v[4], k) for k, v in self.sessions.items() if (v[0], v[1]) == (role, name))
             for _exp, k in mine[:max(0, len(mine) - SESSIONS_PER_NAME + 1)]:
                 del self.sessions[k]
-            self.sessions[sid] = (role, name, dk, vault.token_hash(token), now + COOKIE_AGE)
+            self.sessions[sid] = (role, name, dk, device or vault.token_hash(token),
+                                  now + (phones.SESSION if device else COOKIE_AGE))
         return sid
 
     def drop_session(self, sid):
@@ -911,6 +937,16 @@ def _watch_reader(method):
             wire.BODY_PEER.reset(token)
             wire.GENERATION_END.reset(limit)
     return run
+
+
+def _still_signed_in(request):
+    """A stream stops when its browser or network loses permission."""
+    network = getattr(getattr(request, "server", None), "network", None)
+    if network and network.stop.is_set():
+        return False
+    sid = getattr(request, "login_id", "")
+    return (not sid or not isinstance(request.login_marker, tuple)
+            or (request.server.session_of(sid) is not None and request._phone_allowed()))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -997,6 +1033,8 @@ class Handler(BaseHTTPRequestHandler):
         self._status = 200
 
     def _emit(self, event, obj):
+        if not _still_signed_in(self):
+            raise BrokenPipeError
         self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(obj))).encode())
         self.wfile.flush()
 
@@ -1034,6 +1072,10 @@ class Handler(BaseHTTPRequestHandler):
         if c:
             s = srv.session_of(c)
             if s:
+                self.login_marker = srv.marker(c)
+                if self.login_marker is None:
+                    return "", "", None
+                self.login_id = c
                 return s
             log("%s unknown cookie" % self._ip())
         return "", "", None
@@ -1113,8 +1155,10 @@ class Handler(BaseHTTPRequestHandler):
         self._status = 0
         self._audit_failed = False
         self.role, self.user, self.dk = "", "", None
+        self.login_id = ""
         parts = urllib.parse.urlsplit(self.path)
         path, self.query = parts.path, urllib.parse.parse_qs(parts.query)
+        guard = wire.MODEL_SCOPE.set(None)
         try:
             self._route(method, path)
         except (BrokenPipeError, ConnectionResetError):
@@ -1126,6 +1170,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._error(500, "crash", "see state/debug.log")
                 except OSError:
                     pass
+        finally:
+            wire.MODEL_SCOPE.reset(guard)
         log("%s %s %s %d %d" % (self._ip(), method, path, self._status, int((time.time() - t0) * 1000)))
 
     def _route(self, method, path):
@@ -1141,6 +1187,12 @@ class Handler(BaseHTTPRequestHandler):
         if role == "none":
             if path == "/api/health":
                 return self.api_health()
+            if path == "/api/phone":
+                if self._post_ok() and not self._locked():
+                    body = self._body()
+                    if body is not None:
+                        return self.api_phone(body, "guest")
+                return None
             if path == "/api/login":          # no auth, but the write gate
                 return self.api_login() if self._post_ok() else None
             if path in ("/", "/login"):
@@ -1157,6 +1209,11 @@ class Handler(BaseHTTPRequestHandler):
         self.role, self.user, self.dk = who
         if not self.role:
             return self._error(401, "auth", "log in with your token (spark user add NAME on %s)" % srv.cfg.name)
+        if self.login_id and isinstance(self.login_marker, tuple) and path != "/api/logout":
+            if not self._phone_allowed():
+                srv.drop_session(self.login_id)
+                return self._error(401, "paused", "phone access paused -- check settings")
+            wire.MODEL_SCOPE.set(self._phone_allowed)
         if role == "admin" and self.role != "admin":
             return self._error(403, "role", "this needs the admin token")
         if method == "GET":
@@ -1203,6 +1260,8 @@ class Handler(BaseHTTPRequestHandler):
               ("POST", "/api/do/propose"): self.api_do_propose,
               ("POST", "/api/do/run"): self.api_do_run, ("POST", "/api/run"): self.api_run,
               ("POST", "/api/user/token"): self.api_user_token,
+              ("POST", "/api/my-phone"): self.api_phone,
+              ("POST", "/api/phones"): lambda d: self.api_phone(d, "owner"),
               ("POST", "/api/users"): self.api_users_add}.get((method, path))
         if not fn:
             return self._error(404, "missing", "no such route")
@@ -1252,6 +1311,125 @@ class Handler(BaseHTTPRequestHandler):
         log("%s login ok %s%s" % (ip, role, " " + uname if uname else ""))
         return self._json(200, {"ok": True, "name": self.server.cfg.name, "role": role, "user": uname},
                           {"Set-Cookie": set_cookie(sid, self.server.scheme == "https")})
+
+    def api_power(self, body):
+        """Admin UI may stage a short-lived choice only. No subprocess
+        applies settings from the page, even with passwordless sudo."""
+        from . import site
+        action = body["action"]
+        if action == "power":
+            return self._json(200, site.power_status(self.server.cfg))
+        if not site.power_supported():
+            return self._error(409, "unsupported", "check power on the computer")
+        with self.server.power_lock:
+            now = time.monotonic()
+            choice = self.server.power_choice
+            if action == "power-request" and body.get("choice") in ("on", "off"):
+                choice = self.server.power_choice = (body["choice"], secrets.token_hex(12), now + 300)
+            if not choice or choice[2] <= now:
+                return self._error(409, "expired", "choose again in settings")
+            if action == "power-cancel":
+                if body.get("id") != choice[1]:
+                    return self._error(409, "expired", "check settings")
+                self.server.power_choice = None
+            elif action not in ("power-request", "power-review"):
+                return self._error(400, "invalid", "check settings")
+        return self._json(200, {"choice": choice[0], "id": choice[1]})
+
+    def _phone_scope(self, destination=""):
+        """Check the live page, its original settings and the effective
+        model candidates. A regular login keeps its own routing policy."""
+        srv = self.server
+        cfg, started = srv.cfg, srv.upstream.cfg
+        host = http_origin("https://" + self.headers["Host"])
+        keys = ("SPARK_FORGE_HOST", "SPARK_FORGE_NAME", "SPARK_FORGE_PORT",
+                "SPARK_FORGE_CERT", "SPARK_FORGE_KEY")
+        if (not host or host[2] != srv.port or srv.scheme != "https" or not srv.config_valid
+                or cfg.own(phone_network.KEY) != started.own(phone_network.KEY)
+                or any(cfg.get(k) != started.get(k) for k in keys)):
+            return "network"
+        scope = phone_network.scope(cfg, srv.host, self._ip(), host[1], srv.network)
+        if scope == "network":
+            return scope
+        if tls.is_own(cfg.forge_cert) and not srv.trust_url:
+            return "guide"
+        # A stale cached upstream, a change while waiting or a retry
+        # must never redirect a family turn to a different service.
+        try:
+            choices = srv.upstream.candidates()
+            if not choices or (destination and destination not in choices):
+                return "model"
+            for url in choices + [cfg.base_url, cfg.prefer_url, cfg.peer_ai_url, srv.upstream.url]:
+                if url:
+                    origin = http_origin(url)
+                    if not origin or not ipaddress.ip_address(origin[1]).is_loopback:
+                        return "model"
+        except (SystemExit, ValueError):
+            return "model"
+        return scope
+
+    def _phone_allowed(self, destination=""):
+        return self._phone_scope(destination) in ("local", "wifi")
+
+    def api_phone(self, body, mode="personal"):
+        action = body.get("action")
+        if not isinstance(action, str):
+            return self._error(400, "invalid", "choose an action")
+        if self.server.scheme != "https":
+            return self._error(409, "https", "open the secure page")
+        if mode == "owner" and action.startswith("power"):
+            return self.api_power(body)
+        invitations = self.server.invitations
+        try:
+            with invitations.lock:
+                scope = self._phone_scope()
+                if mode == "guest" and action == "scope":
+                    return self._json(200, {"scope": scope})
+                if scope not in ("local", "wifi"):
+                    if mode == "owner" and action == "status":
+                        invitations.clear()
+                        return self._json(200, {"active": False, "scope": scope})
+                    phones.require(mode == "owner" and action in ("list", "remove", "rename", "cancel"), scope)
+                if mode == "owner":
+                    if action in ("list", "remove", "rename"):
+                        result = phones.change(body.get("name"), body)
+                    else:
+                        result = invitations.owner(body)
+                        result["scope"] = scope
+                        if result.get("active") and (action == "invite" or body.get("details") is True):
+                            result.update(self.server.invite_link())
+                elif mode == "guest":
+                    result = invitations.guest(body, self.server.session_of)
+                else:
+                    if self.role != "user" or not self.login_id:
+                        return self._error(403, "role", "use your own browser login")
+                    from . import users
+                    phones.require(self.user != users.account()[0], "personal")
+                    marker = self.server.marker(self.login_id)
+                    phones.require(marker and self.server.session_of(self.login_id), "expired")
+                    if action in ("approve", "status"):
+                        result = invitations.personal(self.user, self.login_id, body)
+                    else:
+                        phones.require(action == "card" or (action == "remember" and not isinstance(marker, tuple)))
+                        result = phones.change(self.user, body, marker=marker, dk=self.dk)
+                        if action == "remember":
+                            result = (self.user,) + result
+                            self.server.drop_session(self.login_id)
+            if mode == "owner" and action not in ("list", "status"):
+                self._audit("phone " + action)
+            if isinstance(result, tuple):
+                name, dk, device = result
+                sid = self.server.new_session("user", None, name, dk, device=device)
+                return self._json(200, {"user": name, "role": "user"},
+                                  {"Set-Cookie": set_cookie(sid, True, phones.SESSION)})
+            return self._json(200, result)
+        except phones.Refused as e:
+            if str(e) == "denied":
+                self._punish("phone")
+                return self._error(401, "denied", "use another way to sign in")
+            return self._error(409, str(e), "check the invitation on the computer")
+        except OSError:
+            return self._error(503, "store", "could not save the change")
 
     def static(self, name):
         if name not in STATIC:
@@ -1427,6 +1605,8 @@ class Handler(BaseHTTPRequestHandler):
             # the newest release tag the checkout knows (the check's git
             # row fetches): the page's header says it when it is newer
             d["newest"] = _version.newest()
+        elif self.login_id and isinstance(self.login_marker, tuple):
+            d["phone"] = True
         self._json(200, d)
 
     def api_check(self):
@@ -1505,7 +1685,7 @@ class Handler(BaseHTTPRequestHandler):
         _url, model, st = self.server.upstream.resolve()
 
         def clean(d):
-            return {k: v for k, v in d.items() if not SECRET_KEY.search(k)}
+            return {k: v for k, v in d.items() if k != phone_network.KEY and not SECRET_KEY.search(k)}
         self._json(200, {"site": clean(cfg.site_file), "spark": clean(cfg.spark_file),
                          "effective": clean({k: cfg.get(k, "") for k in config.KEYS}),
                          "models": modeltab.model_rows(cfg, self.server.serving(_url, model, st)),
@@ -1559,6 +1739,8 @@ class Handler(BaseHTTPRequestHandler):
         alive = time.time()
         while True:
             time.sleep(EVENTS_POLL)
+            if not _still_signed_in(self):
+                return
             now = stamps()
             for i, (a, b) in enumerate(zip(last, now)):
                 if a != b:
@@ -1576,8 +1758,14 @@ class Handler(BaseHTTPRequestHandler):
         # cookie until now
         c = self._cookie()
         if c:
+            marker = self.server.marker(c)
+            if isinstance(marker, tuple) and self.login_id == c:
+                try:
+                    phones.change(self.user, {"action": "remove", "id": marker[1][:24]}, marker=marker)
+                except (OSError, phones.Refused):
+                    return self._error(409, "store", "could not remove this phone")
             self.server.drop_session(c)
-        self._json(200, {"ok": True}, {"Set-Cookie": "%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" % COOKIE})
+        self._json(200, {"ok": True}, {"Set-Cookie": set_cookie("", self.server.scheme == "https", 0)})
 
     # ---- threads and chat ----
     def _ustore(self):
@@ -1711,9 +1899,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_users_add(self, body):
         """POST /api/users {name}: mint a user from the page, as `spark user
-        add NAME` does at the terminal. The token comes back once, with
-        its HTTPS login link and QR (empty on local HTTP), and
-        is never stored: the terminal's custody rule, on the admin's own
+        add NAME` does at the terminal. The token comes back once
+        as text and is never stored: the terminal's custody rule, on the admin's own
         screen. A name the verb refuses is 400, a name in use 409."""
         from . import users
         name = body.get("name")
@@ -1722,18 +1909,9 @@ class Handler(BaseHTTPRequestHandler):
         if users.exists(name):
             return self._error(409, "exists", "%s already exists" % name)
         token = users.add(name)
-        link, matrix = self._pairing(token)
         log("%s user add %s" % (self._ip(), name))
         self._audit("user add", name=name)
-        return self._json(200, {"name": name, "token": token, "link": link, "qr": matrix or []})
-
-    def _pairing(self, token):
-        # A phone scanning an HTTP loopback link would send the token to itself.
-        if self.server.scheme != "https":
-            return "", []
-        url = link_url(self.server.cfg, self.server.url)
-        link = url + "/login#t=" + token
-        return link, qr.encode(link) or []
+        return self._json(200, {"name": name, "token": token, "link": "", "qr": []})
 
     def api_users_remove(self, name):
         """DELETE /api/users/NAME: the user's store, every kept thread
@@ -1757,17 +1935,17 @@ class Handler(BaseHTTPRequestHandler):
     def api_user_token(self, body):
         """POST /api/user/token: rotate the requesting user's own token.
         The session already holds their key; the new token is returned
-        once, with its HTTPS login link and QR as the add-user
-        answer carries them (a lost phone), and never stored."""
+        once. New links never carry credentials."""
         from . import users
         if self.role != "user":
             return self._error(403, "role", "the admin rotates with spark serve --login --new")
+        if self.login_id and (isinstance(self.login_marker, tuple) or not _still_signed_in(self)):
+            return self._error(403, "role", "use your original personal login")
         new = users.rewrap(self.user, self.dk)
         sid = self.server.new_session("user", new, self.user, self.dk)
-        link, matrix = self._pairing(new)
         log("%s user token rotated %s" % (self._ip(), self.user))
         self._audit("user token", name=self.user)
-        return self._json(200, {"token": new, "link": link, "qr": matrix or []},
+        return self._json(200, {"token": new, "link": "", "qr": []},
                           {"Set-Cookie": set_cookie(sid, self.server.scheme == "https")})
 
     def _thread_of(self, body):
@@ -1803,6 +1981,8 @@ class Handler(BaseHTTPRequestHandler):
         """Observe transport EOF without consuming application or TLS bytes.
         Never call SSLSocket.recv(MSG_PEEK), or race a TLS write with a
         TLS read. A readable healthy peer can have bytes still buffered."""
+        if not _still_signed_in(self):
+            return False
         sock = self.connection
         try:
             if hasattr(select, "POLLRDHUP"):
@@ -2267,14 +2447,16 @@ def _bind_refused(host, scheme):
     return ""
 
 
-def _configured_host(cfg, override="", foreground=False):
+def _configured_host(cfg, override="", foreground=False, watch=None):
+    if cfg.forge_scheme == "https" and cfg.own(phone_network.KEY):
+        return phone_network.select(cfg, override, watch)
     host = override or cfg.forge_host
     if host:
         return "127.0.0.1" if host.lower() == "localhost" else host
     return wait_lan_ip(foreground, "forge") if cfg.forge_scheme == "https" else "127.0.0.1"
 
 
-def _host_port(cfg, args, foreground):
+def _host_port(cfg, args, foreground, watch=None):
     host = port = ""
     if "--host" in args:
         i = args.index("--host")
@@ -2282,11 +2464,13 @@ def _host_port(cfg, args, foreground):
     if "--port" in args:
         i = args.index("--port")
         port = args[i + 1] if i + 1 < len(args) else ""
-    host = _configured_host(cfg, host, foreground)
+    host = _configured_host(cfg, host, foreground, watch)
     try:
         port = int(port) if port else cfg.forge_port
     except ValueError:
         port = 0
+    if cfg.own(phone_network.KEY) and port != cfg.forge_port:
+        host = phone_network.LOCAL
     return host, port
 
 
@@ -2370,6 +2554,13 @@ def forget():
 
 
 def cmd_foreground(args):
+    while True:
+        result = _serve_page(args)
+        if result is not None:
+            return result
+
+
+def _serve_page(args):
     if not _env_token_ok():
         return 2
     cfg = config.load()
@@ -2412,12 +2603,20 @@ def cmd_foreground(args):
     log_start()
     _write_url(url)
     engine.write_pid(FORGE_PID, os.getpid())
+    root = None
+    if served and cfg.own(phone_network.KEY):
+        srv.network = phone_network.Watch(srv, lambda: _host_port(cfg, args, False, srv.network)[0])
+        srv.verify_request = srv.network.current
     if served and tls.is_own(cfg.forge_cert):
         # own mode: the root on its own plain listener, port plus one, so
         # a phone can fetch it before it trusts anything
         try:
             root = RootServer((host, port + tls.TRUST_PORT_OFFSET), tls.own_paths()["root"], link_url(cfg, url))
+            if srv.network:
+                root.verify_request = srv.network.current
             threading.Thread(target=root.serve_forever, daemon=True).start()
+            srv.trust_url = root.url + "/"
+            srv.root_print = tls.fingerprint(root.root_der)
             log("root %s" % root.url)
         except (OSError, tls.TlsError) as e:
             say("%s forge -- warning: the root's listener did not start on port %d: %s"
@@ -2434,13 +2633,20 @@ def cmd_foreground(args):
     log("start %s pid %d" % (url, os.getpid()))
     say("%s forge -- serving at %s" % (MARK, url))
     try:
+        if srv.network:
+            threading.Thread(target=srv.network.watch, daemon=True).start()
         srv.serve_forever()
     finally:
+        if srv.network:
+            srv.network.stop.set()
+        if root:
+            root.shutdown()
+            root.server_close()
         log("stop")
         srv.server_close()
         forget()
         log_stop()
-    return 0
+    return None if srv.network else 0
 
 
 def cmd_start(args):
@@ -2480,7 +2686,11 @@ def cmd_start(args):
     except OSError:
         pass
     out = vault.open_private(FORGE_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "forge", "--foreground", "--host", host, "--port", str(port)]
+    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "forge", "--foreground", "--port", str(port)]
+    if "--host" in args and args.index("--host") + 1 < len(args):
+        cmd.extend(["--host", args[args.index("--host") + 1]])
+    elif not cfg.own(phone_network.KEY):
+        cmd.extend(["--host", host])
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
     finally:
@@ -2580,25 +2790,134 @@ def cmd_stop(args):
     return 0
 
 
-def page_url(cfg=None):
-    """The page's login URL -- the public seam users.cmd_add prints a
-    QR of (with a personal token in the fragment; _url_of stays ours)."""
-    return link_url(cfg or config.load()) + "/login"
+def _owner_post():
+    """Only the pinned local page may receive this machine's admin key."""
+    from . import own_address
+    cfg = config.load()
+    origin = http_origin(forge_url())
+    if not origin or origin[0] != "https" or not own_address(origin[1]):
+        raise OSError("no local secure page")
+    _, host, port = origin
+    pin = tls.local_pins(cfg).get(host)
+    admin = os.environ.get("SPARK_FORGE_TOKEN") or _read_token(cfg.forge_token_file)
+    if not pin or not admin:
+        raise OSError("cannot confirm this page")
+
+    def post(action, **fields):
+        c = tls._PinnedConnection(pin, host, port, timeout=5)
+        try:
+            c.request("POST", "/api/phones", json.dumps(dict(fields, action=action)),
+                      {"Content-Type": "application/json", "X-Spark": "1", "Authorization": "Bearer " + admin})
+            res = c.getresponse()
+            if res.status != 200:
+                raise OSError("request unavailable")
+            return json.loads(res.read(65536))
+        finally:
+            c.close()
+
+    return post
 
 
-def print_qr(link):
-    """The QR of a login link, printed at a tty only: the link IS a
-    token, and a pipe has no camera. False (and silence) when the URL
-    is still a placeholder or the link outgrows the encoder -- the
-    lines already printed stand."""
-    if "<" in link or ("#t=" in link and not link.startswith("https://")):
-        return False
-    block = qr.render(link)
-    if not block:
-        return False
-    say("")
-    say(block)
-    return True
+def confirm_power():
+    """Consume one pending choice, after showing it on the serving machine."""
+    import http.client
+    from . import site
+    if not site.power_supported() or not (sys.stdin.isatty() and sys.stdout.isatty()):
+        say("! confirm at a terminal on the computer running systemd")
+        return ""
+    try:
+        post = _owner_post()
+        request = post("power-review")
+        choice = request["choice"]
+        if choice == "on":
+            say("! start before login and prevent sleep, even with the lid closed")
+            say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
+        else:
+            say("* restore spark's sleep and lid changes -- shared login settings stay")
+        answer = input("set always on to %s? yes/NO: " % choice).strip().lower()
+        post("power-cancel", id=request["id"])
+        if answer in ("y", "yes") and choice in ("on", "off"):
+            return choice
+        say("* cancelled")
+    except (OSError, http.client.HTTPException, KeyError, ValueError, EOFError, KeyboardInterrupt):
+        say("! no matching request -- choose again in page settings")
+    return ""
+
+
+def cmd_invite(args):
+    """One invitation at the serving terminal. Contact only this process's
+    local, pinned page. No address from the network selects the owner key."""
+    import http.client
+    from . import users
+    if len(args) != 1 or not users.NAME_RE.fullmatch(args[0]):
+        return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return _die("invite a phone at a terminal or in page settings", 2)
+    from .phone_guide import terminal as t
+    try:
+        post = _owner_post()
+        scope = post("status")["scope"]
+        if scope == "model":
+            return _die(t("family chat needs a model on this computer -- check the local engine",
+                          "a conversa em fam\xedlia requer um modelo neste computador -- confira o motor local",
+                          "el chat familiar requiere un modelo en esta computadora -- revisa el motor local"))
+        if scope == "guide":
+            return _die(t("guide unavailable -- check the certificate service",
+                          "guia indispon\xedvel -- confira o servi\xe7o de certificados",
+                          "gu\xeda no disponible -- revisa el servicio de certificados"))
+        if scope not in ("local", "wifi"):
+            return _die(t("approve home Wi-Fi on this computer -- spark serve https --wifi",
+                          "autorize o Wi-Fi de casa neste computador -- spark serve https --wifi",
+                          "aprueba la red Wi-Fi de casa en esta computadora -- spark serve https --wifi"))
+        invite = post("invite", name=args[0])
+        say("* " + (t("this computer only -- a phone needs approved Wi-Fi",
+                      "s\xf3 neste computador -- o celular precisa de Wi-Fi autorizado",
+                      "solo en esta computadora -- el tel\xe9fono necesita Wi-Fi aprobado")
+                    if invite["scope"] == "local" else
+                    t("approved Wi-Fi -- this computer processes the chat",
+                      "Wi-Fi autorizado -- este computador processa a conversa",
+                      "Wi-Fi aprobado -- esta computadora procesa el chat")))
+        say("* " + t("invite %s -- keep this screen open", "convite para %s -- mantenha esta tela aberta",
+                     "invitaci\xf3n para %s -- deja esta pantalla abierta") % args[0])
+        code = qr.render(invite["link"])
+        if code:
+            say(code)
+        if invite["root"]:
+            say(t("setup guide (QR)", "guia de configura\xe7\xe3o (QR)",
+                  "gu\xeda de configuraci\xf3n (QR)") + "  " + invite["link"])
+            say("  " + invite["root"])
+            say("! " + t("compare the full fingerprint before installing -- if unsure, give the file directly or stop",
+                         "confira a identifica\xe7\xe3o completa antes de instalar -- na d\xfavida, entregue o arquivo diretamente ou pare",
+                         "compara la huella completa antes de instalar -- si hay dudas, entrega el archivo directamente o detente"))
+        say(t("sign in securely", "entrar com seguran\xe7a", "iniciar sesi\xf3n segura") + "  " + invite["page"])
+        say("! " + t("stop at any security warning", "pare se houver um aviso de seguran\xe7a",
+                     "detente si aparece un aviso de seguridad"))
+        try:
+            while True:
+                status = post("status")
+                if status.get("invitation") != invite["invitation"]:
+                    return _die(t("invitation closed -- start again", "convite encerrado -- recomece", "invitaci\xf3n cerrada -- empieza de nuevo"))
+                if status["digits"]:
+                    break
+                time.sleep(2)
+            digits = status["digits"]
+            say("* %s -- " % digits + t("compare the numbers on both screens",
+                                       "compare os n\xfameros nas duas telas", "compara los n\xfameros en ambas pantallas"))
+            prompt = t("allow this phone to chat? yes/NO: ", "permitir conversa neste celular? sim/N\xc3O: ",
+                       "permitir el chat en este dispositivo? s\xed/NO: ")
+            if input(prompt).strip().lower() not in ("y", "yes", t("yes", "sim", "s\xed")):
+                post("cancel", invitation=invite["invitation"])
+                say("* " + t("invitation cancelled", "convite cancelado", "invitaci\xf3n cancelada"))
+                return 1
+            post("approve", invitation=invite["invitation"], digits=digits)
+            say("* " + t("approved -- finish on the phone", "aprovado -- conclua no celular", "aprobado -- termina en el tel\xe9fono"))
+            return 0
+        except (KeyboardInterrupt, EOFError):
+            post("cancel", invitation=invite["invitation"])
+            return 1
+    except (OSError, http.client.HTTPException, KeyError, ValueError):
+        return _die(t("invitation unavailable -- check page settings", "convite indispon\xedvel -- confira os ajustes",
+                      "invitaci\xf3n no disponible -- revisa los ajustes"))
 
 
 def cmd_print_url(args):
@@ -2612,17 +2931,11 @@ def cmd_print_url(args):
         return _die("old plain http address -- configure spark serve https own or CERT KEY, or restart on loopback", EX_CONFIG)
     say(url + "/login")
     cert_lines(cfg)
-    own = cfg.forge_scheme == "https" and tls.is_own(cfg.forge_cert)
     if "--show-token" in args or sys.stdout.isatty():
         tok = ensure_token(cfg)
         say("token  " + tok)
-        if sys.stdout.isatty() and "--no-qr" not in args:
-            if own and print_qr(root_url(cfg) + "/ca"):
-                say("scan 1: install this certificate on the phone (iOS: then turn it on under")
-                say("        General > About > Certificate Trust Settings)")
-            if print_qr(url + "/login#t=" + tok):
-                say("scan%s: sign in as admin (others: spark user add NAME)" % (" 2" if own else ""))
-                say("or open  %s/login#t=%s" % (url, tok))
+        if cfg.forge_scheme == "https" and "--no-qr" not in args:
+            say("* for a phone: spark user invite NAME")
     return 0
 
 
@@ -2676,7 +2989,7 @@ def cmd_print_client(args):
 
 def cmd_login(args):
     """`spark serve --login`: the page's URL (at a terminal the admin
-    token and its QR), then how another machine joins. `--new` rotates
+    token), then how another machine joins. `--new` rotates
     the admin token instead, asking first at a terminal."""
     if "--new" in args:
         return cmd_token(args)
@@ -2704,6 +3017,7 @@ HTTPS_USAGE = """%s serve https -- the page over https
                                (--name HOST: the name in the page's links)
   spark serve https own        a root and a certificate of this machine's
                                own: each device installs the root once
+  spark serve https --wifi    follow approved Wi-Fi (add, pause or status)
   spark serve https off        plain http on this machine only
 """ % MARK
 
@@ -2712,7 +3026,7 @@ def cmd_https(args):
     """`spark serve https`: bare shows; CERT KEY, own and off act. The
     keys land in spark.env and the page's server starts again with
     them; `spark serve --login` then prints the https link, the
-    fingerprint and, in own mode, the root's QR."""
+    fingerprint and the invitation command."""
     cfg = config.load()
     if args and args[0] in ("-h", "--help", "help"):
         say(HTTPS_USAGE.rstrip())
@@ -2723,6 +3037,8 @@ def cmd_https(args):
         return 0
     if not args:
         return _https_show(cfg)
+    if args[0] == "--wifi":
+        return phone_network.command(cfg, args[1:], _restart_page)
     name = ""
     if "--name" in args:
         i = args.index("--name")
@@ -2839,7 +3155,7 @@ def _https_show(cfg):
             say("  root     %s, until %s" % (root["sha256"], time.strftime("%Y-%m-%d", time.gmtime(root["not_after"]))))
         except tls.TlsError as e:
             say("  root     ! %s" % e)
-        say("  trust    each device installs the root once (spark serve --login shows its QR);")
+        say("  trust    each device installs the root once (verify it first);")
         say("           another spark: spark client URL --pin ROOT")
     else:
         say("  trust    browsers must trust the issuer: nothing to do for a public one;")
@@ -2901,9 +3217,12 @@ class RootHandler(BaseHTTPRequestHandler):
             return self._send(200, "application/x-x509-ca-cert", self.server.root_der,
                               {"Content-Disposition": 'attachment; filename="spark-root.crt"'})
         if path == "/":
-            body = ("install the certificate at %s/ca on this device, then open %s/login\n"
-                    % (self.server.url, self.server.page_url)).encode()
-            return self._send(200, "text/plain; charset=utf-8", body)
+            from .phone_guide import guide
+            body = guide(self.server.page_url, self.path, self.headers.get("Accept-Language", ""),
+                         self.headers.get("User-Agent", ""))
+            return self._send(200, "text/html; charset=utf-8", body, {
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
         return self._missing()
 
 

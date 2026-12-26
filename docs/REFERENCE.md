@@ -428,7 +428,7 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 chacha (ChaCha20-Poly1305 written from RFC 8439, pinned to its
                 vectors in tests/vault_test.py: the sealed stores' cipher)
                 qr (a QR encoder from ISO/IEC 18004, versions 1-5, pinned to the
-                spec in tests/qr_test.py: the login link, scannable at a terminal)
+                spec in tests/qr_test.py: the public guide, scannable at a terminal)
                 vault (the sealed-file format and the key custody: a per-user
                 data key wrapped by the token; an append holds an existing file
                 to the caller's header first, so a foreign file takes no record,
@@ -916,7 +916,7 @@ and may change freely.
      SPARK_HISTORY SPARK_MEMORY SPARK_KNOWLEDGE SPARK_SERVICE
      SPARK_FORGE SPARK_FORGE_HOST SPARK_FORGE_PORT
      SPARK_FORGE_TOKEN_FILE SPARK_FORGE_CERT SPARK_FORGE_KEY
-     SPARK_FORGE_NAME SPARK_CA_FILE`.
+     SPARK_FORGE_NAME SPARK_FORGE_NETWORKS SPARK_CA_FILE`.
      `SPARK_CTX` is one request's room, 8192 by default and set by hand.
      The engine serves one slot (`-np 1`, `parallel = 1` in the router's
      presets). Left to itself llama-server opens four and shares one
@@ -926,7 +926,14 @@ and may change freely.
      certificate pair, PEM files, the key 0600, both or neither: with
      them the page serves https (`spark serve https`, contract 9).
      `SPARK_FORGE_NAME` is the name in the page's HTTPS links; otherwise
-     links use the bound address. `SPARK_CA_FILE` is a PEM bundle beside
+     links use the bound address. `SPARK_FORGE_NETWORKS` is an optional
+     file-only list of approved profile and origin hashes, or `local`.
+     `spark serve https --wifi add` checks the active protected Wi-Fi
+     profile through NetworkManager and requires a matching .local name.
+     The page and its certificate guide follow one approved private IPv4
+     address. An unknown profile, missing tool, different name or fixed
+     address mismatch gives loopback. The engine is separate.
+     `SPARK_CA_FILE` is a PEM bundle beside
      the system store for every https request spark makes itself. The
      downloads run through curl, which does not read it. What `spark
      client URL --ca FILE` and `--pin FINGERPRINT` save lives under
@@ -1915,10 +1922,9 @@ and may change freely.
    is chat-first, and both roles land in the chat view. The hash
    routes are chat, monitor, do, config and help, chat the default,
    and navigation is one header menu button. For a user only chat,
-   config and help exist. Monitor and do redirect to chat. The login
-   link `/login#t=<token>` signs in by itself: `spark
-   serve --login` and `spark user add` draw it as a QR at a
-   terminal only for HTTPS; local HTTP shows the token for local use.
+   config and help exist. Monitor and do redirect to chat.
+   New invitations contain only the local guide or HTTPS address.
+   Legacy login fragments are still accepted once.
    The page reads the fragment before routing, strips it with
    history.replaceState, and posts it to `/api/login` once. A stale link
    is one 401, never a retry loop. A browser never sends a fragment, so
@@ -1943,8 +1949,9 @@ and may change freely.
    none. Sessions live in memory only. One expires with its cookie (90
    days). It dies on logout (`POST /api/logout` drops the session, not
    only the cookie) and with its token's rotation or removal, and it is
-   gone on a restart. A restart sends every browser, the admin's too,
-   back to the login. A wrong login costs 1 second and is counted: 401,
+   gone on a restart. A remembered browser renews its phone session
+   over verified HTTPS. Other logins must sign in again.
+   A wrong login costs 1 second and is counted: 401,
    then 429 after 10 wrong per minute from one address. While locked
    out, that address gets 429 on a bearer as well, before it is
    compared. A wrong bearer costs 1 second and is counted likewise. An
@@ -1956,8 +1963,8 @@ and may change freely.
    the same 404 through the same path, never the stdlib's 501:
    `Handler.__getattr__` dispatches every `do_*` the table lacks. HEAD
    is not GET. It is off the table, a 404 with no body, and it opens no
-   stream. `none` is open. The two with a gate of their own keep it
-   (`/api/login` the write gate, `/v1/chat/completions` the bearer).
+   stream. `none` is open. `/api/login` and `/api/phone` use the
+   write gate. `/v1/chat/completions` requires a bearer.
    `user` needs the cookie or a token as a bearer, else 401. `admin` is
    the forge-token. A user there is 403 `{error: {kind: role}}`, because
    the soul is the machine's one identity. `tests/docs_test.py` holds
@@ -1973,6 +1980,9 @@ and may change freely.
    GET     /apple-touch-icon.png      none
    GET     /api/health                none
    POST    /api/login                 none
+   POST    /api/phone                 none
+   POST    /api/my-phone              user
+   POST    /api/phones                admin
    GET     /api/me                    user
    GET     /api/check                 user
    GET     /api/stats                 admin
@@ -2005,6 +2015,35 @@ and may change freely.
    POST    /api/check/refresh         admin
    POST    /api/soul                  admin
    ```
+
+   The phone writes use the same write gate and require HTTPS.
+   A family browser needs either loopback on this computer or a peer
+   on the approved private Wi-Fi subnet with the page's local name
+   or address. A fixed address alone does not approve a network.
+   Family model requests use numeric loopback directly. Check the
+   model on this computer before inviting anyone. A local service
+   that forwards requests elsewhere is unsuitable. Other logins keep
+   their own model settings.
+   The `scope` action of /api/phone reports `local` or `wifi` when
+   available, or `network`, `model` or `guide` when paused. A change
+   can pause a remembered or temporary login. Owners can still remove
+   a phone. For an invitation, `link` is exactly what the QR opens.
+   In own mode it opens instructions. `page` names the HTTPS sign-in
+   address. With a supplied certificate pair the two addresses agree.
+   An administrator opens one invitation at a time with /api/phones,
+   checks the numbers in person and approves or cancels it. The same
+   route lists, renames and removes individual browsers.
+   /api/phone starts a request, checks its status, finishes the
+   invitation or reopens a registered browser. Requests time out
+   after ten minutes or when the server restarts. /api/my-phone
+   needs a personal browser session. It registers an existing login,
+   saves a private recovery card or approves another browser.
+   A new invitation alone cannot unlock existing chats.
+   A phone gets a 12-hour session. The browser can open a fresh one
+   using its own secret. A phones file beside the personal key holds
+   independent wraps of the same data key, bound to the account,
+   credential generation and device. Rotation ends those logins too.
+   A device login cannot mint a general purpose personal token.
 
    On a plain listener only the loopback socket peer may sign in, send
    a token, or use the page. Other peers get 403 `boundary` before
@@ -2054,8 +2093,8 @@ and may change freely.
    the plaintext headers without a key. That is the whole of admin
    visibility. `POST /api/users` (admin) takes `{name}` and mints a
    user as `spark user add NAME` does. It answers `{name, token, link,
-   qr}` once: the token, its login link and the link's QR as a matrix
-   the page draws for that person's phone. Nothing is stored; a name
+   qr}` once. The compatibility fields `link` and `qr` are empty.
+   The token is never stored in plaintext. A name
    the verb refuses is 400, one in use 409; it acts, with an audit
    record `user add`. `DELETE /api/users/*` (admin) removes that user
    as `spark user remove NAME` does: the store and every kept thread,
@@ -2063,8 +2102,34 @@ and may change freely.
    409 `{error: {kind: self}}`, removed at the terminal alone; an
    unknown name is 404; it acts, with an audit record `user remove`.
    `POST /api/user/token` (user) rotates the requester's own token,
-   returned once with its login link and the link's QR, as `POST
-   /api/users` answers them, never stored. `DELETE /api/threads` clears
+   returned once as above. A remembered phone cannot mint a token.
+   Rotation ends all phone access and recovery cards for this login.
+
+   Phone enrollment requires HTTPS. `POST /api/phones` (admin) starts
+   one ten-minute invitation, confirms the screen comparison or cancels,
+   and lists, renames or removes one person's devices. The owner may
+   request a change to always-on settings on systemd. Only local
+   `spark serve boot --confirm` can apply that request. A request
+   expires in five minutes or when the process stops.
+   `POST /api/phone` starts, polls and claims the single invitation,
+   or renews a browser login. `POST /api/my-phone` requires the user's
+   own cookie. It approves another device, remembers a personal login
+   or replaces an offline recovery card. Existing accounts always need
+   their own approval or recovery card in addition to the invitation.
+   Phone sessions last up to 12 hours. Temporary access has no reusable
+   wrap. Sign-out removes the device. The server stores up to 20 named
+   devices per account, each with a separate wrap of the same data key.
+   The browser protects its secret with a non-exportable Web Crypto key
+   in IndexedDB. Site storage can be lost. An unlocked browser or a
+   running computer can read messages. Removal cannot erase copies a
+   user has already read. No recovery secret is issued to the owner.
+
+   If the model is loading or a reply times out before any text arrives,
+   the phone explains how to retry. An empty message box gets the
+   unanswered question back. Only the person can send it again.
+   A newer draft or a saved partial reply takes precedence.
+
+   `DELETE /api/threads` clears
    the
    requester's own regular threads and answers `{cleared, kept}`: the
    kept threads stay, and `kept` says how many. `GET /api/threads` rows
@@ -2089,7 +2154,7 @@ and may change freely.
    `SPARK_FORGE_NAME` over HTTPS when set. `state/forge-url` keeps the
    bound address. In own mode (`spark serve https own`) a second, plain
    listener runs on the page's port plus one, with two routes and
-   nothing else. `GET /` says what to do, and `GET /ca` is the root in
+   nothing else. `GET /` shows a static guide. `GET /ca` is the root in
    DER (`application/x-x509-ca-cert`). No cookie, no token, 404 to
    every other route and method. `lib/spark/tls.py` holds the readers,
    the contexts, the trust and the minting. A `POST` there needs a JSON

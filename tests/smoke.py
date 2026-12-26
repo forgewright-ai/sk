@@ -14583,14 +14583,15 @@ def main():
             " spark serve [on|off]         start or stop the engine and the page",
             " spark serve boot [on|off]    start spark at every boot: always on, headless",
             " spark serve share [on|off]   one model for every user here (Linux)",
-            " spark serve --login          the page's address and login, QR for a phone",
+            " spark serve --login          admin login, phone setup",
             " spark serve --login --new    a new admin token; old logins end",
             " spark serve --audit [N]      what the admin did",
-            " spark serve https [own|off]  the page over https: your pair, or its own (-h)",
+            " spark serve https [own|off]  secure the page (-h)",
             " spark model [NAME|auto|none] list models, or select NAME, auto or none (-h)",
             " spark model --chat NAME      choose a second model for chat",
             " spark client [URL|off]       show server. URL connects, off uses your own again",
-            " spark user [add NAME]        page logins (not system users); add shows a token"],
+            " spark user [add NAME]        page logins (not system users)",
+            " spark user invite NAME       invite a phone"],
              "spark help: the group 'the model and the server', line for line", _grp.group(1) if _grp else out)
         # v1.87: the help's rows are what the prompt line knows of spark
         # (grounding.shell_map), so each says what its command is for in

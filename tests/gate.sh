@@ -296,6 +296,7 @@ group_rest() {
     # the tagging rule, against a bare repository and a scratch key
     run tag_test.sh sh tests/tag_test.sh
     run forge_smoke.py "$PY" tests/forge_smoke.py
+    run phone_test.py "$PY" tests/phone_test.py
     run bench_smoke.py "$PY" tests/bench_smoke.py
     run vault_test.py "$PY" tests/vault_test.py
     run sandbox_test.py "$PY" tests/sandbox_test.py

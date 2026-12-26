@@ -313,7 +313,7 @@ def transport_boundary(ok):
     from types import SimpleNamespace
     from unittest.mock import Mock, patch
     from spark import forgeserve as fs
-    cfg = SimpleNamespace(forge_scheme="http", forge_port=8081, forge_host="", forge_name="fixture.example")
+    cfg = SimpleNamespace(forge_scheme="http", forge_port=8081, forge_host="", forge_name="fixture.example", own=lambda key: "")
     with patch.object(fs, "wait_lan_ip", return_value="192.0.2.7") as lan, patch.object(fs, "forge_url", return_value=""):
         ok(fs._host_port(cfg, [], True)[0] == "127.0.0.1" and fs.link_url(cfg) == "http://127.0.0.1:8081" and not lan.called,
            "local HTTP never asks for a LAN address or uses a certificate's name")
@@ -1196,9 +1196,8 @@ def tls_cases(ok, spark, env, home, state, exe):
             st, _, raw = hreq("POST", "/api/users", {"name": "securepair"},
                               {"X-Spark": "1", "Authorization": "Bearer " + admin})
             d = json.loads(raw)
-            from spark import qr
-            ok(st == 200 and d.get("link") == url + "/login#t=" + d.get("token", "") and
-               d.get("qr") and d["qr"] == qr.encode(d["link"]), "trusted TLS pairing keeps named-user link and QR")
+            ok(st == 200 and d.get("token") and d.get("link") == "" and d.get("qr") == [],
+               "a legacy login remains usable without putting a credential in a link")
             st, hd, _ = hreq("POST", "/api/login", {"token": admin}, {"X-Spark": "1", "Origin": url})
             ok(st == 200 and "; Secure" in hd.get("Set-Cookie", ""), "login over TLS with its own origin: 200, a Secure cookie", (st, hd.get("Set-Cookie", "")[-40:]))
             st, _, _ = hreq("POST", "/api/login", {"token": admin}, {"X-Spark": "1", "Origin": "http://127.0.0.1:%d" % port})
@@ -1294,7 +1293,7 @@ def tls_cases(ok, spark, env, home, state, exe):
                "GET /ca on the root's listener: the root in DER, the type phones install from",
                (said, st, hd.get("Content-Type"), len(body)))
             st, _, body = req("http://127.0.0.1:%d" % (port2 + 1), "GET", "/")
-            ok(st == 200 and b"install the certificate at http://127.0.0.1:%d/ca" % (port2 + 1) in body and url2.encode() in body,
+            ok(st == 200 and b"Android" in body and b"iPhone" in body and b"/ca" in body and url2.encode() in body,
                "GET / there says what to do", body[:160])
             sts = [req("http://127.0.0.1:%d" % (port2 + 1), m, pth)[0] for m, pth in (("GET", "/api/health"), ("HEAD", "/"), ("POST", "/ca"), ("GET", "/login"))]
             ok(sts == [404, 404, 404, 404], "every other route and method there is 404", sts)
@@ -1545,6 +1544,61 @@ function tick() { return new Promise(function(resolve) { setImmediate(resolve); 
     script = PAGE_DOM.split("var cases")[0] + cut("el") + "\n".join(parts) + probe
     p = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
     ok(p.returncode == 0, "the page warns once per audit loss and links actual steps and checks to a goal", p.stderr[:300])
+    # Drive the shipped chat and stream reader. No retry until the person sends.
+    with open(os.path.join(REPO, "lib", "spark", "forge", "phones.js"), encoding="utf-8") as f:
+        phone = f.read()
+    chat = re.search(r"^  var chat = \{.*?^  \};", js, re.M | re.S).group(0)
+    retry = r"""
+var location = {protocol:"https:"}, me = {phone:true}, auth = {ok:true};
+var navigator = {language:"en"}, localStorage = {getItem:function () {return "pt-BR";}};
+document.documentElement = {};
+document.querySelectorAll = function () {return [];};
+function coarse() {return true;}
+function mkBang() {}
+function rich() {}
+function clear(n) {n.kids = []; return n;}
+var phones = window.sparkPhones($, el, clear, null, auth, me), text, requests = 0;
+chat.status = chat.size = chat.load = function () {};
+chat.msg = function () {
+  text = new N("span");
+  return {classList:{add:function(){},remove:function(){},contains:function(){return false;}},
+          isConnected:true, querySelector:function () {return text;}, appendChild:function(){}};
+};
+var serve = fetch;
+fetch = function (path) { requests++; return serve(path); };
+(async function () {
+  var box = $("chat-text");
+  for (const kind of ["loading", "timeout", "auth", "done"]) {
+    events.push(kind === "done" ? done : 'event: error\ndata: {"kind":"' + kind + '"}\n\n');
+    box.value = "sample";
+    var before = requests;
+    chat.send();
+    await tick();
+    if (chat.busy || requests !== before + 1 || events.length) throw Error(kind + " request count");
+    var line = text.kids[0] && text.kids[0].text;
+    if (kind === "loading" && !line.includes("carregando")) throw Error("loading");
+    if (kind === "timeout" && !line.includes("demorou")) throw Error("timeout");
+    if (kind === "auth" && !line.includes("verificar")) throw Error("failure");
+    if (box.value !== (["loading","timeout"].includes(kind) ? "sample" : "")) throw Error(kind + " draft");
+  }
+  events.push('event: error\ndata: {"kind":"timeout"}\n\n');
+  box.value = "first"; chat.send(); box.value = "my edit"; await tick();
+  if (box.value !== "my edit") throw Error("draft overwritten");
+  events.push('event: error\ndata: {"kind":"timeout","thread":"kept"}\n\n');
+  box.value = "partial"; chat.send(); await tick();
+  if (box.value || chat.thread !== "kept") throw Error("partial turn");
+  for (const [lang, loading, timeout] of [["en","still loading","too long"],["es","sigue cargando","demasiado"]]) {
+    localStorage.getItem = function () {return lang;};
+    var page = window.sparkPhones($, el, clear, null, auth, me);
+    if (!page.retryMessage("loading").includes(loading) || !page.retryMessage("timeout").includes(timeout))
+      throw Error(lang);
+  }
+})().catch(function (err) { console.error(err); process.exitCode = 1; });
+"""
+    script = (PAGE_DOM.split("var cases")[0] + cut("el") + parts[0] + chat +
+              probe.split("(async function")[0] + "events = []; var window = {};\n" + phone + retry)
+    p = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
+    ok(p.returncode == 0, "the phone explains a slow first reply and waits for an explicit resend", p.stderr[:450])
     src = "\n".join(cut(n) for n in ("el", "alnum", "marks", "codeSpans", "fenceBlock", "rich"))
     issue = ("1.  **Savory Rice and Egg Scramble with Spinach:** You could cook the rice first, ...\n"
              "2.  **Simple Spinach and Egg Fried Rice:** If you have some oil, ...")

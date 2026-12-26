@@ -5,8 +5,8 @@
 # the token's lookup verifier), token.hash (a copy of that verifier, the
 # only one a store from before v1.77 has), threads/, kept/ (the threads
 # SPARK_HISTORY never ages), memory, chat-history. The box never stores
-# a token or a data key in the clear: only the user's token opens their
-# data, and a lost token is lost history, by design.
+# a token or a data key in the clear: a user needs their token or an
+# independent personal wrap (phones.py) to open their data.
 #
 # A token change is one atomic replace of the key file: the wrap and the
 # verifier move together, so a crash leaves the old token or the new one
@@ -39,8 +39,9 @@ USAGE = """%s user -- the users of this machine
 
   spark user                  who you are, and the users here
   spark user list             the users: threads, last seen
-  spark user add NAME         add a user; shows the token and a QR once
-                              (--no-qr)
+  spark user add NAME         add a user; shows the token once
+                              (--no-qr still accepted; --show-token when piped)
+  spark user invite NAME      invite a phone over HTTPS
   spark user remove NAME      delete a user and all they kept (asks;
                               SPARK_YES=1 for a script)
   spark user login [NAME]     log in with a token
@@ -50,7 +51,7 @@ USAGE = """%s user -- the users of this machine
   spark user claim            move older chats into your account
 
   A name is a-z, 0-9 and -, starting with a letter, at most 32 characters.
-  The token is the only key to your data: keep it, there is no reset.
+  Keep your personal login. The owner cannot reset access to old chats.
 """ % MARK
 
 
@@ -104,21 +105,22 @@ def make_dirs(name):
 def add(name):
     """Mint the account; returns the token -- shown once, never stored."""
     import secrets
-    if os.path.isdir(user_dir(name)):
-        raise FileExistsError(user_dir(name))
+    state_dir()
+    os.makedirs(USERS_DIR, mode=0o700, exist_ok=True)
+    os.mkdir(user_dir(name), 0o700)  # exclusive against another add or invitation
     make_dirs(name)
     token = secrets.token_urlsafe(32)
     write_key(name, vault.new_key(), token)
     return token
 
 
-def write_key(name, dk, token):
+def write_key(name, dk, token, *, directory=None):
     """The data key wrapped by `token`, and the token's verifier, as ONE
     change: both lines of the key file land in one atomic replace,
     fsynced (the commit). token.hash is written after it, a copy for an
     older spark; a crash between the two leaves a stale copy, and
     verifier() reads the key file's own line first."""
-    d = user_dir(name)
+    d = directory or user_dir(name)
     h = vault.token_hash(token)
     vault.write_private(os.path.join(d, "key"),
                         (vault.wrap_key(dk, token, name) + "%s %s\n" % (VERIFIER, h)).encode(),
@@ -393,11 +395,6 @@ def cmd_add(args):
         say("  the token -- shown once, never stored; it is the only key:")
         say("  %s" % token)
         say("")
-        if os.isatty(1) and "--no-qr" not in args:
-            from . import forgeserve   # local: forgeserve imports users
-            if forgeserve.print_qr(forgeserve.page_url() + "#t=" + token):
-                say("* scan on %s's phone to sign in" % name)
-                say("")
     else:
         say("* the token shows only at a terminal (--show-token prints it here)")
     # the first user on a machine with no login is its owner: log in.
@@ -679,6 +676,9 @@ def main(args):
         return _show()
     if sub == "list":
         return _show()
+    if sub == "invite":
+        from . import forgeserve
+        return forgeserve.cmd_invite(rest)
     if sub == "add":
         return cmd_add(rest)
     if sub == "remove":

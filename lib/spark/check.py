@@ -949,6 +949,8 @@ def row_https(ctx):
     if days < 14:
         return warn("%s ends in %d days" % (names, days),
                     "spark check from the timer renews it; %s mints it now" % again if own else "%s with the renewed pair" % again)
+    if cfg.own("SPARK_FORGE_NETWORKS") and url.startswith("https://127.0.0.1:"):
+        return na("Wi-Fi paused, page local only", "spark serve https --wifi status")
     return ok("%s, %d days left%s%s" % (names, days, renewed, ", the root on each device" if own else ""))
 
 
@@ -1494,6 +1496,15 @@ def row_users(ctx):
                 problems.append("%s: no %s" % (n, fn))
             elif os.stat(p).st_mode & 0o077:
                 problems.append("%s: %s not 0600" % (n, fn))
+        device_file = os.path.join(d, "phones")
+        if os.path.exists(device_file):
+            from . import phones
+            try:
+                if os.stat(device_file).st_mode & 0o077:
+                    problems.append("%s: phones not 0600" % n)
+                phones._read(n, users.verifier(n))
+            except (OSError, phones.Refused):
+                return warn("cannot read saved phone access", "check the user's phones file")
         data = []
         for sub in ("threads", "kept"):      # kept/: the threads SPARK_HISTORY never ages
             try:

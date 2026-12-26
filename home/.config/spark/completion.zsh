@@ -74,7 +74,7 @@ _spark() {
             client)  comp=(off status --key-file --ca --pin) ;;
             setup)   comp=(--yes --model --engine --name --user --no-serve --no-demo) ;;
             awaken)  comp=(--answer) ;;
-            user)    comp=(list add remove login logout token claim status) ;;
+            user)    comp=(list add invite remove login logout token claim status) ;;
             mcp)     comp=(add rm trust call read status ${(f)"$(_spark_mcp_names)"}) ;;
             steps)   comp=(--about --preflight) ;;
         esac

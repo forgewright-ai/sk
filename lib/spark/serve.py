@@ -20,11 +20,13 @@ USAGE = """%s serve -- serve the model and the page locally by default
   spark serve off             stop both, keep them down
   spark serve off --force     also stop an engine spark did not start
   spark serve boot [on|off]   up from boot, nobody logged in, never asleep
+  spark serve boot --confirm    review the request from page settings here
   spark serve share [on|off]  one model for every user here (Linux)
   spark serve https           the page's certificate, who must trust it
   spark serve https CERT KEY  serve the page over https with your pair
                               (--name HOST: the name in its links)
   spark serve https own       a certificate of this machine's own, for home
+  spark serve https --wifi   approve Wi-Fi locally (add, pause or status)
   spark serve https off       plain http on this machine only
   spark serve --login         the page's address and the admin login
                               (--no-qr; --show-token when piped)

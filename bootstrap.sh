@@ -164,6 +164,69 @@ made() {   # made STEP -- record a root-side change THIS bootstrap made, so
     mkdir -p "$SPARK_STATE_DIR" 2>/dev/null || true
     grep -qx "$1" "$SPARK_STATE_DIR/made" 2>/dev/null || echo "$1" >> "$SPARK_STATE_DIR/made"
 }
+# Record only the persistent masks and lid file we actually created.
+# A replacement at the same path is someone else's setting.
+power_mark() {
+    TZ=UTC0 LC_ALL=C stat -c '%i-%z' "$1" 2>/dev/null | tr ' ' '_'
+}
+power_ours() {
+    pm_stamp=$(power_mark "$1")
+    [ -n "$pm_stamp" ] && grep -Fxq "power-$2-$pm_stamp" "$SPARK_STATE_DIR/made" 2>/dev/null
+}
+power_record() {
+    pm_stamp=$(power_mark "$1")
+    if [ -n "$pm_stamp" ]; then made "power-$2-$pm_stamp"
+    else row todo "$2" "could not record this change; check the power settings"; fi
+}
+power_rows() {
+    targets="sleep.target suspend.target hibernate.target hybrid-sleep.target"
+    dropin=/etc/systemd/logind.conf.d/spark.conf
+    lid=$(printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\n')
+    if [ "$headless" = 1 ] && is_wsl; then row todo headless "WSL 2 stops with its last window -- use a Linux machine"; return; fi
+    if [ "$headless" = 0 ] && [ "${SPARK_HEADLESS_UNDO:-}" != 1 ]; then
+        skip sleep "a workstation"; return
+    fi
+    for target in $targets; do
+        mask=/etc/systemd/system/$target
+        current=$(systemctl is-enabled "$target" 2>/dev/null || true)
+        if [ "$headless" = 1 ]; then
+            if [ "$current" = masked ]; then ok sleep "$target masked"
+            elif [ -e "$mask" ] || [ -L "$mask" ]; then row todo sleep "$target has a local setting; left in place"
+            elif need sleep "systemctl mask $target (sudo)"; then
+                as_root systemctl mask "$target" >/dev/null 2>&1
+                if [ "$(readlink "$mask" 2>/dev/null)" = /dev/null ]; then
+                    power_record "$mask" "$target"; ok sleep "$target masked"
+                else row todo sleep "could not confirm the mask on $target"; fi
+            fi
+        elif [ "$(readlink "$mask" 2>/dev/null)" = /dev/null ] && power_ours "$mask" "$target"; then
+            if need sleep "systemctl unmask $target (sudo)"; then
+                as_root systemctl unmask "$target" >/dev/null 2>&1
+                if [ -L "$mask" ]; then row todo sleep "could not confirm removal of the mask on $target"
+                else ok sleep "$target unmasked"; fi
+            fi
+        elif [ "$current" = masked ]; then row skip sleep "$target still masked; no matching record"; fi
+    done
+    if [ -L "$dropin" ] || { [ -e "$dropin" ] && { [ ! -f "$dropin" ] || [ "$(cat "$dropin" 2>/dev/null)" != "$lid" ]; }; }; then
+        row skip lid "other lid settings left in place"
+        if [ "$headless" = 1 ]; then row todo lid "check $dropin"; fi
+    elif [ "$headless" = 1 ]; then
+        if [ -f "$dropin" ]; then ok lid "lid settings in place"
+        elif need lid "write $dropin and reload logind (sudo)"; then
+            as_root mkdir -p "$(dirname "$dropin")"
+            printf '%s\n' "$lid" | as_root tee "$dropin" >/dev/null
+            power_record "$dropin" lid
+            if as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null; then ok lid "lid settings written"
+            else row todo lid "check logind or restart the computer"; fi
+        fi
+    elif [ -f "$dropin" ]; then
+        if ! power_ours "$dropin" lid; then row skip lid "lid settings still in place; no matching record"
+        elif need lid "remove $dropin and reload logind (sudo)"; then
+            as_root rm -f "$dropin"
+            if as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null; then ok lid "spark lid settings removed"
+            else row todo lid "check logind or restart the computer"; fi
+        fi
+    fi
+}
 root_pending() {
     # The root steps this apply would take, named as the dry run's rows
     # name them. A failed plan needs attention before any password.
@@ -968,41 +1031,8 @@ else
         skip sleep "runit: nothing here sleeps on its own"
         skip lid "runit: left to elogind or acpid"
     else
-        # sleep: a brain never sleeps (the four sleep targets masked) and a laptop
-        # as the box keeps running with its lid shut (a logind drop-in, HUP to
-        # logind). `spark serve boot off` undoes both (SPARK_HEADLESS_UNDO=1): a
-        # plain run with SITE_HEADLESS=no never touches another user's brain.
-        targets="sleep.target suspend.target hibernate.target hybrid-sleep.target"
-        nmasked=0
-        for t in $targets; do [ "$(systemctl is-enabled "$t" 2>/dev/null || true)" = masked ] && nmasked=$((nmasked + 1)); done
-        dropin=/etc/systemd/logind.conf.d/spark.conf
-        lid=$(printf '[Login]\nHandleLidSwitch=ignore\nHandleLidSwitchExternalPower=ignore\n')
-        # WSL 2 stops with its last window: a hand-set SITE_HEADLESS=yes there is a
-        # todo, never a systemctl mask (spark serve boot on refuses it first)
-        if [ "$headless" = 1 ] && is_wsl; then row todo headless "WSL 2 stops with its last window -- use a Linux machine"; headless=0; fi
-        if [ "$headless" = 1 ]; then
-            if [ "$nmasked" = 4 ]; then ok sleep "sleep, suspend, hibernate masked"
-            elif need sleep "systemctl mask $targets (sudo)"; then
-                # shellcheck disable=SC2086
-                as_root systemctl mask $targets >/dev/null 2>&1; ok sleep "sleep, suspend, hibernate masked"; fi
-            if [ "$(cat "$dropin" 2>/dev/null)" = "$lid" ]; then ok lid "ignored ($dropin)"
-            elif need lid "write $dropin: HandleLidSwitch=ignore; HUP systemd-logind (sudo)"; then
-                as_root mkdir -p "$(dirname "$dropin")"
-                printf '%s\n' "$lid" | as_root tee "$dropin" >/dev/null
-                as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null || true
-                ok lid "ignored ($dropin)"; fi
-        elif [ "$nmasked" = 0 ] && [ ! -f "$dropin" ]; then
-            skip sleep "a workstation"
-        elif [ "${SPARK_HEADLESS_UNDO:-}" != 1 ]; then
-            skip sleep "masked (spark serve boot off undoes it)"
-        else
-            if [ "$nmasked" != 0 ] && need sleep "systemctl unmask $targets (SITE_HEADLESS=no) (sudo)"; then
-                # shellcheck disable=SC2086
-                as_root systemctl unmask $targets >/dev/null 2>&1; ok sleep "unmasked: this machine may sleep again"; fi
-            if [ -f "$dropin" ] && need lid "remove $dropin; HUP systemd-logind (SITE_HEADLESS=no) (sudo)"; then
-                as_root rm -f "$dropin"; as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null || true
-                ok lid "the lid closes the laptop again"; fi
-        fi
+        # Restore only changes made here, and only on explicit request.
+        power_rows
     fi
 fi
 

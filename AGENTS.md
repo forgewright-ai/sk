@@ -82,6 +82,7 @@ sh tests/finish_test.sh
 sh tests/land_test.sh
 sh tests/tag_test.sh
 python3 tests/forge_smoke.py
+python3 tests/phone_test.py
 python3 tests/bench_smoke.py
 python3 tests/vault_test.py
 python3 tests/sandbox_test.py

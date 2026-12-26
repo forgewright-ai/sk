@@ -171,8 +171,8 @@ Option-s on a Mac):
 11. `spark memory add "short answers"`, then `spark chat`. In the chat,
     `/read @notes.txt what is due` answers from the file.
 12. See [Phone use](docs/INSTALL.md#5-other-machines-and-your-phone)
-    before using `spark serve --login` on a phone. The QR holds an admin
-    token. A phone needs HTTPS on the page;
+    before using `spark user invite NAME`. Phones need HTTPS.
+    Keep the admin login on the computer.
     `spark serve https` only reports certificate status.
 
 ## Apps
@@ -292,9 +292,10 @@ lets it run as approved. Its feedback goes through the checks.
 
 Setup starts the model engine, the page server and a health check. The
 page answers on this machine only by default. Other devices need HTTPS
-for the page. [Configure HTTPS](docs/INSTALL.md#https-for-the-page)
-before sharing a token or scanning a login QR. `spark serve https`
-only reports certificate status.
+for the page. [Family phone setup](docs/INSTALL.md#invite-a-phone)
+also needs an approved Wi-Fi network and a model on this computer.
+[Configure HTTPS](docs/INSTALL.md#https-for-the-page) before sharing
+a personal login. `spark serve https` only reports certificate status.
 
 spark downloads itself, the llama.cpp engine and the voice from
 github.com, and your model from huggingface.co. The engine, the voice
@@ -327,8 +328,9 @@ and file hashes [offline](docs/INSTALL.md#check-a-release-offline).
   source attribution remain available locally for display and export.
   To send any of that material again, attach the file or paste the
   part you need. See the [retention table](docs/REFERENCE.md#retention).
-- Each user (`spark user add NAME`) has an encrypted store that only
-  their token opens. A lost token cannot be recovered.
+- Each user has an encrypted store. Keep a personal login, a remembered
+  phone or a private recovery card. The owner cannot reset access to old
+  conversations. [Phone setup](docs/INSTALL.md#invite-a-phone).
 - Your own login keeps its key next to its store. Encrypt the disk to
   protect it.
 
