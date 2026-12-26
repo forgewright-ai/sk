@@ -36,6 +36,13 @@ class Phones(unittest.TestCase):
             self.port = sock.getsockname()[1]
         self.url = "https://127.0.0.1:%d" % self.port
         stub, base = smoke.start_stub()
+        original = stub.handle_error
+
+        def handle_error(request, address):
+            if not isinstance(sys.exc_info()[1], (BrokenPipeError, ConnectionResetError)):
+                original(request, address)
+
+        stub.handle_error = handle_error
         self.addCleanup(stub.server_close)
         self.addCleanup(stub.shutdown)
         self.env = dict(PATH=os.environ["PATH"], HOME=str(home), XDG_CONFIG_HOME=str(home / ".config"),
@@ -66,11 +73,12 @@ class Phones(unittest.TestCase):
             p.terminate()
             p.wait(timeout=10)
 
-    def call(self, path, body=None, headers=None, expect=200):
+    def call(self, path, body=None, headers=None, expect=200, delete=False):
         conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=self.ctx, timeout=10)
         try:
             h = dict({"Content-Type": "application/json", "X-Spark": "1", "Origin": self.url}, **(headers or {}))
-            conn.request("GET" if body is None else "POST", path, None if body is None else json.dumps(body), h)
+            method = "DELETE" if delete else "GET" if body is None else "POST"
+            conn.request(method, path, None if body is None else json.dumps(body), h)
             r = conn.getresponse()
             raw = r.read()
             self.assertEqual(r.status, expect, path)
@@ -121,6 +129,28 @@ class Phones(unittest.TestCase):
             if path.is_file():
                 self.assertFalse(any(s.encode() in path.read_bytes() for s in (secret, ticket)), path.name)
 
+    def test_revoke_stream(self):
+        """The fixture's second sentence waits until the first phone is gone."""
+        first = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
+                                             secret=secrets.token_hex(32), label="first"))["headers"]
+        conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=self.ctx, timeout=12)
+        self.addCleanup(conn.close)
+        done = self.home / "continue"
+        smoke.STATE["voice_file"] = str(done)
+        self.addCleanup(smoke.STATE.pop, "voice_file", None)
+        h = dict({"Content-Type": "application/json", "X-Spark": "1", "Origin": self.url}, **first)
+        conn.request("POST", "/api/chat", json.dumps({"text": "slowtalk"}), h)
+        response = conn.getresponse()
+        self.assertEqual(response.status, 200)
+        self.assertIn(b"delta", response.readline())
+        self.assertIn(b"first sentence", response.readline())
+        self.owner("remove", id=self.owner("list")["devices"][0]["id"])
+        done.write_text("The first sentence is here.\n")
+        rest = response.read()
+        self.assertNotIn(b"event: delta", rest)
+        self.assertNotIn(b"event: done", rest)
+        self.call("/api/me", headers=first, expect=401)
+
     def test_access(self):
         req = dict(action="claim", ticket=self.invite(), secret=secrets.token_hex(32), label="first")
         first = self.call("/api/phone", req)["headers"]
@@ -138,6 +168,13 @@ class Phones(unittest.TestCase):
         self.call("/api/phone", new)
         self.assertEqual(len(self.owner("list")["devices"]), 2)
         self.assertNotIn(card, (self.state / "users/guest/phones").read_text())
+        replacement = secrets.token_hex(20)
+        self.call("/api/my-phone", dict(action="card", card=replacement), second)
+        request = dict(req, ticket=self.invite(), secret=secrets.token_hex(32), card=card)
+        self.call("/api/phone", request, expect=401)
+        self.call("/api/phone", dict(request, card=replacement))
+        self.call("/api/users/guest", headers=self.admin, expect=200, delete=True)
+        self.call("/api/me", headers=second, expect=401)
 
     def test_upgrade(self):
         legacy = self.call("/api/users", {"name": "guest"}, self.admin)["token"]
@@ -309,7 +346,7 @@ runpy.run_path('bin/spark', run_name='__main__')
         self.assertNotIn(b"#t=", output)
         self.assertIn((self.url + "/login#phone").encode(), output)
         req = self.call("/api/phone", {"action": "start"})
-        self.assertIn(req["digits"].encode(), wait_for(b"[y/N]"))
+        self.assertIn(req["digits"].encode(), wait_for(b"yes/NO:"))
         os.write(master, b"y\n")
         self.assertEqual(p.wait(timeout=10), 0)
         self.assertTrue(self.call("/api/phone", dict(action="poll", ticket=req["ticket"]))["approved"])

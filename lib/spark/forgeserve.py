@@ -12,8 +12,8 @@
 # and memory to their own sealed store -- the server holds the key in
 # memory only. Bearer auth is stateless; a cookie login, the admin's
 # too, is a session id minted at random and kept in memory, so a restart
-# sends every browser back to the login (the key cannot come back from a
-# cookie). The v1.3 shared ember-token is gone: the server no longer
+# requires a fresh login. A remembered phone can present its own key
+# again over HTTPS. The v1.3 shared ember-token is gone: the server no longer
 # accepts it. Plain HTTP is loopback-only; sharing the page needs HTTPS.
 
 import fcntl
@@ -936,6 +936,15 @@ def _watch_reader(method):
     return run
 
 
+def _still_signed_in(request):
+    """A stream stops when its browser or network loses permission."""
+    network = getattr(getattr(request, "server", None), "network", None)
+    if network and network.stop.is_set():
+        return False
+    sid = getattr(request, "login_id", "")
+    return not sid or not isinstance(request.login_marker, tuple) or request.server.session_of(sid) is not None
+
+
 class Handler(BaseHTTPRequestHandler):
     protocol_version = "HTTP/1.0"               # one connection per request: an SSE stream owns its own
     # a per-operation socket timeout: a body whose Content-Length never
@@ -1019,14 +1028,8 @@ class Handler(BaseHTTPRequestHandler):
         self._start(200, "text/event-stream", NO_STORE)
         self._status = 200
 
-    def _still_signed_in(self):
-        if getattr(getattr(self, "server", None), "network", None) and self.server.network.stop.is_set():
-            return False
-        sid = getattr(self, "login_id", "")
-        return not sid or not isinstance(self.login_marker, tuple) or self.server.session_of(sid) is not None
-
     def _emit(self, event, obj):
-        if not self._still_signed_in():
+        if not _still_signed_in(self):
             raise BrokenPipeError
         self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(obj))).encode())
         self.wfile.flush()
@@ -1682,7 +1685,7 @@ class Handler(BaseHTTPRequestHandler):
         alive = time.time()
         while True:
             time.sleep(EVENTS_POLL)
-            if not self._still_signed_in():
+            if not _still_signed_in(self):
                 return
             now = stamps()
             for i, (a, b) in enumerate(zip(last, now)):
@@ -1842,9 +1845,8 @@ class Handler(BaseHTTPRequestHandler):
 
     def api_users_add(self, body):
         """POST /api/users {name}: mint a user from the page, as `spark user
-        add NAME` does at the terminal. The token comes back once, with
-        its HTTPS login link and QR (empty on local HTTP), and
-        is never stored: the terminal's custody rule, on the admin's own
+        add NAME` does at the terminal. The token comes back once
+        as text and is never stored: the terminal's custody rule, on the admin's own
         screen. A name the verb refuses is 400, a name in use 409."""
         from . import users
         name = body.get("name")
@@ -1883,7 +1885,7 @@ class Handler(BaseHTTPRequestHandler):
         from . import users
         if self.role != "user":
             return self._error(403, "role", "the admin rotates with spark serve --login --new")
-        if self.login_id and (isinstance(self.login_marker, tuple) or not self._still_signed_in()):
+        if self.login_id and (isinstance(self.login_marker, tuple) or not _still_signed_in(self)):
             return self._error(403, "role", "use your original personal login")
         new = users.rewrap(self.user, self.dk)
         sid = self.server.new_session("user", new, self.user, self.dk)
@@ -1925,7 +1927,7 @@ class Handler(BaseHTTPRequestHandler):
         """Observe transport EOF without consuming application or TLS bytes.
         Never call SSLSocket.recv(MSG_PEEK), or race a TLS write with a
         TLS read. A readable healthy peer can have bytes still buffered."""
-        if not self._still_signed_in():
+        if not _still_signed_in(self):
             return False
         sock = self.connection
         try:
@@ -2778,7 +2780,7 @@ def confirm_power():
             say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
         else:
             say("* restore spark's sleep and lid changes -- shared login settings stay")
-        answer = input("turn always on %s? yes/NO: " % choice).strip().lower()
+        answer = input("set always on to %s? yes/NO: " % choice).strip().lower()
         post("power-cancel", id=request["id"])
         if answer in ("y", "yes") and choice in ("on", "off"):
             return choice
@@ -2820,7 +2822,7 @@ def cmd_invite(args):
                 time.sleep(2)
             digits = status["digits"]
             say("* %s -- compare these digits on the phone in front of you" % digits)
-            if input("allow this phone to chat? [y/N] ").strip().lower() not in ("y", "yes"):
+            if input("allow this phone to chat? yes/NO: ").strip().lower() not in ("y", "yes"):
                 post("cancel", invitation=invite["invitation"])
                 say("* invitation cancelled")
                 return 1
@@ -2903,7 +2905,7 @@ def cmd_print_client(args):
 
 def cmd_login(args):
     """`spark serve --login`: the page's URL (at a terminal the admin
-    token and its QR), then how another machine joins. `--new` rotates
+    token), then how another machine joins. `--new` rotates
     the admin token instead, asking first at a terminal."""
     if "--new" in args:
         return cmd_token(args)
@@ -2940,7 +2942,7 @@ def cmd_https(args):
     """`spark serve https`: bare shows; CERT KEY, own and off act. The
     keys land in spark.env and the page's server starts again with
     them; `spark serve --login` then prints the https link, the
-    fingerprint and, in own mode, the root's QR."""
+    fingerprint and the invitation command."""
     cfg = config.load()
     if args and args[0] in ("-h", "--help", "help"):
         say(HTTPS_USAGE.rstrip())
@@ -3069,7 +3071,7 @@ def _https_show(cfg):
             say("  root     %s, until %s" % (root["sha256"], time.strftime("%Y-%m-%d", time.gmtime(root["not_after"]))))
         except tls.TlsError as e:
             say("  root     ! %s" % e)
-        say("  trust    each device installs the root once (spark serve --login shows its QR);")
+        say("  trust    each device installs the root once (verify it first);")
         say("           another spark: spark client URL --pin ROOT")
     else:
         say("  trust    browsers must trust the issuer: nothing to do for a public one;")

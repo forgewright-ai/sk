@@ -62,7 +62,7 @@ def named(cfg):
 
 
 def select(cfg, override=""):
-    if not named(cfg):
+    if cfg.own(KEY) == "local" or not named(cfg):
         return LOCAL
     ip, uid = profile()
     fixed = override or cfg.forge_host

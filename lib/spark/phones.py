@@ -6,6 +6,7 @@ import json
 import os
 import re
 import secrets
+import stat
 import tempfile
 import threading
 import time
@@ -39,10 +40,13 @@ def _label(value):
 def _read(name, generation):
     path = os.path.join(users.user_dir(name), "phones")
     try:
-        fd = os.open(path, os.O_RDONLY | vault.PRIVATE_FLAGS)
+        fd = os.open(path, os.O_RDONLY | os.O_NONBLOCK | vault.PRIVATE_FLAGS)
     except FileNotFoundError:
         return {}
     with os.fdopen(fd, "rb") as f:
+        info = os.fstat(fd)
+        require(stat.S_ISREG(info.st_mode) and info.st_uid == os.geteuid()
+                and info.st_nlink == 1 and not info.st_mode & 0o077, "store")
         raw = f.read(MAX_BYTES + 1)
     require(len(raw) <= MAX_BYTES, "store")
     try:

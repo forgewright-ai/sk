@@ -313,7 +313,7 @@ def transport_boundary(ok):
     from types import SimpleNamespace
     from unittest.mock import Mock, patch
     from spark import forgeserve as fs
-    cfg = SimpleNamespace(forge_scheme="http", forge_port=8081, forge_host="", forge_name="fixture.example")
+    cfg = SimpleNamespace(forge_scheme="http", forge_port=8081, forge_host="", forge_name="fixture.example", own=lambda key: "")
     with patch.object(fs, "wait_lan_ip", return_value="192.0.2.7") as lan, patch.object(fs, "forge_url", return_value=""):
         ok(fs._host_port(cfg, [], True)[0] == "127.0.0.1" and fs.link_url(cfg) == "http://127.0.0.1:8081" and not lan.called,
            "local HTTP never asks for a LAN address or uses a certificate's name")

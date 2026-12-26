@@ -337,6 +337,8 @@ pre.block { margin: 0.4rem 0 0; overflow-x: auto; white-space: pre; }
 /* The same page, with one question at a time on a phone. */
 .phone-card { display: grid; gap: 1rem; font-size: 1.125rem; text-align: left; overflow-wrap: anywhere; }
 .phone-card h2 { font-size: 1.35rem; }
+.phone-card .muted:empty { display: none; }
+.phone-card input, .phone-card a { min-height: 44px; }
 .phone-card input { display: block; width: 100%; min-width: 0; margin-top: .4rem; }
 .phone-card .digits { font: 700 1.5rem/1.4 var(--mono); color: var(--spark-text); background: var(--screen); padding: .7rem; text-align: center; }
 .phone-card .digits.small { font-size: 1rem; }
