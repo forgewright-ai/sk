@@ -79,6 +79,124 @@ class Commands(unittest.TestCase):
         self.assertEqual([e["rc"] for e in events if e["ev"] == "end"], [p.returncode], p.stderr)
         return events
 
+    def test_help_context(self):
+        release = Path(self.home, "release")
+        release.write_text('ID=debian\nPRETTY_NAME="Debian GNU/Linux 13"\n')
+        for args in (("How do I copy a photo from my phone?",),
+                     ("chat", "Como passo uma foto do celular para o computador?")):
+            self.server.answers = ["Android ou iPhone?"]
+            p = self.spark(*args, SPARK_OS_RELEASE=str(release))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            messages = self.server.bodies[-1]["messages"]
+            brief = messages[0]["content"]
+            if sys.platform.startswith("linux"):
+                self.assertIn("Debian GNU/Linux 13", brief)
+                self.assertNotIn("rewrite it for this machine", brief)
+            self.assertIn("both device types", brief)
+            self.assertIn("without running commands or asking for approval", brief)
+            self.assertIn("Plain spark do runs commands directly after user approval", brief)
+            self.assertIn(args[-1], messages[-1]["content"])
+
+    def test_read_mixed_attribution(self):
+        for question, source, good, bad in (
+                ("When?", "The gates open at noon.", 'It says "open at noon".', '"close at eight"'),
+                ("Quando?", "As portas abrem ao meio-dia.", 'Diz "abrem ao meio-dia".', '"domingo"')):
+            for join in (" and ", " -> "):
+                self.server.answers = [good + "\n" + good + join + bad]
+                p = self.spark("read", question, stdin=source)
+                self.assertEqual((p.returncode, p.stdout), (0, good + "\n"), p.stderr)
+            self.server.answers = [good + " " + bad]
+            p = self.spark("read", question, stdin=source)
+            self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+
+    def test_short_source_quotes(self):
+        source = "The gates open at noon. Gate A is in SP."
+        claim = 'It says "open at noon"'
+        for start, end in (('"', '"'), ("\u201c", "\u201d"), ("`", "`")):
+            with self.subTest(start=start):
+                lines = [claim + " at " + start + tag + end for tag in ("A", "B", "SP", "NY")]
+                self.server.answers = ["\n".join(lines)]
+                p = self.spark("read", "Which gate?", stdin=source)
+                self.assertEqual((p.returncode, p.stdout), (0, lines[0] + "\n" + lines[2] + "\n"), p.stderr)
+        self.server.answers = ['"SP" says "open at noon"']
+        p = self.spark("read", "Which gate?", stdin=source)
+        self.assertEqual((p.returncode, p.stdout), (0, '"SP" says "open at noon"\n'), p.stderr)
+        for line in ('"NY" -> ' + claim, claim + ' at "1" with 17 readers', '"SP"'):
+            self.server.answers = [line]
+            p = self.spark("read", "Which gate?", stdin=source + " Row 1.")
+            self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
+
+    def test_failure_identity(self):
+        import base64
+        from spark import vault
+        done = dict(kind="done", hint="Everything worked.")
+        root = Path(self.home, ".local/state/spark")
+        missing = subprocess.run(["ls", "absent"], cwd=self.home, capture_output=True).returncode
+        for first, second, status in (("ls absent", "false", 1), ("false", "ls absent", missing),
+                                      ("grep x absent", "false", 1), ("false", "grep x absent", 2)):
+            for porcelain in (True, False):
+                with self.subTest(first=first, porcelain=porcelain):
+                    before = set(root.rglob("threads/*.sealed"))
+                    steps = [dict(kind="cmd", command=c, hint="inspect") for c in (first, second)]
+                    self.server.answers = steps + [done, done]
+                    args = ("do", "--porcelain", "inspect") if porcelain else ("do", "inspect")
+                    p = self.spark(*args, stdin="run\nrun\n" if porcelain else "\n\n", SPARK_DO_STDIN="1")
+                    result = "the last step exited %d" % status
+                    hint = "failed -- " + result
+                    self.assertEqual(p.returncode, 1, p.stderr)
+                    if porcelain:
+                        self.assertEqual(json.loads(p.stdout.splitlines()[-1]),
+                                         dict(ev="end", reason="done", rc=1, hint=hint))
+                    else:
+                        self.assertIn(hint, p.stdout)
+                    self.assertIn(result.capitalize() + ".", self.server.bodies[-1]["messages"][-1]["content"])
+                    path, = set(root.rglob("threads/*.sealed")) - before
+                    dk = base64.b64decode((root / "account-key").read_text().split()[-1])
+                    records = [json.loads(row) for row in vault.read_sealed(str(path), dk)]
+                    self.assertEqual([row["text"] for row in records if row.get("kind") == "done"], [hint, hint])
+        check = dict(kind="cmd", command="pwd", proof="test -f absent", hint="check")
+        missing = dict(kind="cmd", command="ls absent", hint="missing")
+        for a, b in ((check, missing), (missing, check)):
+            events = self.task(a, b, done, done, stdin="run\n" * 3)
+            self.assertEqual(events[-1]["hint"], "failed -- the proof exited 1")
+
+    def test_task_receipt(self):
+        done = dict(kind="done", hint="Arquivo criado e verificado.")
+        step = dict(kind="cmd", command="touch marker", proof="test -f marker", hint="create")
+        for history in ("30", "off"):
+            Path(self.home, "marker").unlink(missing_ok=True)
+            count = len(self.server.bodies)
+            events = self.task(step, done, goal="Crie o arquivo marker e confira.", SPARK_HISTORY=history)
+            self.assertTrue(Path(self.home, "marker").is_file())
+            self.assertEqual(len(self.server.bodies) - count, 2)
+            self.assertEqual([e["command"] for e in events if e["ev"] == "step"], ["touch marker", "test -f marker"])
+            self.assertEqual([e["rc"] for e in events if e["ev"] == "rc"], [0, 0])
+            self.assertEqual(events[-1], dict(ev="end", rc=0, reason="done", hint=done["hint"]))
+            for field in ("command", "proof"):
+                bad = dict(done, **{field: "touch extra"})
+                events = self.task(step, bad, SPARK_HISTORY=history)
+                self.assertEqual(events[-1]["rc"], 1)
+                self.assertIn("invalid proposal", events[-1]["hint"])
+                self.assertFalse(Path(self.home, "extra").exists())
+
+    def test_unverified_completion(self):
+        done = dict(kind="done", hint="Everything worked.")
+        step = dict(kind="cmd", command="pwd", proof="test -f absent", hint="inspect")
+        for start, vote, word, reason, rc in (
+                (done, "", "nothing ran", "stopped", 1), (step, "skip\n", "skipped", "stopped", 0),
+                (step, "run\nskip\n", "skipped", "stopped", 0), (step, "run\nrun\n", "proof exited", "done", 1)):
+            events = self.task(start, done, done, stdin=vote)
+            self.assertNotIn("Everything worked", events[-1]["hint"])
+            self.assertIn(word, events[-1]["hint"])
+            self.assertEqual((events[-1]["reason"], events[-1]["rc"]), (reason, rc))
+        check = dict(step, proof="test -d .")
+        for command, reason in (("pwd", "stopped"), ("test -d .", "done")):
+            events = self.task(check, dict(kind="cmd", command=command, hint="next"), done,
+                               stdin="run\nskip\nrun\n")
+            self.assertEqual(events[-1]["reason"], reason)
+            self.assertEqual(events[-1]["rc"], 0)
+        self.assertEqual(self.task(step, stdin="run\nquit\n")[-1]["reason"], "quit")
+
     def test_outcomes(self):
         missing = subprocess.run(["ls", "absent"], cwd=self.home, capture_output=True).returncode
         self.assertNotEqual(missing, 0)
@@ -598,7 +716,7 @@ class Commands(unittest.TestCase):
         self.spark("model", "verify")
         p = self.spark("brain")
         self.assertNotIn("Traceback", p.stdout)
-        self.assertEqual(self.task()[-1]["rc"], 0)
+        self.assertEqual(self.task(dict(kind="cmd", command="pwd", hint="inspect"))[-1]["rc"], 0)
 
     def test_nested_cache(self):
         state = Path(self.home, ".local/state/spark")
