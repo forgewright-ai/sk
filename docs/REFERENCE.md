@@ -1035,6 +1035,12 @@ and may change freely.
    wrong is asked again once, with the tool's own manual lines as a
    Reference block in the user message. Line 1 is never repainted:
    still wrong, it lands and the hint names what to check.
+   With knowledge on, the first question can name a single
+   `spark VERB` directly. Its stored help then supplies the Reference
+   block within the usual size limit. Other questions keep the
+   search confidence threshold. The model is asked to write hints
+   and answers in the language of the question unless asked otherwise,
+   preserving command syntax and supplied values.
    `SPARK_KNOWLEDGE=off` is the line without it. A `??` names the
    command it changes beside its words (`cli.MORE_ASK`). Its Reference
    block holds only a program its words bring in as a tool
