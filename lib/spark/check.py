@@ -1494,6 +1494,15 @@ def row_users(ctx):
                 problems.append("%s: no %s" % (n, fn))
             elif os.stat(p).st_mode & 0o077:
                 problems.append("%s: %s not 0600" % (n, fn))
+        device_file = os.path.join(d, "phones")
+        if os.path.exists(device_file):
+            from . import phones
+            try:
+                if os.stat(device_file).st_mode & 0o077:
+                    problems.append("%s: phones not 0600" % n)
+                phones._read(n, users.verifier(n))
+            except (OSError, phones.Refused):
+                return warn("cannot read saved phone access", "check the user's phones file")
         data = []
         for sub in ("threads", "kept"):      # kept/: the threads SPARK_HISTORY never ages
             try:

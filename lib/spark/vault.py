@@ -82,7 +82,16 @@ def unwrap_key(path, token, name):
     user, tampered or malformed file alike)."""
     try:
         with open(path, encoding="utf-8", errors="replace") as f:
-            parts = f.readline().split()
+            line = f.readline()
+    except OSError:
+        raise SealError("unreadable key file: %s" % path)
+    return unwrap_line(line, token, name, path)
+
+
+def unwrap_line(line, token, name, path="phone"):
+    """Open one key wrap, from an account file or a browser record."""
+    try:
+        parts = line.split()
         magic, kdf, iters, salt_b64, blob_b64 = parts
         if magic != KEY_MAGIC or kdf != "pbkdf2":
             raise ValueError(magic)

@@ -1967,6 +1967,9 @@ and may change freely.
    GET     /apple-touch-icon.png      none
    GET     /api/health                none
    POST    /api/login                 none
+   POST    /api/phone                 none
+   POST    /api/my-phone              user
+   POST    /api/phones                admin
    GET     /api/me                    user
    GET     /api/check                 user
    GET     /api/stats                 admin
@@ -1999,6 +2002,22 @@ and may change freely.
    POST    /api/check/refresh         admin
    POST    /api/soul                  admin
    ```
+
+   The phone writes use the same write gate and require HTTPS.
+   An administrator opens one invitation at a time with /api/phones,
+   checks the numbers in person and approves or cancels it. The same
+   route lists, renames and removes individual browsers.
+   /api/phone starts a request, checks its status, finishes the
+   invitation or reopens a registered browser. Requests time out
+   after ten minutes or when the server restarts. /api/my-phone
+   needs a personal browser session. It registers an existing login,
+   saves a private recovery card or approves another browser.
+   A new invitation alone cannot unlock existing chats.
+   A phone gets a 12-hour session. The browser can open a fresh one
+   using its own secret. A phones file beside the personal key holds
+   independent wraps of the same data key, bound to the account,
+   credential generation and device. Rotation ends those logins too.
+   A device login cannot mint a general purpose personal token.
 
    On a plain listener only the loopback socket peer may sign in, send
    a token, or use the page. Other peers get 403 `boundary` before

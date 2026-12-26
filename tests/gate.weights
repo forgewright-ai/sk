@@ -24,6 +24,8 @@ sandbox_test.py	9.3
 knowledge_test.py	8.2
 mcp_test.py	7.7
 policy_test.py	7.7
+# Phone suite measured on Linux.
+phone_test.py	6.8
 uninstall_test.sh	7.6
 selftest	7.2
 tag_test.sh	7.1

@@ -5,8 +5,8 @@
 # the token's lookup verifier), token.hash (a copy of that verifier, the
 # only one a store from before v1.77 has), threads/, kept/ (the threads
 # SPARK_HISTORY never ages), memory, chat-history. The box never stores
-# a token or a data key in the clear: only the user's token opens their
-# data, and a lost token is lost history, by design.
+# a token or a data key in the clear: a user needs their token or an
+# independent personal wrap (phones.py) to open their data.
 #
 # A token change is one atomic replace of the key file: the wrap and the
 # verifier move together, so a crash leaves the old token or the new one
@@ -104,21 +104,22 @@ def make_dirs(name):
 def add(name):
     """Mint the account; returns the token -- shown once, never stored."""
     import secrets
-    if os.path.isdir(user_dir(name)):
-        raise FileExistsError(user_dir(name))
+    state_dir()
+    os.makedirs(USERS_DIR, mode=0o700, exist_ok=True)
+    os.mkdir(user_dir(name), 0o700)  # exclusive against another add or invitation
     make_dirs(name)
     token = secrets.token_urlsafe(32)
     write_key(name, vault.new_key(), token)
     return token
 
 
-def write_key(name, dk, token):
+def write_key(name, dk, token, *, directory=None):
     """The data key wrapped by `token`, and the token's verifier, as ONE
     change: both lines of the key file land in one atomic replace,
     fsynced (the commit). token.hash is written after it, a copy for an
     older spark; a crash between the two leaves a stale copy, and
     verifier() reads the key file's own line first."""
-    d = user_dir(name)
+    d = directory or user_dir(name)
     h = vault.token_hash(token)
     vault.write_private(os.path.join(d, "key"),
                         (vault.wrap_key(dk, token, name) + "%s %s\n" % (VERIFIER, h)).encode(),

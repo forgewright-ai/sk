@@ -44,7 +44,7 @@ from . import (CHECK_JSON, FORGE_LOCK, FORGE_LOG, FORGE_PID,
                FORGE_URL_FILE, HOME, IS_MAC, MARK, OFF_FLAG, REPO, SERVE_URL_FILE, SPARK_ENV,
                bind_check, config, confirm, forge_url, lan_ip, log_exc, own_hostnames, say, state_dir, wait_lan_ip,
                wait_ready)
-from . import engine, mem_total_gb, qr, tls, vault, wire
+from . import engine, mem_total_gb, phones, qr, tls, vault, wire
 from . import version as _version
 
 # resolved once, at daemon import: `spark forge` is a long-running process,
@@ -124,6 +124,9 @@ ROUTES = {
     ("GET", "/apple-touch-icon.png"): "none",
     ("GET", "/api/health"): "none",
     ("POST", "/api/login"): "none",
+    ("POST", "/api/phone"): "none",
+    ("POST", "/api/my-phone"): "user",
+    ("POST", "/api/phones"): "admin",
     ("GET", "/api/me"): "user",
     ("GET", "/api/check"): "user",
     ("GET", "/api/stats"): "admin",
@@ -223,10 +226,10 @@ def same_token(a, b):
         return False
 
 
-def set_cookie(sid, secure=False):
+def set_cookie(sid, secure=False, age=COOKIE_AGE):
     """The Set-Cookie value for a session id: HttpOnly, same-site, the
     whole page, 90 days; Secure when the page is served over TLS."""
-    return "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s" % (COOKIE, sid, COOKIE_AGE,
+    return "%s=%s; HttpOnly; SameSite=Strict; Path=/; Max-Age=%d%s" % (COOKIE, sid, age,
                                                                      "; Secure" if secure else "")
 
 
@@ -620,6 +623,8 @@ class ForgeServer(ThreadingHTTPServer):
         self._admin, self._admin_t = "", None
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
+        self.invitations = phones.Invitations()
+        self.trust_url = ""
         self._auth_lock = threading.Lock()
         self._models = (0.0, [])               # (epoch, [(alias, stem, loaded)])
         self._fails = {}                        # ip -> [epoch of wrong login]
@@ -631,6 +636,11 @@ class ForgeServer(ThreadingHTTPServer):
         if served:
             names |= own_hostnames() | {cfg.forge_name, lan_ip()} | set(served.names())
         self.hosts = {n.lower() for n in names if n} | {"%s:%d" % (n.lower(), self.port) for n in names if n}
+
+    def invite_link(self):
+        page = link_url(self.cfg, self.url) + "/login#phone"
+        url = self.trust_url or page
+        return {"link": url, "page": page, "qr": qr.encode(url) or []}
 
     def page_task(self, token, thread=None):
         """Short-lived admin-only outcomes independent of retained chats.
@@ -830,11 +840,20 @@ class ForgeServer(ThreadingHTTPServer):
             admin = self.admin_token()
             if not admin or not hmac.compare_digest(h, vault.token_hash(admin)):
                 return None
+        elif isinstance(h, tuple):
+            if not phones.active(name, h):
+                self.drop_session(sid)
+                return None
         elif not _hash_current(name, h):
             return None
         return role, name, dk
 
-    def new_session(self, role, token, name, dk):
+    def marker(self, sid):
+        with self._auth_lock:
+            row = self.sessions.get(sid)
+            return row[3] if row else None
+
+    def new_session(self, role, token, name, dk, *, device=None):
         """Mint a session for a login: the id is random, never derived
         from the token, so no two logins share one and none can be
         computed from a captured token. Expired ones are swept here, and
@@ -848,7 +867,8 @@ class ForgeServer(ThreadingHTTPServer):
             mine = sorted((v[4], k) for k, v in self.sessions.items() if (v[0], v[1]) == (role, name))
             for _exp, k in mine[:max(0, len(mine) - SESSIONS_PER_NAME + 1)]:
                 del self.sessions[k]
-            self.sessions[sid] = (role, name, dk, vault.token_hash(token), now + COOKIE_AGE)
+            self.sessions[sid] = (role, name, dk, device or vault.token_hash(token),
+                                  now + (phones.SESSION if device else COOKIE_AGE))
         return sid
 
     def drop_session(self, sid):
@@ -996,7 +1016,13 @@ class Handler(BaseHTTPRequestHandler):
         self._start(200, "text/event-stream", NO_STORE)
         self._status = 200
 
+    def _still_signed_in(self):
+        sid = getattr(self, "login_id", "")
+        return not sid or not isinstance(self.login_marker, tuple) or self.server.session_of(sid) is not None
+
     def _emit(self, event, obj):
+        if not self._still_signed_in():
+            raise BrokenPipeError
         self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(obj))).encode())
         self.wfile.flush()
 
@@ -1034,6 +1060,10 @@ class Handler(BaseHTTPRequestHandler):
         if c:
             s = srv.session_of(c)
             if s:
+                self.login_marker = srv.marker(c)
+                if self.login_marker is None:
+                    return "", "", None
+                self.login_id = c
                 return s
             log("%s unknown cookie" % self._ip())
         return "", "", None
@@ -1113,6 +1143,7 @@ class Handler(BaseHTTPRequestHandler):
         self._status = 0
         self._audit_failed = False
         self.role, self.user, self.dk = "", "", None
+        self.login_id = ""
         parts = urllib.parse.urlsplit(self.path)
         path, self.query = parts.path, urllib.parse.parse_qs(parts.query)
         try:
@@ -1141,6 +1172,12 @@ class Handler(BaseHTTPRequestHandler):
         if role == "none":
             if path == "/api/health":
                 return self.api_health()
+            if path == "/api/phone":
+                if self._post_ok() and not self._locked():
+                    body = self._body()
+                    if body is not None:
+                        return self.api_phone(body, "guest")
+                return None
             if path == "/api/login":          # no auth, but the write gate
                 return self.api_login() if self._post_ok() else None
             if path in ("/", "/login"):
@@ -1203,6 +1240,8 @@ class Handler(BaseHTTPRequestHandler):
               ("POST", "/api/do/propose"): self.api_do_propose,
               ("POST", "/api/do/run"): self.api_do_run, ("POST", "/api/run"): self.api_run,
               ("POST", "/api/user/token"): self.api_user_token,
+              ("POST", "/api/my-phone"): self.api_phone,
+              ("POST", "/api/phones"): lambda d: self.api_phone(d, "owner"),
               ("POST", "/api/users"): self.api_users_add}.get((method, path))
         if not fn:
             return self._error(404, "missing", "no such route")
@@ -1252,6 +1291,55 @@ class Handler(BaseHTTPRequestHandler):
         log("%s login ok %s%s" % (ip, role, " " + uname if uname else ""))
         return self._json(200, {"ok": True, "name": self.server.cfg.name, "role": role, "user": uname},
                           {"Set-Cookie": set_cookie(sid, self.server.scheme == "https")})
+
+    def api_phone(self, body, mode="personal"):
+        action = body.get("action")
+        if not isinstance(action, str):
+            return self._error(400, "invalid", "choose an action")
+        if self.server.scheme != "https":
+            return self._error(409, "https", "open the secure page")
+        invitations = self.server.invitations
+        try:
+            with invitations.lock:
+                if mode == "owner":
+                    if action in ("list", "remove", "rename"):
+                        result = phones.change(body.get("name"), body)
+                    else:
+                        result = invitations.owner(body)
+                        if action == "invite":
+                            result.update(self.server.invite_link())
+                elif mode == "guest":
+                    result = invitations.guest(body, self.server.session_of)
+                else:
+                    if self.role != "user" or not self.login_id:
+                        return self._error(403, "role", "use your own browser login")
+                    from . import users
+                    phones.require(self.user != users.account()[0], "personal")
+                    marker = self.server.marker(self.login_id)
+                    phones.require(marker and self.server.session_of(self.login_id), "expired")
+                    if action in ("approve", "status"):
+                        result = invitations.personal(self.user, self.login_id, body)
+                    else:
+                        phones.require(action == "card" or (action == "remember" and not isinstance(marker, tuple)))
+                        result = phones.change(self.user, body, marker=marker, dk=self.dk)
+                        if action == "remember":
+                            result = (self.user,) + result
+                            self.server.drop_session(self.login_id)
+            if mode == "owner" and action not in ("list", "status"):
+                self._audit("phone " + action)
+            if isinstance(result, tuple):
+                name, dk, device = result
+                sid = self.server.new_session("user", None, name, dk, device=device)
+                return self._json(200, {"user": name, "role": "user"},
+                                  {"Set-Cookie": set_cookie(sid, True, phones.SESSION)})
+            return self._json(200, result)
+        except phones.Refused as e:
+            if str(e) == "denied":
+                self._punish("phone")
+                return self._error(401, "denied", "use another way to sign in")
+            return self._error(409, str(e), "check the invitation on the computer")
+        except OSError:
+            return self._error(503, "store", "could not save the change")
 
     def static(self, name):
         if name not in STATIC:
@@ -1427,6 +1515,8 @@ class Handler(BaseHTTPRequestHandler):
             # the newest release tag the checkout knows (the check's git
             # row fetches): the page's header says it when it is newer
             d["newest"] = _version.newest()
+        elif self.login_id and isinstance(self.login_marker, tuple):
+            d["phone"] = True
         self._json(200, d)
 
     def api_check(self):
@@ -1559,6 +1649,8 @@ class Handler(BaseHTTPRequestHandler):
         alive = time.time()
         while True:
             time.sleep(EVENTS_POLL)
+            if not self._still_signed_in():
+                return
             now = stamps()
             for i, (a, b) in enumerate(zip(last, now)):
                 if a != b:
@@ -1576,8 +1668,14 @@ class Handler(BaseHTTPRequestHandler):
         # cookie until now
         c = self._cookie()
         if c:
+            marker = self.server.marker(c)
+            if isinstance(marker, tuple) and self.login_id == c:
+                try:
+                    phones.change(self.user, {"action": "remove", "id": marker[1][:24]}, marker=marker)
+                except (OSError, phones.Refused):
+                    return self._error(409, "store", "could not remove this phone")
             self.server.drop_session(c)
-        self._json(200, {"ok": True}, {"Set-Cookie": "%s=; HttpOnly; SameSite=Strict; Path=/; Max-Age=0" % COOKIE})
+        self._json(200, {"ok": True}, {"Set-Cookie": set_cookie("", self.server.scheme == "https", 0)})
 
     # ---- threads and chat ----
     def _ustore(self):
@@ -1762,6 +1860,8 @@ class Handler(BaseHTTPRequestHandler):
         from . import users
         if self.role != "user":
             return self._error(403, "role", "the admin rotates with spark serve --login --new")
+        if self.login_id and (isinstance(self.login_marker, tuple) or not self._still_signed_in()):
+            return self._error(403, "role", "use your original personal login")
         new = users.rewrap(self.user, self.dk)
         sid = self.server.new_session("user", new, self.user, self.dk)
         link, matrix = self._pairing(new)
@@ -1803,6 +1903,8 @@ class Handler(BaseHTTPRequestHandler):
         """Observe transport EOF without consuming application or TLS bytes.
         Never call SSLSocket.recv(MSG_PEEK), or race a TLS write with a
         TLS read. A readable healthy peer can have bytes still buffered."""
+        if not self._still_signed_in():
+            return False
         sock = self.connection
         try:
             if hasattr(select, "POLLRDHUP"):
@@ -2418,6 +2520,7 @@ def cmd_foreground(args):
         try:
             root = RootServer((host, port + tls.TRUST_PORT_OFFSET), tls.own_paths()["root"], link_url(cfg, url))
             threading.Thread(target=root.serve_forever, daemon=True).start()
+            srv.trust_url = root.url + "/"
             log("root %s" % root.url)
         except (OSError, tls.TlsError) as e:
             say("%s forge -- warning: the root's listener did not start on port %d: %s"
