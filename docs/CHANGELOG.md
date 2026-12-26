@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.129
+
+- Invite a phone from settings or with `spark user invite NAME`.
+  A remembered browser can return after a server restart. A private
+  recovery card or another login can reopen the same chats.
+- Phone setup offers English, Brazilian Portuguese and Spanish.
+  Owners can review power settings and opt into approved home Wi-Fi
+  on supported Linux computers.
+
 ## v1.128
 
 - Questions and chat tell the model to use the local system for help

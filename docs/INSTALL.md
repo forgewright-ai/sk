@@ -645,29 +645,87 @@ address of a spark machine: `spark client URL` is the command for that
 one. spark cannot tell a bare `llama-server` on another spark machine
 from your own, so it treats both the same way.
 
-A browser or a phone:
+### Invite a phone
 
-Set up HTTPS before sharing the page. An ordinary
+Use the same reachable, trusted home network. There is no relay.
+A phone in another country cannot reach a computer left at home.
+
+1. Configure HTTPS below. Check that the phone can use
+   the computer's address. Keep the same name and port for later visits.
+2. On the computer, run `spark user invite NAME` or choose **Create
+   invitation** in the admin's settings. Pick a separate name for each
+   person. Leave the invitation open. It lasts ten minutes.
+3. Scan the code with the phone. It opens directions or the secure page.
+   Check the address against the computer. If the phone needs a
+   certificate, follow the instructions below. Stop at any warning.
+4. In a regular browser tab, choose **Join with an invitation**. Approve
+   only if both screens show the same numbers. Give the phone a name.
+   Remember it only on a personal device. Anyone who can open that
+   browser may see the chats. Temporary access ends within 12 hours
+   or when the page server restarts.
+5. Choose **Open chat** and try the suggestion. Keep the address in
+   this browser. The computer must be awake, with the page and model
+   running. A successful login alone does not check the model.
+
+**Keep a way back in.** In settings, write down a personal recovery
+card offline and check your copy. Keep it private. Confirming a new
+card replaces the old one. A new invitation for the same person also
+needs the card or approval from their signed-in browser. A personal
+login from an earlier version still works. Use it on the secure page
+and choose **Remember this phone** under settings. A browser can lose
+site data. Switching browsers, addresses or ports can also require
+recovery. Save a card or check another login before signing out.
+
+In the admin's settings, enter the person's name and choose **Manage
+phones** to rename or disconnect one phone. This preserves chats.
+Removing a user deletes their data. If no way back remains, choose a
+separate new name to start again. The owner cannot reopen old chats
+with an invitation. The usual retention rules still apply.
+
+Keep the admin login on the computer. `spark serve --login` prints the
+address and, at a terminal, the admin token. Keep it private.
+The admin token opens the whole machine. An ordinary
 user's token opens only that user's chat and store. The admin token
 can run commands here; with passwordless `sudo`, it can run as root.
-The login QR holds that admin token. Keep it private and never put a
-token or login QR screenshot in a public issue.
+Only the admin can read machine-wide activity, including the recorded
+byte counts for acknowledged model requests.
 
-1. `spark serve --login` prints the page's address, the admin token and
-   a QR code. Scan the QR with a phone and the page signs in.
-2. Or type a token. A user's token opens their own chat. The admin
-   token opens the whole machine.
-3. On iOS, add the page to the home screen.
+### Changing home Wi-Fi
 
-For someone else, create an ordinary user with `spark user add NAME`
-and give that person only their own token. On the page, the admin adds
-a user under settings: the token shows once, with a QR for that
-person's phone. The same card removes a user: click remove twice. A
-user who lost their phone rotates their token under settings and scans
-the new QR. Under machine, `https` turns the page's https on and
-`update` moves spark to the newest release. Both restart the page, so
-log in again. Only the admin can read machine-wide activity, including
-the recorded byte counts for acknowledged model requests.
+On Linux with NetworkManager and protected Wi-Fi, you can opt into
+a list of approved networks. Check local name resolution on the phones
+first. For a new setup, run these commands on the serving computer.
+Replace HOST.local with this computer's working local name.
+
+```sh
+spark serve https --wifi pause
+spark serve https own --name HOST.local
+spark serve https --wifi add
+```
+
+Only run `add` on a trusted Wi-Fi. Repeat it on the computer at the
+second home. `spark serve https --wifi` checks the current choice.
+`pause` clears the list and restricts the page to this computer.
+Unknown profiles also keep the page local. The page follows changes
+to the outgoing private IPv4 address. It cannot control the phone's
+resolver. Check for an unreachable IPv6 address or Wi-Fi isolation if
+the name does not work. Keep existing fixed addresses and certificates
+unless you have verified a new name and a way back into each account.
+Other setups retain their current address policy.
+
+### Keep the computer awake
+
+On a systemd computer, open **Always on** in the admin's secure page
+settings. Review the service and power settings. Choose on or off, then
+run `spark serve boot --confirm` on that computer within five minutes.
+The page never asks for a system password. Check the result in settings.
+A saved request alone says nothing about whether a service started.
+
+Use power and ventilation. The battery can run down even with the lid
+closed. Shut down before putting the computer in a bag. Turning this
+off leaves shared startup settings in place. Check `spark serve boot`
+for any remaining restrictions. Older settings without ownership
+records need manual review.
 
 ### HTTPS for the page
 
@@ -690,15 +748,17 @@ The raw model engine's key policy is separate.
 2. A pair of this machine's own, for home: `spark serve https own`.
    spark mints a root for this machine's names and a certificate under
    it, and renews the certificate itself. Each phone installs the root
-   once: `spark serve --login` shows its QR first, then the login's.
-   On the page, the root's link and QR are under machine, and beside
-   a new user's login QR. Before trusting the downloaded root, compare
-   its SHA256 fingerprint with the one on the serving machine, using
-   a separate trusted channel. Never bypass a certificate warning.
-   On iOS, after the profile, turn the root on under General, About,
-   Certificate Trust Settings. Android says the network may be
-   monitored: that is the root. The root signs for this machine's
-   names and no other.
+   once. The invitation opens a guide. A root affects what the phone
+   trusts. Use a file delivered directly by the owner, or compare the
+   entire SHA-256 fingerprint in the file details with the computer
+   before installing. Stop if you cannot verify it. Never bypass a
+   certificate warning.
+   - Android: in Settings, search for Encryption and credentials,
+     then Install a certificate and CA certificate. Choose the verified
+     file. Settings and restrictions vary by device.
+   - iPhone: use Safari. Install the verified profile in Settings within
+     eight minutes. In General, About, Certificate Trust Settings, turn
+     on full trust only for this root. Return to the same Safari tab.
 3. `spark serve https` only shows certificate status and who must trust
    it; it does not turn on HTTPS. Follow step 1 or 2 to configure it.
    `spark serve https off` returns to local-only HTTP. Clear an explicit
@@ -753,8 +813,9 @@ Users:
 - `spark serve --login --new` gives the admin a new token.
 - `spark serve --audit` lists what the admin did.
 
-Each user's threads and memory are encrypted. Only their token opens
-them, and a lost token cannot be recovered. This machine's own login
+Each user's threads and memory are encrypted. Keep a working login
+or a recovery card. Rotating the personal token ends other logins,
+remembered phone access and recovery cards. This machine's own login
 keeps its key next to its store. Encrypt the disk to protect it.
 
 ## 6. Per-OS notes
@@ -805,7 +866,8 @@ Linux:
 - Services: `systemctl --user status spark-serve spark-forge
   spark-check.timer` and `journalctl --user -u spark-serve -n 50`.
 - `spark serve boot on` runs the services without a login, turns off
-  sleep and ignores the lid. `off` gives back sleep and the lid.
+  sleep and ignores the lid. `off` restores only the sleep and lid
+  changes spark recorded and can still identify.
 
 Arch:
 
