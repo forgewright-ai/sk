@@ -51,9 +51,9 @@ TAIL = "End of reference."
 MARK = "| "           # every line inside the block: a manual cannot write a marker line
 CARD_LINES = 3        # option lines on the top hit's card
 CARD_COMMANDS = 160   # characters of the top hit's commands on its card (sv's status up down ...)
-# Evidence up front (the first request, arm full) rides only when the
-# retrieval is confident: the top hit clears the floor itself and scores
-# at least CONFIDENT times the second hit. A re-ask carries evidence
+# Apart from one named spark verb, evidence up front (first request,
+# arm full) needs a top hit above the floor with at least CONFIDENT
+# times the second hit's score. A re-ask carries evidence
 # whatever the margin: there the head is known. Chosen from
 # `tests/line_audition.py recall --os all --margins` (the 4 snapshots,
 # 231 tool and 156 spark-core questions): with no margin, evidence rode
@@ -410,9 +410,30 @@ def _stray(idx, question, mine):
             if w in _programs(idx) and w not in mine and not (i and said[i - 1] in TOOL_WORDS)}
 
 
+def _spark_help(question, store):
+    """One explicit spark verb selects its own stored help, in any language.
+    Keep paths, partial words and questions comparing verbs out of this shortcut."""
+    verbs = set(re.findall(r"(?<![\w./-])(?<!apache )spark[ \t]+([a-z][a-z0-9-]*)(?![\w/-]|\.\w)",
+                           question.lower()))
+    if not verbs:
+        return None
+    verbs.intersection_update(spark_tree().verbs)
+    if len(verbs) != 1:
+        return None
+    name = "spark " + verbs.pop()
+    try:
+        entry = store.entry(name)
+    except (OSError, ValueError, TypeError):
+        return None
+    if entry and entry.name == name and entry.kind == "spark" and entry.source == "tree":
+        return entry
+    return None
+
+
 def evidence(question, heads=(), store=None, budget=BUDGET, confident=False, follow=False):
-    """The Reference block for one question (and the heads last tried, on
-    ?? or a re-ask), or an empty Evidence when nothing clears the floor --
+    """The first question can name one spark verb directly. Otherwise
+    rank the words and any heads last tried (?? or a re-ask). Return
+    empty Evidence when nothing clears the floor --
     or, `confident` (the first request's rule), when the top hit does not
     clear it itself or lead the second by CONFIDENT. Up to 3 entries: the
     top one as a card (what, synopsis, its commands, the option lines
@@ -434,6 +455,12 @@ def evidence(question, heads=(), store=None, budget=BUDGET, confident=False, fol
     terms += [h.lower() for h in heads if h.lower() not in terms]   # apt-get whole, too
     if not terms:
         return empty
+    # Only the first line request. Follow-ups and retries keep their
+    # program evidence. The normal confidence margin still applies to search.
+    if confident and not follow and not heads:
+        entry = _spark_help(question, store)
+        if entry:
+            return _reference([entry], question, terms, budget)
     bridged = _bridged(idx, terms)
     terms += bridged
     ranked, shared = _ranked(idx, terms)
@@ -456,6 +483,11 @@ def evidence(question, heads=(), store=None, budget=BUDGET, confident=False, fol
             entries.append(e)
     if not entries:
         return empty
+    return _reference(entries, question, terms, budget)
+
+
+def _reference(entries, question, terms, budget):
+    """The same bounded, labelled block for direct and ranked help."""
     qopts = set(re.findall(r"(?<![\w-])--?[A-Za-z0-9][\w-]*", question or ""))
     first = entries[0]
     card = _what(first)
@@ -481,7 +513,7 @@ def evidence(question, heads=(), store=None, budget=BUDGET, confident=False, fol
         else:
             card = _cut(card, budget - len(_block(["x"])) + 1)
             if not card:
-                return empty
+                return Evidence("", (), 0)
     block = text.hold_secrets(block)[0]          # held again at send time, whole
     return Evidence(block, tuple(e.name for e in entries[:1 + len(others)]), len(block))
 
@@ -743,9 +775,8 @@ def _map_lines(tree):
 # The map is three parts, a line each: the head, the help's rows
 # (_map_lines), the tail. The audition's grader reads the rows -- every
 # form before a row's first ` -- ` -- so the head carries no ` -- `.
-SHELL_HEAD = ("spark's own commands, one a line, for a question about spark itself. Copy a command as "
-              "it is written. A word in capitals (NAME, URL, WORDS) stands for the user's own text: "
-              "put their words there, as they wrote them.")
+SHELL_HEAD = ("spark's own commands for questions about spark itself. Copy as written, replacing "
+              "capitals (NAME, URL, WORDS) with the user's exact text.")
 # the settings keys a question about a reply's pace, length, wait or
 # history reaches for (spark.env.example holds every key; smoke holds
 # these to it)

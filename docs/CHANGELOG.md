@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.129
+
+- Help distinguishes viewing settings from changing them. The prompt
+  line uses stored help when you name a spark command and asks the
+  model to write hints and answers in your language.
+
 ## v1.128
 
 - Questions and chat tell the model to use the local system for help

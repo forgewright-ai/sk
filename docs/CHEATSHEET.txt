@@ -129,7 +129,8 @@ THE SERVER AND OTHER MACHINES
   spark user login [NAME] [--peer] | logout
   spark user token --new          a new token. Other logins end
   spark user claim                move older chats into your account
-  spark client [URL|off]          another machine's model; off: your own again
+  spark client                    show the server and its status
+  spark client URL | off          use that server or return to a local model
   spark client URL --key-file F   use your own llama-server, its key in F
   spark client URL --pin FP       trust that page's certificate (or --ca FILE)
   The page is local only until you configure HTTPS for other devices.
@@ -145,7 +146,7 @@ THE MACHINE
   spark setup [--yes]             name, user, model and voice
   spark setup --yes --no-demo     skip questions and the closing hint
   spark setup --engine URL        set up with your own llama-server
-  spark check                     is spark ok: every check, what to fix
+  spark check                     show issues and totals
                                   engine settings come from spark's own engine
   spark check --all | NAME...     every row, or those rows. exit 0 = no failure
   spark check gpu                 check graphics support
