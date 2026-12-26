@@ -647,17 +647,26 @@ from your own, so it treats both the same way.
 
 ### Invite a phone
 
-Use the same reachable, trusted home network. There is no relay.
-A phone in another country cannot reach a computer left at home.
+Use a model running on this computer at a numeric loopback address.
+Only use a model you trust to process messages here. A previous login
+uses the regular model settings and can send conversations to another
+server. If the network or model no longer qualifies, family access
+pauses. Existing logins keep their settings.
 
-1. Configure HTTPS below. Check that the phone can use
-   the computer's address. Keep the same name and port for later visits.
+1. Approve your home Wi-Fi as shown under Changing home Wi-Fi below.
+   This needs Linux with NetworkManager, a protected network and a
+   working .local name on the certificate. Join the same network on
+   the phone. Keep the same name and port for later visits. A page on
+   loopback works only on the computer. There is no relay to a phone
+   in another country.
 2. On the computer, run `spark user invite NAME` or choose **Create
    invitation** in the admin's settings. Pick a separate name for each
    person. Leave the invitation open. It lasts ten minutes.
-3. Scan the code with the phone. It opens directions or the secure page.
-   Check the address against the computer. If the phone needs a
-   certificate, follow the instructions below. Stop at any warning.
+3. Scan the code. With spark's own certificate, check the guide
+   address first. Enter nothing there. Follow the certificate steps
+   below. With a certificate the phone already trusts, the code can
+   open the secure page directly. In both cases, check the sign-in
+   address against the computer. Stop at any security warning.
 4. In a regular browser tab, choose **Join with an invitation**. Approve
    only if both screens show the same numbers. Give the phone a name.
    Remember it only on a personal device. Anyone who can open that
@@ -702,6 +711,10 @@ spark serve https --wifi pause
 spark serve https own --name HOST.local
 spark serve https --wifi add
 ```
+
+For your own certificate pair, replace the middle command with
+`spark serve https CERT KEY --name HOST.local`. Keep the private key
+on the computer.
 
 Only run `add` on a trusted Wi-Fi. Repeat it on the computer at the
 second home. `spark serve https --wifi` checks the current choice.

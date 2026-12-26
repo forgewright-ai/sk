@@ -2011,6 +2011,19 @@ and may change freely.
    ```
 
    The phone writes use the same write gate and require HTTPS.
+   A family browser needs either loopback on this computer or a peer
+   on the approved private Wi-Fi subnet with the page's local name
+   or address. A fixed address alone does not approve a network.
+   Family model requests use numeric loopback directly. Check the
+   model on this computer before inviting anyone. A local service
+   that forwards requests elsewhere is unsuitable. Other logins keep
+   their own model settings.
+   The `scope` action of /api/phone reports `local` or `wifi` when
+   available, or `network`, `model` or `guide` when paused. A change
+   can pause a remembered or temporary login. Owners can still remove
+   a phone. For an invitation, `link` is exactly what the QR opens.
+   In own mode it opens instructions. `page` names the HTTPS sign-in
+   address. With a supplied certificate pair the two addresses agree.
    An administrator opens one invitation at a time with /api/phones,
    checks the numbers in person and approves or cancels it. The same
    route lists, renames and removes individual browsers.

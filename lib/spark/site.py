@@ -271,7 +271,7 @@ HEADLESS_USAGE = """%s serve boot -- keep this machine on and answering
   spark serve boot        what is set, and what is in effect
   spark serve boot --confirm    review the choice from page settings here
   spark serve boot on     up from boot, nobody logged in, never asleep
-  spark serve boot off    up only while you are logged in
+  spark serve boot off    undo spark's power changes, keep shared startup
 """ % MARK
 HEADLESS_ROWS = ["headless", "linger", "render", "sleep", "lid", "daemons", "runit", "supervisor", r"spark\.(serve|forge|check)"]
 SLEEP_TARGETS = ("sleep.target", "suspend.target", "hibernate.target", "hybrid-sleep.target")
@@ -406,7 +406,7 @@ def cmd_headless(args):
         say("%s serve boot -- %s" % (MARK, "on: up from boot, never asleep" if cfg.headless
                                      # runit: runsvdir-USER is a root service, from boot either way
                                      else "off, but runit runs it from boot" if not IS_MAC and init_shape() == "runit"
-                                     else "off: up while you are logged in"))
+                                     else "off: shared startup settings stay in place"))
         for piece, good, detail in headless_facts(cfg):
             say("  %s %-26s %s" % (glyph("ok") if good else ("!" if cfg.headless else glyph("na")), piece, detail))
         return 0

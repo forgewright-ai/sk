@@ -616,6 +616,7 @@ class ForgeServer(ThreadingHTTPServer):
         self.scheme = "https" if served else "http"
         self._tls_t = 0.0                       # the last "tls" log line (a scanner is a flood)
         self.upstream = Upstream(cfg, url)
+        self.config_valid = True
         self.generations = GenerationQueue()   # one generation at a time: the model is one
         self.run_lock = threading.Lock()       # one verb at a time
         self.tasks = {}
@@ -760,7 +761,8 @@ class ForgeServer(ThreadingHTTPServer):
         out = []
         for p in (config.SITE_ENV, config.SPARK_ENV):
             try:
-                out.append(os.stat(p).st_mtime_ns)
+                st = os.stat(p)
+                out.append((st.st_ino, st.st_mtime_ns, st.st_size))
             except OSError:
                 out.append(-2)
         return tuple(out)
@@ -777,8 +779,9 @@ class ForgeServer(ThreadingHTTPServer):
         if stamp != self._cfg_t:
             try:
                 self._cfg = config.load()
-            except SystemExit:
-                pass
+                self.config_valid = True
+            except (SystemExit, ValueError):
+                self.config_valid = False
             self._cfg_t = stamp
         return self._cfg
 
@@ -942,7 +945,8 @@ def _still_signed_in(request):
     if network and network.stop.is_set():
         return False
     sid = getattr(request, "login_id", "")
-    return not sid or not isinstance(request.login_marker, tuple) or request.server.session_of(sid) is not None
+    return (not sid or not isinstance(request.login_marker, tuple)
+            or (request.server.session_of(sid) is not None and request._phone_allowed()))
 
 
 class Handler(BaseHTTPRequestHandler):
@@ -1154,6 +1158,7 @@ class Handler(BaseHTTPRequestHandler):
         self.login_id = ""
         parts = urllib.parse.urlsplit(self.path)
         path, self.query = parts.path, urllib.parse.parse_qs(parts.query)
+        guard = wire.MODEL_SCOPE.set(None)
         try:
             self._route(method, path)
         except (BrokenPipeError, ConnectionResetError):
@@ -1165,6 +1170,8 @@ class Handler(BaseHTTPRequestHandler):
                     self._error(500, "crash", "see state/debug.log")
                 except OSError:
                     pass
+        finally:
+            wire.MODEL_SCOPE.reset(guard)
         log("%s %s %s %d %d" % (self._ip(), method, path, self._status, int((time.time() - t0) * 1000)))
 
     def _route(self, method, path):
@@ -1202,6 +1209,11 @@ class Handler(BaseHTTPRequestHandler):
         self.role, self.user, self.dk = who
         if not self.role:
             return self._error(401, "auth", "log in with your token (spark user add NAME on %s)" % srv.cfg.name)
+        if self.login_id and isinstance(self.login_marker, tuple) and path != "/api/logout":
+            if not self._phone_allowed():
+                srv.drop_session(self.login_id)
+                return self._error(401, "paused", "phone access paused -- check settings")
+            wire.MODEL_SCOPE.set(self._phone_allowed)
         if role == "admin" and self.role != "admin":
             return self._error(403, "role", "this needs the admin token")
         if method == "GET":
@@ -1324,6 +1336,41 @@ class Handler(BaseHTTPRequestHandler):
                 return self._error(400, "invalid", "check settings")
         return self._json(200, {"choice": choice[0], "id": choice[1]})
 
+    def _phone_scope(self, destination=""):
+        """Check the live page, its original settings and the effective
+        model candidates. A regular login keeps its own routing policy."""
+        srv = self.server
+        cfg, started = srv.cfg, srv.upstream.cfg
+        host = http_origin("https://" + self.headers["Host"])
+        keys = ("SPARK_FORGE_HOST", "SPARK_FORGE_NAME", "SPARK_FORGE_PORT",
+                "SPARK_FORGE_CERT", "SPARK_FORGE_KEY")
+        if (not host or host[2] != srv.port or srv.scheme != "https" or not srv.config_valid
+                or cfg.own(phone_network.KEY) != started.own(phone_network.KEY)
+                or any(cfg.get(k) != started.get(k) for k in keys)):
+            return "network"
+        scope = phone_network.scope(cfg, srv.host, self._ip(), host[1], srv.network)
+        if scope == "network":
+            return scope
+        if tls.is_own(cfg.forge_cert) and not srv.trust_url:
+            return "guide"
+        # A stale cached upstream, a change while waiting or a retry
+        # must never redirect a family turn to a different service.
+        try:
+            choices = srv.upstream.candidates()
+            if not choices or (destination and destination not in choices):
+                return "model"
+            for url in choices + [cfg.base_url, cfg.prefer_url, cfg.peer_ai_url, srv.upstream.url]:
+                if url:
+                    origin = http_origin(url)
+                    if not origin or not ipaddress.ip_address(origin[1]).is_loopback:
+                        return "model"
+        except (SystemExit, ValueError):
+            return "model"
+        return scope
+
+    def _phone_allowed(self, destination=""):
+        return self._phone_scope(destination) in ("local", "wifi")
+
     def api_phone(self, body, mode="personal"):
         action = body.get("action")
         if not isinstance(action, str):
@@ -1335,13 +1382,20 @@ class Handler(BaseHTTPRequestHandler):
         invitations = self.server.invitations
         try:
             with invitations.lock:
+                scope = self._phone_scope()
+                if mode == "guest" and action == "scope":
+                    return self._json(200, {"scope": scope})
+                if scope not in ("local", "wifi"):
+                    if mode == "owner" and action == "status":
+                        invitations.clear()
+                        return self._json(200, {"active": False, "scope": scope})
+                    phones.require(mode == "owner" and action in ("list", "remove", "rename", "cancel"), scope)
                 if mode == "owner":
                     if action in ("list", "remove", "rename"):
                         result = phones.change(body.get("name"), body)
                     else:
-                        if action == "invite" and self.server.network:
-                            phones.require(self.server.host != phone_network.LOCAL, "network")
                         result = invitations.owner(body)
+                        result["scope"] = scope
                         if result.get("active") and (action == "invite" or body.get("details") is True):
                             result.update(self.server.invite_link())
                 elif mode == "guest":
@@ -2393,16 +2447,16 @@ def _bind_refused(host, scheme):
     return ""
 
 
-def _configured_host(cfg, override="", foreground=False):
+def _configured_host(cfg, override="", foreground=False, watch=None):
     if cfg.forge_scheme == "https" and cfg.own(phone_network.KEY):
-        return phone_network.select(cfg, override)
+        return phone_network.select(cfg, override, watch)
     host = override or cfg.forge_host
     if host:
         return "127.0.0.1" if host.lower() == "localhost" else host
     return wait_lan_ip(foreground, "forge") if cfg.forge_scheme == "https" else "127.0.0.1"
 
 
-def _host_port(cfg, args, foreground):
+def _host_port(cfg, args, foreground, watch=None):
     host = port = ""
     if "--host" in args:
         i = args.index("--host")
@@ -2410,7 +2464,7 @@ def _host_port(cfg, args, foreground):
     if "--port" in args:
         i = args.index("--port")
         port = args[i + 1] if i + 1 < len(args) else ""
-    host = _configured_host(cfg, host, foreground)
+    host = _configured_host(cfg, host, foreground, watch)
     try:
         port = int(port) if port else cfg.forge_port
     except ValueError:
@@ -2551,7 +2605,7 @@ def _serve_page(args):
     engine.write_pid(FORGE_PID, os.getpid())
     root = None
     if served and cfg.own(phone_network.KEY):
-        srv.network = phone_network.Watch(srv, lambda: _host_port(cfg, args, False)[0])
+        srv.network = phone_network.Watch(srv, lambda: _host_port(cfg, args, False, srv.network)[0])
         srv.verify_request = srv.network.current
     if served and tls.is_own(cfg.forge_cert):
         # own mode: the root on its own plain listener, port plus one, so
@@ -2799,41 +2853,71 @@ def cmd_invite(args):
         return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         return _die("invite a phone at a terminal or in page settings", 2)
+    from .phone_guide import terminal as t
     try:
         post = _owner_post()
+        scope = post("status")["scope"]
+        if scope == "model":
+            return _die(t("family chat needs a model on this computer -- check the local engine",
+                          "a conversa em fam\xedlia requer um modelo neste computador -- confira o motor local",
+                          "el chat familiar requiere un modelo en esta computadora -- revisa el motor local"))
+        if scope == "guide":
+            return _die(t("guide unavailable -- check the certificate service",
+                          "guia indispon\xedvel -- confira o servi\xe7o de certificados",
+                          "gu\xeda no disponible -- revisa el servicio de certificados"))
+        if scope not in ("local", "wifi"):
+            return _die(t("approve home Wi-Fi on this computer -- spark serve https --wifi",
+                          "autorize o Wi-Fi de casa neste computador -- spark serve https --wifi",
+                          "aprueba la red Wi-Fi de casa en esta computadora -- spark serve https --wifi"))
         invite = post("invite", name=args[0])
-        say("* scan to join as %s -- keep this screen open" % args[0])
+        say("* " + (t("this computer only -- a phone needs approved Wi-Fi",
+                      "s\xf3 neste computador -- o celular precisa de Wi-Fi autorizado",
+                      "solo en esta computadora -- el tel\xe9fono necesita Wi-Fi aprobado")
+                    if invite["scope"] == "local" else
+                    t("approved Wi-Fi -- this computer processes the chat",
+                      "Wi-Fi autorizado -- este computador processa a conversa",
+                      "Wi-Fi aprobado -- esta computadora procesa el chat")))
+        say("* " + t("invite %s -- keep this screen open", "convite para %s -- mantenha esta tela aberta",
+                     "invitaci\xf3n para %s -- deja esta pantalla abierta") % args[0])
         code = qr.render(invite["link"])
         if code:
             say(code)
-        say("guide  " + invite["link"])
-        say("page   " + invite["page"])
         if invite["root"]:
-            say("root   " + invite["root"])
-            say("! check this entire fingerprint on the phone before installing")
-            say("  if you cannot check it, give the file directly or stop")
+            say(t("setup guide (QR)", "guia de configura\xe7\xe3o (QR)",
+                  "gu\xeda de configuraci\xf3n (QR)") + "  " + invite["link"])
+            say("  " + invite["root"])
+            say("! " + t("compare the full fingerprint before installing -- if unsure, give the file directly or stop",
+                         "confira a identifica\xe7\xe3o completa antes de instalar -- na d\xfavida, entregue o arquivo diretamente ou pare",
+                         "compara la huella completa antes de instalar -- si hay dudas, entrega el archivo directamente o detente"))
+        say(t("sign in securely", "entrar com seguran\xe7a", "iniciar sesi\xf3n segura") + "  " + invite["page"])
+        say("! " + t("stop at any security warning", "pare se houver um aviso de seguran\xe7a",
+                     "detente si aparece un aviso de seguridad"))
         try:
             while True:
                 status = post("status")
                 if status.get("invitation") != invite["invitation"]:
-                    return _die("invitation closed -- start again")
+                    return _die(t("invitation closed -- start again", "convite encerrado -- recomece", "invitaci\xf3n cerrada -- empieza de nuevo"))
                 if status["digits"]:
                     break
                 time.sleep(2)
             digits = status["digits"]
-            say("* %s -- compare these digits on the phone in front of you" % digits)
-            if input("allow this phone to chat? yes/NO: ").strip().lower() not in ("y", "yes"):
+            say("* %s -- " % digits + t("compare the numbers on both screens",
+                                       "compare os n\xfameros nas duas telas", "compara los n\xfameros en ambas pantallas"))
+            prompt = t("allow this phone to chat? yes/NO: ", "permitir conversa neste celular? sim/N\xc3O: ",
+                       "permitir el chat en este dispositivo? s\xed/NO: ")
+            if input(prompt).strip().lower() not in ("y", "yes", t("yes", "sim", "s\xed")):
                 post("cancel", invitation=invite["invitation"])
-                say("* invitation cancelled")
+                say("* " + t("invitation cancelled", "convite cancelado", "invitaci\xf3n cancelada"))
                 return 1
             post("approve", invitation=invite["invitation"], digits=digits)
-            say("* approved -- finish on the phone")
+            say("* " + t("approved -- finish on the phone", "aprovado -- conclua no celular", "aprobado -- termina en el tel\xe9fono"))
             return 0
         except (KeyboardInterrupt, EOFError):
             post("cancel", invitation=invite["invitation"])
             return 1
-    except (OSError, http.client.HTTPException, ValueError):
-        return _die("invitation unavailable -- check page settings")
+    except (OSError, http.client.HTTPException, KeyError, ValueError):
+        return _die(t("invitation unavailable -- check page settings", "convite indispon\xedvel -- confira os ajustes",
+                      "invitaci\xf3n no disponible -- revisa los ajustes"))
 
 
 def cmd_print_url(args):

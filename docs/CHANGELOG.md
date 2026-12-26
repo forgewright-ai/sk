@@ -2,7 +2,8 @@
 
 ## v1.129
 
-- Invite a phone from settings or with `spark user invite NAME`.
+- With an approved home Wi-Fi network and a local model, invite a
+  phone from settings or with `spark user invite NAME`.
   A remembered browser can return after a server restart. A private
   recovery card or another login can reopen the same chats.
 - Phone setup offers English, Brazilian Portuguese and Spanish.

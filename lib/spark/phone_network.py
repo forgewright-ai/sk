@@ -22,30 +22,43 @@ def _nm(*args):
     return out.strip() if rc == 0 else ""
 
 
+def _private(ip):
+    a, b, _, _ = ip.packed
+    return a == 10 or a == 172 and 16 <= b < 32 or a == 192 and b == 168
+
+
 def profile():
     """Match the outgoing address to one active, protected Wi-Fi connection.
     Ask only for public properties. No fall back to a name or saved SSID."""
     ip = lan_ip()
     try:
-        a, b, _, _ = ipaddress.IPv4Address(ip).packed
+        private = _private(ipaddress.IPv4Address(ip))
     except ValueError:
-        return "", ""
-    if a != 10 and not (a == 172 and 16 <= b < 32 or a == 192 and b == 168):
-        return "", ""
+        return "", "", None
+    if not private:
+        return "", "", None
     rows = _nm("-f", "GENERAL.DEVICE,GENERAL.TYPE,GENERAL.CON-UUID,IP4.ADDRESS", "device", "show")
     hits = []
     for part in rows.split("GENERAL.DEVICE:")[1:]:
         fields = dict(line.split(":", 1) for line in part.splitlines()[1:] if ":" in line)
         uid = fields.get("GENERAL.CON-UUID", "")
-        if (fields.get("GENERAL.TYPE") == "wifi" and re.fullmatch(r"[0-9a-f-]{36}", uid)
-                and any(k.startswith("IP4.ADDRESS") and v.split("/")[0] == ip for k, v in fields.items())):
-            hits.append(uid)
+        if fields.get("GENERAL.TYPE") != "wifi" or not re.fullmatch(r"[0-9a-f-]{36}", uid):
+            continue
+        for k, v in fields.items():
+            if k.startswith("IP4.ADDRESS") and v.split("/")[0] == ip:
+                try:
+                    subnet = ipaddress.IPv4Interface(v).network
+                except ValueError:
+                    continue
+                if _private(subnet.network_address) and _private(subnet.broadcast_address):
+                    hits.append((uid, subnet))
     if len(hits) != 1:
-        return "", ""
-    mode = _nm("-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", hits[0])
+        return "", "", None
+    uid, subnet = hits[0]
+    mode = _nm("-g", "802-11-wireless-security.key-mgmt", "connection", "show", "uuid", uid)
     if mode not in ("wpa-psk", "sae", "wpa-eap", "wpa-eap-suite-b-192") or lan_ip() != ip:
-        return "", ""
-    return ip, hits[0]
+        return "", "", None
+    return ip, uid, subnet
 
 
 def _id(cfg, uid):
@@ -61,14 +74,33 @@ def named(cfg):
         return False
 
 
-def select(cfg, override=""):
+def select(cfg, override="", watch=None):
     if cfg.own(KEY) == "local" or not named(cfg):
         return LOCAL
-    ip, uid = profile()
+    ip, uid, subnet = profile()
     fixed = override or cfg.forge_host
     if not uid or (fixed and fixed != ip) or _id(cfg, uid) not in cfg.own(KEY).split(","):
         return LOCAL
+    if watch is not None:
+        watch.subnet = subnet
     return ip
+
+
+def scope(cfg, host, peer, name, watch):
+    """Family access is local to this computer or its approved subnet.
+    A general HTTPS listener, even at a private address, is not consent."""
+    try:
+        here, client = ipaddress.IPv4Address(host), ipaddress.IPv4Address(peer)
+    except ValueError:
+        return "network"
+    if not cfg.own(KEY):
+        if (here.is_loopback and client.is_loopback and name in (host, "localhost")
+                and cfg.forge_name in ("", host, "localhost")):
+            return "local"
+    elif (watch and not watch.stop.is_set() and watch.subnet and _private(here)
+          and here in watch.subnet and client in watch.subnet and name in (host, cfg.forge_name)):
+        return "wifi"
+    return "network"
 
 
 def command(cfg, args, restart):
@@ -99,7 +131,7 @@ def command(cfg, args, restart):
         if not named(cfg) or cfg.forge_host:
             say("! use this computer's .local name on the certificate and page, without a fixed host")
             return 2
-        ip, uid = profile()
+        ip, uid, _ = profile()
         if not uid:
             say("! no protected Wi-Fi profile -- check NetworkManager on this computer")
             return 2
@@ -137,6 +169,7 @@ class Watch:
         self.stop = threading.Event()
         self.lock = threading.Lock()
         self.checked = 0.0
+        self.subnet = None
 
     def current(self, *unused):
         now = time.monotonic()

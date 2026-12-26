@@ -130,7 +130,13 @@ class Phones(unittest.TestCase):
                 self.assertFalse(any(s.encode() in path.read_bytes() for s in (secret, ticket)), path.name)
 
     def test_revoke_stream(self):
-        """The fixture's second sentence waits until the first phone is gone."""
+        self.stop_stream(revoke=True)
+
+    def test_pause_stream(self):
+        self.stop_stream(revoke=False)
+
+    def stop_stream(self, revoke):
+        """The second sentence waits for removal or a change of scope."""
         first = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
                                              secret=secrets.token_hex(32), label="first"))["headers"]
         conn = http.client.HTTPSConnection("127.0.0.1", self.port, context=self.ctx, timeout=12)
@@ -144,7 +150,12 @@ class Phones(unittest.TestCase):
         self.assertEqual(response.status, 200)
         self.assertIn(b"delta", response.readline())
         self.assertIn(b"first sentence", response.readline())
-        self.owner("remove", id=self.owner("list")["devices"][0]["id"])
+        if revoke:
+            self.owner("remove", id=self.owner("list")["devices"][0]["id"])
+        else:
+            settings = self.home / ".config/spark/spark.env"
+            settings.parent.mkdir(parents=True, exist_ok=True)
+            settings.write_text("SPARK_PREFER_URL=https://model.invalid\n")
         done.write_text("The first sentence is here.\n")
         rest = response.read()
         self.assertNotIn(b"event: delta", rest)
@@ -223,7 +234,7 @@ import sys, pathlib
 sys.path.insert(0, 'lib')
 from spark import phone_network, forgeserve
 phone_network.own_hostnames = lambda: {'fixture.local'}
-phone_network.profile = lambda: pathlib.Path(sys.argv[1]).read_text().split()
+phone_network.profile = lambda: (*pathlib.Path(sys.argv[1]).read_text().split(), None)
 sys.exit(forgeserve.cmd_foreground([]))
 """
         proc = subprocess.Popen([sys.executable, "-c", boot, str(selected)], env=self.env,
@@ -322,13 +333,115 @@ runpy.run_path('bin/spark', run_name='__main__')
         self.assertIn("SITE_HEADLESS=yes", path.read_text())
         self.call("/api/phones", dict(action="power-review"), self.admin, 409)
 
+    def test_local_scope(self):
+        """Settings can change while a saved browser is already signed in."""
+        self.stop(self.proc)
+        settings = self.home / ".config/spark/spark.env"
+        settings.parent.mkdir(parents=True, exist_ok=True)
+        local = "SPARK_BASE_URL=" + self.env.pop("SPARK_BASE_URL") + "\n"
+        settings.write_text(local)
+        self.start()
+        login = self.call("/api/users", {"name": "previous"}, self.admin)["token"]
+        previous = self.call("/api/login", {"token": login})["headers"]
+        secret = secrets.token_hex(32)
+        first = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
+                                             secret=secret, label="first"))["headers"]
+        pending = self.invite()
+        settings.write_text("SPARK_BASE_URL=https://model.invalid\n")
+        self.assertEqual(self.call("/api/phone", {"action": "scope"})["scope"], "model")
+        self.call("/api/me", headers=first, expect=401)
+        self.call("/api/chat", {"text": "sample"}, first, 401)
+        self.call("/api/phone", dict(action="claim", ticket=pending, secret=secrets.token_hex(32),
+                                     label="other", temporary=True), expect=409)
+        self.call("/api/phone", dict(action="return", name="guest", secret=secret), expect=409)
+        self.call("/api/my-phone", dict(action="remember", label="personal", secret=secrets.token_hex(32)),
+                  previous, 409)
+        self.call("/api/me", headers=previous)
+        self.assertEqual(len(self.owner("list")["devices"]), 1)
+        self.assertFalse(self.owner("status")["active"])
+        self.call("/api/phones", dict(action="invite", name="new"), self.admin, 409)
+        settings.write_text(local)
+        back = self.call("/api/phone", dict(action="return", name="guest", secret=secret))["headers"]
+        self.call("/api/me", headers=back)
+        settings.write_text(local + "SPARK_FORGE_NETWORKS=local\n")
+        self.call("/api/me", headers=back, expect=401)
+        self.assertEqual(self.owner("status")["scope"], "network")
+        self.call("/api/me", headers=previous)
+        self.owner("remove", id=self.owner("list")["devices"][0]["id"])
+
+    def test_engine_choice(self):
+        self.stop(self.proc)
+        record = self.state / "serve-url"
+        local = self.env.pop("SPARK_BASE_URL")
+        record.write_text(local)
+        self.start()
+        temp = self.call("/api/phone", dict(action="claim", ticket=self.invite(), temporary=True,
+                                            label="one visit", secret=secrets.token_hex(32)))["headers"]
+        record.write_text("http://192.0.2.8:8080")
+        self.call("/api/me", headers=temp, expect=401)
+        self.assertEqual(self.owner("status")["scope"], "model")
+        self.call("/api/phones", dict(action="invite", name="other"), self.admin, 409)
+        record.write_text(local)
+        self.assertEqual(self.owner("status")["scope"], "local")
+
+    def test_guide(self):
+        """The QR and both owner labels agree with the actual guide and login."""
+        from spark import qr
+        self.stop(self.proc)
+        # The supplied pair needs one socket, own mode needs two adjacent ones.
+        for _ in range(12):
+            with socket.socket() as first, socket.socket() as second:
+                first.bind(("127.0.0.1", 0))
+                self.port = first.getsockname()[1]
+                try:
+                    second.bind(("127.0.0.1", self.port + 1))
+                except (OSError, OverflowError):
+                    continue
+                break
+        else:
+            self.fail("no pair of local ports")
+        self.url = "https://127.0.0.1:%d" % self.port
+        self.env["SPARK_FORGE_PORT"] = str(self.port)
+        for key in ("SPARK_FORGE_CERT", "SPARK_FORGE_KEY", "SPARK_CA_FILE"):
+            self.env.pop(key)
+        subprocess.run(SPARK + ["serve", "https", "own"], env=self.env, check=True,
+                       stdout=subprocess.DEVNULL)
+        self.ctx = ssl.create_default_context(cafile=str(self.state / "https/root.crt"))
+        self.start()
+        invite = self.owner("invite")
+        guide = "http://127.0.0.1:%d/" % (self.port + 1)
+        self.assertEqual(invite["link"], guide)
+        self.assertEqual(invite["qr"], qr.encode(guide))
+        self.assertTrue(invite["root"])
+        self.assertEqual(invite["page"], self.url + "/login#phone")
+        for lang in ("en", "pt-BR", "es"):
+            c = http.client.HTTPConnection("127.0.0.1", self.port + 1, timeout=5)
+            try:
+                c.request("GET", "/?lang=" + lang)
+                page = c.getresponse().read().decode()
+            finally:
+                c.close()
+            self.assertIn('lang="%s"' % lang, page)
+            self.assertIn('href="%s"' % invite["page"], page)
+            self.assertIn("SHA-256", page)
+        self.owner("cancel", invitation=invite["invitation"])
+        for language, label, page in (("en", b"setup guide", b"sign in"), ("pt_BR", b"guia", b"entrar"),
+                                      ("es", "gu\xeda".encode(), b"iniciar")):
+            self.terminal(language, label, page, guide)
+            self.owner("cancel", invitation=self.owner("status")["invitation"])
+
     def test_terminal(self):
+        for language, page in (("en", b"sign in"), ("pt_BR", b"entrar"), ("es", b"iniciar")):
+            self.terminal(language, b"(QR)", page, "")
+            self.owner("cancel", invitation=self.owner("status")["invitation"])
+
+    def terminal(self, language, label, page, guide):
         import pty
         import select
         master, slave = pty.openpty()
         self.addCleanup(os.close, master)
         self.addCleanup(os.close, slave)
-        p = subprocess.Popen(SPARK + ["user", "invite", "guest"], env=self.env,
+        p = subprocess.Popen(SPARK + ["user", "invite", "guest"], env=dict(self.env, LC_MESSAGES=language),
                              stdin=slave, stdout=slave, stderr=slave)
         self.addCleanup(self.stop, p)
 
@@ -342,12 +455,20 @@ runpy.run_path('bin/spark', run_name='__main__')
                     seen += os.read(master, 8192)
             return seen
 
-        output = wait_for(b"page   ")
+        output = wait_for(b"/login#phone")
+        self.assertIn(page, output)
+        if guide:
+            self.assertIn(label, output)
+            self.assertIn(guide.encode(), output)
+        else:
+            self.assertNotIn(label, output)
+            self.assertEqual(output.count(self.url.encode()), 1)
         self.assertNotIn(b"#t=", output)
         self.assertIn((self.url + "/login#phone").encode(), output)
         req = self.call("/api/phone", {"action": "start"})
-        self.assertIn(req["digits"].encode(), wait_for(b"yes/NO:"))
-        os.write(master, b"y\n")
+        prompt, reply = {"en": ("yes/NO:", "y"), "pt_BR": ("sim/N\xc3O:", "sim"), "es": ("s\xed/NO:", "s\xed")}[language]
+        self.assertIn(req["digits"].encode(), wait_for(prompt.encode()))
+        os.write(master, (reply + "\n").encode())
         self.assertEqual(p.wait(timeout=10), 0)
         self.assertTrue(self.call("/api/phone", dict(action="poll", ticket=req["ticket"]))["approved"])
 
@@ -427,17 +548,53 @@ class Network(unittest.TestCase):
         cfg._file.update(SPARK_FORGE_NAME="fixture.local", SPARK_FORGE_CERT="fixture.crt", SPARK_FORGE_HOST="")
         ip = ".".join(map(str, [10, 0, 7, 19]))
         uid = "1" * 36
+        cfg._file.pop(net.KEY, None)
+        self.assertEqual(net.scope(cfg, ip, ip, cfg.forge_name, None), "network")
+        self.assertEqual(net.scope(cfg, "192.0.2.1", ip, cfg.forge_name, None), "network")
         cfg._file[net.KEY] = net._id(cfg, uid)
         rows = ("GENERAL.DEVICE:wifi0\nGENERAL.TYPE:wifi\nGENERAL.CON-UUID:" + uid +
                 "\nIP4.ADDRESS[1]:" + ip + "/24\n")
         with patch.object(net, "lan_ip", return_value=ip), patch.object(net, "named", return_value=True), \
                 patch.object(net, "_nm", side_effect=[rows, "sae", rows, "none", "", rows, "sae", rows, "sae"]):
-            self.assertEqual(net.select(cfg), ip)
+            watch = net.Watch(None, None)
+            self.assertEqual(net.select(cfg, watch=watch), ip)
+            peer = ip.rsplit(".", 1)[0] + ".20"
+            self.assertEqual(net.scope(cfg, ip, peer, cfg.forge_name, watch), "wifi")
+            self.assertEqual(net.scope(cfg, ip, peer, cfg.forge_name, None), "network")
+            self.assertEqual(net.scope(cfg, ip, "192.0.2.1", cfg.forge_name, watch), "network")
+            self.assertEqual(net.scope(cfg, ip, peer, "other.invalid", watch), "network")
+            self.assertEqual(net.scope(cfg, ip, peer.replace(".7.", ".8."), ip, watch), "network")
+            watch.stop.set()
+            self.assertEqual(net.scope(cfg, ip, peer, cfg.forge_name, watch), "network")
             self.assertEqual(net.select(cfg), net.LOCAL)
             self.assertEqual(net.select(cfg), net.LOCAL)
             self.assertEqual(net.select(cfg, net.LOCAL), net.LOCAL)
             cfg._file["SPARK_FORGE_NAME"] = "moved.local"
             self.assertEqual(net.select(cfg), net.LOCAL)
+
+    def test_family_requests(self):
+        """No sockets. Check the actual model handoff and normal client isolation."""
+        import urllib.request
+        from unittest.mock import patch
+        from spark import wire
+
+        base = "http://127.0.0.1:8080"
+        local = urllib.request.Request(base + "/health")
+        other = urllib.request.Request("https://other.invalid/health")
+        with patch.object(wire._DIRECT_MODEL, "open") as direct, patch.object(urllib.request, "urlopen") as usual:
+            token = wire.MODEL_SCOPE.set(lambda target: target == base)
+            try:
+                wire.open_request(local, 1)
+                direct.assert_called_once()
+                self.assertTrue(local._spark_private_forge)
+                with self.assertRaises(wire.ForgeTransportError):
+                    wire.open_request(other, 1)
+                direct.assert_called_once()
+                usual.assert_not_called()
+            finally:
+                wire.MODEL_SCOPE.reset(token)
+            wire.open_request(other, 1)
+            usual.assert_called_once()
 
     def test_move(self):
         from unittest.mock import Mock

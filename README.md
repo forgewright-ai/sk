@@ -290,9 +290,10 @@ lets it run as approved. Its feedback goes through the checks.
 
 Setup starts the model engine, the page server and a health check. The
 page answers on this machine only by default. Other devices need HTTPS
-for the page. [Configure HTTPS](docs/INSTALL.md#https-for-the-page)
-before inviting a phone or sharing a personal login. `spark serve https`
-only reports certificate status.
+for the page. [Family phone setup](docs/INSTALL.md#invite-a-phone)
+also needs an approved Wi-Fi network and a model on this computer.
+[Configure HTTPS](docs/INSTALL.md#https-for-the-page) before sharing
+a personal login. `spark serve https` only reports certificate status.
 
 spark downloads itself, the llama.cpp engine and the voice from
 github.com, and your model from huggingface.co. The engine, the voice

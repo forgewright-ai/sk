@@ -1,6 +1,7 @@
 """Public certificate instructions. No script, credentials, cookies or account
 information. The computer must independently vouch for the certificate."""
 import html
+import os
 from urllib.parse import parse_qs, urlsplit
 
 COPY = {
@@ -32,6 +33,11 @@ COPY = {
         "Vuelve a esta pesta\xf1a. Compara la direcci\xf3n con la computadora. Detente si ves una advertencia de seguridad.",
         "Abrir p\xe1gina segura", "Elige tu tel\xe9fono"),
 }
+
+
+def terminal(en, pt, es):
+    locale = os.environ.get("LC_ALL") or os.environ.get("LC_MESSAGES") or os.environ.get("LANG", "")
+    return {"pt": pt, "es": es}.get(locale[:2].lower(), en)
 
 
 def guide(page, path, language, agent):
