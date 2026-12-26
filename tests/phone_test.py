@@ -167,6 +167,71 @@ class Phones(unittest.TestCase):
         self.call("/api/phones", dict(action="cancel", invitation=old), self.admin, 409)
         self.assertEqual(self.owner("status")["invitation"], fresh)
 
+    @unittest.skipUnless(sys.platform.startswith("linux"), "additional loopback addresses on Linux")
+    def test_roam(self):
+        """Fake the network report only. Real service, listeners and TLS."""
+        import hashlib
+        self.stop(self.proc)
+        self.env.pop("SPARK_FORGE_HOST")
+        self.env["SPARK_FORGE_NAME"] = "fixture.local"
+        cfg = self.home / ".config/spark/spark.env"
+        cfg.parent.mkdir(parents=True, exist_ok=True)
+        approved = hashlib.sha256(("fixture.local:%d/approved" % self.port).encode()).hexdigest()
+        cfg.write_text("SPARK_FORGE_NETWORKS=" + approved + "\n")
+        selected = self.home / "profile"
+        selected.write_text("127.0.0.2 approved")
+        boot = """
+import sys, pathlib
+sys.path.insert(0, 'lib')
+from spark import phone_network, forgeserve
+phone_network.own_hostnames = lambda: {'fixture.local'}
+phone_network.profile = lambda: pathlib.Path(sys.argv[1]).read_text().split()
+sys.exit(forgeserve.cmd_foreground([]))
+"""
+        proc = subprocess.Popen([sys.executable, "-c", boot, str(selected)], env=self.env,
+                                cwd=ROOT, stdout=subprocess.DEVNULL)
+        self.addCleanup(self.stop, proc)
+
+        def wait(ip):
+            for _ in range(100):
+                self.assertIsNone(proc.poll())
+                try:
+                    with socket.create_connection((ip, self.port), timeout=1) as sock:
+                        with self.ctx.wrap_socket(sock, server_hostname="fixture.local") as secure:
+                            secure.sendall(b"GET /api/health HTTP/1.0\r\nHost: fixture.local\r\n\r\n")
+                            if b" 200 " in secure.recv(200):
+                                return
+                except OSError:
+                    pass
+                time.sleep(.1)
+            self.fail("no page at " + ip)
+
+        wait("127.0.0.2")
+        for address, profile, expected in [("127.0.0.3", "approved", "127.0.0.3"),
+                                           ("127.0.0.3", "unknown", "127.0.0.1")]:
+            old = selected.read_text().split()[0]
+            temp = self.home / "next"
+            temp.write_text(address + " " + profile)
+            temp.replace(selected)
+            # A connection also wakes the watcher.
+            try:
+                socket.create_connection((old, self.port), timeout=1).close()
+            except OSError:
+                pass
+            wait(expected)
+            with self.assertRaises(OSError):
+                socket.create_connection((old, self.port), timeout=1).close()
+
+    def test_network_pause(self):
+        self.stop(self.proc)
+        p = subprocess.run(SPARK + ["serve", "https", "network", "pause"], env=self.env,
+                           stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=20)
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.start()
+        self.call("/api/phones", dict(action="invite", name="guest"), self.admin, 409)
+        self.assertNotIn("SPARK_FORGE_NETWORKS", json.dumps(self.call("/api/config", headers=self.admin)))
+        self.assertFalse(self.owner("status")["active"])
+
     def test_terminal(self):
         import pty
         import select
@@ -203,6 +268,41 @@ class Phones(unittest.TestCase):
         self.start()
         self.call("/api/phone", dict(action="poll", ticket=ticket), expect=409)
         self.assertFalse((self.state / "users/guest").exists())
+
+
+class Network(unittest.TestCase):
+    def test_policy(self):
+        from unittest.mock import patch
+        from spark import config, phone_network as net
+
+        cfg = config.Config()
+        cfg._file.update(SPARK_FORGE_NAME="fixture.local", SPARK_FORGE_CERT="fixture.crt", SPARK_FORGE_HOST="")
+        ip = ".".join(map(str, [10, 0, 7, 19]))
+        uid = "1" * 36
+        cfg._file[net.KEY] = net._id(cfg, uid)
+        rows = ("GENERAL.DEVICE:wifi0\nGENERAL.TYPE:wifi\nGENERAL.CON-UUID:" + uid +
+                "\nIP4.ADDRESS[1]:" + ip + "/24\n")
+        with patch.object(net, "lan_ip", return_value=ip), patch.object(net, "named", return_value=True), \
+                patch.object(net, "_nm", side_effect=[rows, "sae", rows, "none", "", rows, "sae", rows, "sae"]):
+            self.assertEqual(net.select(cfg), ip)
+            self.assertEqual(net.select(cfg), net.LOCAL)
+            self.assertEqual(net.select(cfg), net.LOCAL)
+            self.assertEqual(net.select(cfg, net.LOCAL), net.LOCAL)
+            cfg._file["SPARK_FORGE_NAME"] = "moved.local"
+            self.assertEqual(net.select(cfg), net.LOCAL)
+
+    def test_move(self):
+        from unittest.mock import Mock
+        from spark import phone_network as net
+
+        server = Mock(host="127.0.0.2")
+        addresses = iter([server.host, net.LOCAL])
+        watcher = net.Watch(server, lambda: next(addresses))
+        self.assertTrue(watcher.current())
+        self.assertFalse(watcher.current())
+        watcher.watch()
+        server.shutdown.assert_called_once()
+        self.assertFalse(watcher.current())
 
 
 if __name__ == "__main__":

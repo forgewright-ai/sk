@@ -44,7 +44,7 @@ from . import (CHECK_JSON, FORGE_LOCK, FORGE_LOG, FORGE_PID,
                FORGE_URL_FILE, HOME, IS_MAC, MARK, OFF_FLAG, REPO, SERVE_URL_FILE, SPARK_ENV,
                bind_check, config, confirm, forge_url, lan_ip, log_exc, own_hostnames, say, state_dir, wait_lan_ip,
                wait_ready)
-from . import engine, mem_total_gb, phones, qr, tls, vault, wire
+from . import engine, mem_total_gb, phone_network, phones, qr, tls, vault, wire
 from . import version as _version
 
 # resolved once, at daemon import: `spark forge` is a long-running process,
@@ -623,6 +623,7 @@ class ForgeServer(ThreadingHTTPServer):
         self._admin, self._admin_t = "", None
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
+        self.network = None
         self.invitations = phones.Invitations()
         self.trust_url = self.root_print = ""
         self._auth_lock = threading.Lock()
@@ -1017,11 +1018,13 @@ class Handler(BaseHTTPRequestHandler):
         self._status = 200
 
     def _still_signed_in(self):
+        if getattr(getattr(self, "server", None), "network", None) and self.server.network.stop.is_set():
+            return False
         sid = getattr(self, "login_id", "")
         return not sid or not isinstance(self.login_marker, tuple) or self.server.session_of(sid) is not None
 
     def _emit(self, event, obj):
-        if getattr(self, "login_id", "") and not self._still_signed_in():
+        if not self._still_signed_in():
             raise BrokenPipeError
         self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(obj))).encode())
         self.wfile.flush()
@@ -1305,6 +1308,8 @@ class Handler(BaseHTTPRequestHandler):
                     if action in ("list", "remove", "rename"):
                         result = phones.change(body.get("name"), body)
                     else:
+                        if action == "invite" and self.server.network:
+                            phones.require(self.server.host != phone_network.LOCAL, "network")
                         result = invitations.owner(body)
                         if result.get("active") and (action == "invite" or body.get("details") is True):
                             result.update(self.server.invite_link())
@@ -1595,7 +1600,7 @@ class Handler(BaseHTTPRequestHandler):
         _url, model, st = self.server.upstream.resolve()
 
         def clean(d):
-            return {k: v for k, v in d.items() if not SECRET_KEY.search(k)}
+            return {k: v for k, v in d.items() if k != phone_network.KEY and not SECRET_KEY.search(k)}
         self._json(200, {"site": clean(cfg.site_file), "spark": clean(cfg.spark_file),
                          "effective": clean({k: cfg.get(k, "") for k in config.KEYS}),
                          "models": modeltab.model_rows(cfg, self.server.serving(_url, model, st)),
@@ -1649,7 +1654,7 @@ class Handler(BaseHTTPRequestHandler):
         alive = time.time()
         while True:
             time.sleep(EVENTS_POLL)
-            if getattr(self, "login_id", "") and not self._still_signed_in():
+            if not self._still_signed_in():
                 return
             now = stamps()
             for i, (a, b) in enumerate(zip(last, now)):
@@ -1892,7 +1897,7 @@ class Handler(BaseHTTPRequestHandler):
         """Observe transport EOF without consuming application or TLS bytes.
         Never call SSLSocket.recv(MSG_PEEK), or race a TLS write with a
         TLS read. A readable healthy peer can have bytes still buffered."""
-        if getattr(self, "login_id", "") and not self._still_signed_in():
+        if not self._still_signed_in():
             return False
         sock = self.connection
         try:
@@ -2359,6 +2364,8 @@ def _bind_refused(host, scheme):
 
 
 def _configured_host(cfg, override="", foreground=False):
+    if cfg.forge_scheme == "https" and cfg.own(phone_network.KEY):
+        return phone_network.select(cfg, override)
     host = override or cfg.forge_host
     if host:
         return "127.0.0.1" if host.lower() == "localhost" else host
@@ -2378,6 +2385,8 @@ def _host_port(cfg, args, foreground):
         port = int(port) if port else cfg.forge_port
     except ValueError:
         port = 0
+    if cfg.own(phone_network.KEY) and port != cfg.forge_port:
+        host = phone_network.LOCAL
     return host, port
 
 
@@ -2461,6 +2470,13 @@ def forget():
 
 
 def cmd_foreground(args):
+    while True:
+        result = _serve_page(args)
+        if result is not None:
+            return result
+
+
+def _serve_page(args):
     if not _env_token_ok():
         return 2
     cfg = config.load()
@@ -2503,11 +2519,17 @@ def cmd_foreground(args):
     log_start()
     _write_url(url)
     engine.write_pid(FORGE_PID, os.getpid())
+    root = None
+    if served and cfg.own(phone_network.KEY):
+        srv.network = phone_network.Watch(srv, lambda: _host_port(cfg, args, False)[0])
+        srv.verify_request = srv.network.current
     if served and tls.is_own(cfg.forge_cert):
         # own mode: the root on its own plain listener, port plus one, so
         # a phone can fetch it before it trusts anything
         try:
             root = RootServer((host, port + tls.TRUST_PORT_OFFSET), tls.own_paths()["root"], link_url(cfg, url))
+            if srv.network:
+                root.verify_request = srv.network.current
             threading.Thread(target=root.serve_forever, daemon=True).start()
             srv.trust_url = root.url + "/"
             srv.root_print = tls.fingerprint(root.root_der)
@@ -2527,13 +2549,20 @@ def cmd_foreground(args):
     log("start %s pid %d" % (url, os.getpid()))
     say("%s forge -- serving at %s" % (MARK, url))
     try:
+        if srv.network:
+            threading.Thread(target=srv.network.watch, daemon=True).start()
         srv.serve_forever()
     finally:
+        if srv.network:
+            srv.network.stop.set()
+        if root:
+            root.shutdown()
+            root.server_close()
         log("stop")
         srv.server_close()
         forget()
         log_stop()
-    return 0
+    return None if srv.network else 0
 
 
 def cmd_start(args):
@@ -2573,7 +2602,11 @@ def cmd_start(args):
     except OSError:
         pass
     out = vault.open_private(FORGE_LOG, os.O_WRONLY | os.O_APPEND | os.O_CREAT)
-    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "forge", "--foreground", "--host", host, "--port", str(port)]
+    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "forge", "--foreground", "--port", str(port)]
+    if "--host" in args and args.index("--host") + 1 < len(args):
+        cmd.extend(["--host", args[args.index("--host") + 1]])
+    elif not cfg.own(phone_network.KEY):
+        cmd.extend(["--host", host])
     try:
         p = subprocess.Popen(cmd, stdin=subprocess.DEVNULL, stdout=out, stderr=out, start_new_session=True)
     finally:
@@ -2837,6 +2870,7 @@ HTTPS_USAGE = """%s serve https -- the page over https
                                (--name HOST: the name in the page's links)
   spark serve https own        a root and a certificate of this machine's
                                own: each device installs the root once
+  spark serve https network    follow approved Wi-Fi (add, pause or status)
   spark serve https off        plain http on this machine only
 """ % MARK
 
@@ -2856,6 +2890,8 @@ def cmd_https(args):
         return 0
     if not args:
         return _https_show(cfg)
+    if args[0] == "network":
+        return phone_network.command(cfg, args[1:], _restart_page)
     name = ""
     if "--name" in args:
         i = args.index("--name")

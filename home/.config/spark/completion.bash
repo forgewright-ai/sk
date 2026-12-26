@@ -80,7 +80,7 @@ _spark_complete() {
         client)  words="off status --key-file --ca --pin" ;;
         setup)   words="--yes --model --engine --name --user --no-serve --no-demo" ;;
         awaken)  words="--answer" ;;
-        user)    words="list add remove login logout token claim status" ;;
+        user)    words="list add invite remove login logout token claim status" ;;
         mcp)     words="add rm trust call read status $(_spark_mcp_names)" ;;
         steps)   words="--about --preflight" ;;
         *)       return 0 ;;
