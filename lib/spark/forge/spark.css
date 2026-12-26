@@ -333,3 +333,23 @@ pre.block { margin: 0.4rem 0 0; overflow-x: auto; white-space: pre; }
   .card, .step, .log, .transcript { border-color: #999; max-height: none; box-shadow: none; }
   body { background: #fff; color: #000; display: block; }
 }
+
+/* The same page, with one question at a time on a phone. */
+.phone-card { display: grid; gap: 1rem; font-size: 1.125rem; text-align: left; overflow-wrap: anywhere; }
+.phone-card h2 { font-size: 1.35rem; }
+.phone-card input { display: block; width: 100%; min-width: 0; margin-top: .4rem; }
+.phone-card .digits { font: 700 1.5rem/1.4 var(--mono); color: var(--spark-text); background: var(--screen); padding: .7rem; text-align: center; }
+.phone-card .digits.small { font-size: 1rem; }
+.phone-card .qr { justify-self: start; }
+.phone-card button { min-height: 48px; white-space: normal; }
+.phone .personal-only, body:not(.phone) .family-help { display: none; }
+.login, .login-card, .login form, .token-row, .token-row input, .phone-card, .phone-card > * { min-width: 0; }
+#language { min-height: 44px; font-size: .95rem; max-width: 6rem; }
+.top { flex-wrap: wrap; }
+@media (max-width: 520px) {
+  .login-card { padding: 1.25rem 1rem; overflow-wrap: anywhere; }
+  .top .face, .top #theme { display: none; }
+  .top .side { gap: .35rem; }
+  .phone-card button { width: 100%; }
+  .token-row { grid-template-columns: minmax(0, 1fr) auto; }
+}

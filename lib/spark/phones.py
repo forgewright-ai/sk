@@ -57,7 +57,8 @@ def _read(name, generation):
     for ident, record in rows.items():
         require((ident == "card" or _hex(ident, 64)) and isinstance(record, dict)
                 and isinstance(record.get("label"), str) and isinstance(record.get("key"), str), "store")
-    return rows
+        require(type(record.get("until", 0)) is int, "store")
+    return {i: row for i, row in rows.items() if not row.get("until") or row["until"] > time.time()}
 
 
 def _write(directory, generation, rows):
@@ -76,8 +77,12 @@ def _add(rows, name, generation, dk, body):
     ident = vault.token_hash(secret)
     require(ident not in rows, "used")
     require(len(rows) - int("card" in rows) < LIMIT, "full")
-    rows[ident] = dict(label=_label(body.get("label")), key=vault.wrap_key(
-        dk, secret, _aad(name, generation, ident)))
+    label = _label(body.get("label"))
+    if body.get("temporary") is True:
+        # Revocable for this session, with no way to start another one.
+        rows[ident] = dict(label=label, key="", until=int(time.time()) + SESSION)
+    else:
+        rows[ident] = dict(label=label, key=vault.wrap_key(dk, secret, _aad(name, generation, ident)))
     return ident
 
 
@@ -111,7 +116,7 @@ def active(name, marker):
 
 
 def _open(rows, name, generation, ident, secret):
-    require(ident in rows, "denied")
+    require(ident in rows and rows[ident]["key"], "denied")
     try:
         return vault.unwrap_line(rows[ident]["key"], secret, _aad(name, generation, ident))
     except vault.SealError:
@@ -182,7 +187,7 @@ class Invitations:
 
     def clear(self):
         self.deadline = 0
-        self.name = self.generation = self.ticket = self.digits = self.sponsor = ""
+        self.invitation = self.name = self.generation = self.ticket = self.digits = self.sponsor = ""
         self.approved = False
 
     def current(self):
@@ -197,27 +202,31 @@ class Invitations:
             require(isinstance(name, str) and users.NAME_RE.fullmatch(name))
             require(name != users.account()[0], "personal")
             require(not self.current(), "busy")
+            self.invitation = secrets.token_hex(12)
             self.name = name
             self.generation = users.verifier(name)
             self.deadline = time.monotonic() + LIFETIME
-        elif action == "cancel":
+        elif action in ("cancel", "approve"):
+            require(self.current() and body.get("invitation") == self.invitation, "expired")
+        if action == "cancel":
             self.clear()
         elif action == "approve":
             require(self.current() and self.digits and self.digits == body.get("digits")
                     and not self.approved, "expired")
             self.approved = True
         else:
-            require(action == "status")
+            require(action in ("invite", "status"))
         if not self.current():
             return {"active": False}
-        return dict(active=True, name=self.name, digits=self.digits, approved=self.approved)
+        return dict(active=True, invitation=self.invitation, name=self.name, digits=self.digits, approved=self.approved)
 
     def personal(self, name, sid, body):
         match = self.current() and self.name == name and self.approved and self.generation
         if body.get("action") == "approve":
-            require(match and sid and self.digits == body.get("digits"), "expired")
+            require(match and sid and self.digits == body.get("digits")
+                    and self.invitation == body.get("invitation"), "expired")
             self.sponsor = sid
-        return {"digits": self.digits if match and not self.sponsor else ""}
+        return {"digits": self.digits, "invitation": self.invitation} if match and not self.sponsor else {}
 
     def guest(self, body, session_of):
         action = body.get("action")

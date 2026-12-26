@@ -73,7 +73,7 @@ GENERATION_TIMEOUT = 30         # seconds to wait, like the HTTP socket timeout
 SESSIONS_PER_NAME = 20          # logins kept per name (the admin's one name too); the oldest drops past it
 NO_STORE = {"Cache-Control": "no-store", "X-Content-Type-Options": "nosniff"}   # every API answer's headers
 STATIC = {"index.html": "text/html; charset=utf-8", "spark.css": "text/css; charset=utf-8",
-          "spark.js": "text/javascript; charset=utf-8",
+          "spark.js": "text/javascript; charset=utf-8", "phones.js": "text/javascript; charset=utf-8",
           "manifest.webmanifest": "application/manifest+json; charset=utf-8",
           "favicon.svg": "image/svg+xml; charset=utf-8",
           "mark.svg": "image/svg+xml; charset=utf-8",
@@ -624,7 +624,7 @@ class ForgeServer(ThreadingHTTPServer):
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
         self.invitations = phones.Invitations()
-        self.trust_url = ""
+        self.trust_url = self.root_print = ""
         self._auth_lock = threading.Lock()
         self._models = (0.0, [])               # (epoch, [(alias, stem, loaded)])
         self._fails = {}                        # ip -> [epoch of wrong login]
@@ -640,7 +640,7 @@ class ForgeServer(ThreadingHTTPServer):
     def invite_link(self):
         page = link_url(self.cfg, self.url) + "/login#phone"
         url = self.trust_url or page
-        return {"link": url, "page": page, "qr": qr.encode(url) or []}
+        return {"link": url, "page": page, "qr": qr.encode(url) or [], "root": self.root_print}
 
     def page_task(self, token, thread=None):
         """Short-lived admin-only outcomes independent of retained chats.
@@ -1021,7 +1021,7 @@ class Handler(BaseHTTPRequestHandler):
         return not sid or not isinstance(self.login_marker, tuple) or self.server.session_of(sid) is not None
 
     def _emit(self, event, obj):
-        if not self._still_signed_in():
+        if getattr(self, "login_id", "") and not self._still_signed_in():
             raise BrokenPipeError
         self.wfile.write(("event: %s\ndata: %s\n\n" % (event, json.dumps(obj))).encode())
         self.wfile.flush()
@@ -1306,7 +1306,7 @@ class Handler(BaseHTTPRequestHandler):
                         result = phones.change(body.get("name"), body)
                     else:
                         result = invitations.owner(body)
-                        if action == "invite":
+                        if result.get("active") and (action == "invite" or body.get("details") is True):
                             result.update(self.server.invite_link())
                 elif mode == "guest":
                     result = invitations.guest(body, self.server.session_of)
@@ -1649,7 +1649,7 @@ class Handler(BaseHTTPRequestHandler):
         alive = time.time()
         while True:
             time.sleep(EVENTS_POLL)
-            if not self._still_signed_in():
+            if getattr(self, "login_id", "") and not self._still_signed_in():
                 return
             now = stamps()
             for i, (a, b) in enumerate(zip(last, now)):
@@ -1820,18 +1820,9 @@ class Handler(BaseHTTPRequestHandler):
         if users.exists(name):
             return self._error(409, "exists", "%s already exists" % name)
         token = users.add(name)
-        link, matrix = self._pairing(token)
         log("%s user add %s" % (self._ip(), name))
         self._audit("user add", name=name)
-        return self._json(200, {"name": name, "token": token, "link": link, "qr": matrix or []})
-
-    def _pairing(self, token):
-        # A phone scanning an HTTP loopback link would send the token to itself.
-        if self.server.scheme != "https":
-            return "", []
-        url = link_url(self.server.cfg, self.server.url)
-        link = url + "/login#t=" + token
-        return link, qr.encode(link) or []
+        return self._json(200, {"name": name, "token": token, "link": "", "qr": []})
 
     def api_users_remove(self, name):
         """DELETE /api/users/NAME: the user's store, every kept thread
@@ -1855,8 +1846,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_user_token(self, body):
         """POST /api/user/token: rotate the requesting user's own token.
         The session already holds their key; the new token is returned
-        once, with its HTTPS login link and QR as the add-user
-        answer carries them (a lost phone), and never stored."""
+        once. New links never carry credentials."""
         from . import users
         if self.role != "user":
             return self._error(403, "role", "the admin rotates with spark serve --login --new")
@@ -1864,10 +1854,9 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(403, "role", "use your original personal login")
         new = users.rewrap(self.user, self.dk)
         sid = self.server.new_session("user", new, self.user, self.dk)
-        link, matrix = self._pairing(new)
         log("%s user token rotated %s" % (self._ip(), self.user))
         self._audit("user token", name=self.user)
-        return self._json(200, {"token": new, "link": link, "qr": matrix or []},
+        return self._json(200, {"token": new, "link": "", "qr": []},
                           {"Set-Cookie": set_cookie(sid, self.server.scheme == "https")})
 
     def _thread_of(self, body):
@@ -1903,7 +1892,7 @@ class Handler(BaseHTTPRequestHandler):
         """Observe transport EOF without consuming application or TLS bytes.
         Never call SSLSocket.recv(MSG_PEEK), or race a TLS write with a
         TLS read. A readable healthy peer can have bytes still buffered."""
-        if not self._still_signed_in():
+        if getattr(self, "login_id", "") and not self._still_signed_in():
             return False
         sock = self.connection
         try:
@@ -2521,6 +2510,7 @@ def cmd_foreground(args):
             root = RootServer((host, port + tls.TRUST_PORT_OFFSET), tls.own_paths()["root"], link_url(cfg, url))
             threading.Thread(target=root.serve_forever, daemon=True).start()
             srv.trust_url = root.url + "/"
+            srv.root_print = tls.fingerprint(root.root_der)
             log("root %s" % root.url)
         except (OSError, tls.TlsError) as e:
             say("%s forge -- warning: the root's listener did not start on port %d: %s"
@@ -2683,25 +2673,71 @@ def cmd_stop(args):
     return 0
 
 
-def page_url(cfg=None):
-    """The page's login URL -- the public seam users.cmd_add prints a
-    QR of (with a personal token in the fragment; _url_of stays ours)."""
-    return link_url(cfg or config.load()) + "/login"
+def cmd_invite(args):
+    """One invitation at the serving terminal. Contact only this process's
+    local, pinned page. No address from the network selects the owner key."""
+    import http.client
+    from . import own_address, users
+    if len(args) != 1 or not users.NAME_RE.fullmatch(args[0]):
+        return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
+    if not sys.stdin.isatty() or not sys.stdout.isatty():
+        return _die("invite a phone at a terminal or in page settings", 2)
+    cfg = config.load()
+    origin = http_origin(forge_url())
+    if not origin or origin[0] != "https" or not own_address(origin[1]):
+        return _die("no local secure page -- check spark serve https", 2)
+    _, host, port = origin
+    pin = tls.local_pins(cfg).get(host)
+    admin = os.environ.get("SPARK_FORGE_TOKEN") or _read_token(cfg.forge_token_file)
+    if not pin or not admin:
+        return _die("cannot confirm this page -- check spark serve https", 2)
 
+    def post(action, **fields):
+        c = tls._PinnedConnection(pin, host, port, timeout=5)
+        try:
+            c.request("POST", "/api/phones", json.dumps(dict(fields, action=action)),
+                      {"Content-Type": "application/json", "X-Spark": "1", "Authorization": "Bearer " + admin})
+            res = c.getresponse()
+            if res.status != 200:
+                raise OSError("invitation unavailable")
+            return json.loads(res.read(65536))
+        finally:
+            c.close()
 
-def print_qr(link):
-    """The QR of a login link, printed at a tty only: the link IS a
-    token, and a pipe has no camera. False (and silence) when the URL
-    is still a placeholder or the link outgrows the encoder -- the
-    lines already printed stand."""
-    if "<" in link or ("#t=" in link and not link.startswith("https://")):
-        return False
-    block = qr.render(link)
-    if not block:
-        return False
-    say("")
-    say(block)
-    return True
+    try:
+        invite = post("invite", name=args[0])
+        say("* scan to join as %s -- keep this screen open" % args[0])
+        code = qr.render(invite["link"])
+        if code:
+            say(code)
+        say("guide  " + invite["link"])
+        say("page   " + invite["page"])
+        if invite["root"]:
+            say("root   " + invite["root"])
+            say("! check this entire fingerprint on the phone before installing")
+            say("  if you cannot check it, give the file directly or stop")
+        try:
+            while True:
+                status = post("status")
+                if status.get("invitation") != invite["invitation"]:
+                    return _die("invitation closed -- start again")
+                if status["digits"]:
+                    break
+                time.sleep(2)
+            digits = status["digits"]
+            say("* %s -- compare these digits on the phone in front of you" % digits)
+            if input("allow this phone to chat? [y/N] ").strip().lower() not in ("y", "yes"):
+                post("cancel", invitation=invite["invitation"])
+                say("* invitation cancelled")
+                return 1
+            post("approve", invitation=invite["invitation"], digits=digits)
+            say("* approved -- finish on the phone")
+            return 0
+        except (KeyboardInterrupt, EOFError):
+            post("cancel", invitation=invite["invitation"])
+            return 1
+    except (OSError, http.client.HTTPException, ValueError):
+        return _die("invitation unavailable -- check page settings")
 
 
 def cmd_print_url(args):
@@ -2715,17 +2751,11 @@ def cmd_print_url(args):
         return _die("old plain http address -- configure spark serve https own or CERT KEY, or restart on loopback", EX_CONFIG)
     say(url + "/login")
     cert_lines(cfg)
-    own = cfg.forge_scheme == "https" and tls.is_own(cfg.forge_cert)
     if "--show-token" in args or sys.stdout.isatty():
         tok = ensure_token(cfg)
         say("token  " + tok)
-        if sys.stdout.isatty() and "--no-qr" not in args:
-            if own and print_qr(root_url(cfg) + "/ca"):
-                say("scan 1: install this certificate on the phone (iOS: then turn it on under")
-                say("        General > About > Certificate Trust Settings)")
-            if print_qr(url + "/login#t=" + tok):
-                say("scan%s: sign in as admin (others: spark user add NAME)" % (" 2" if own else ""))
-                say("or open  %s/login#t=%s" % (url, tok))
+        if cfg.forge_scheme == "https" and "--no-qr" not in args:
+            say("* for a phone: spark user invite NAME")
     return 0
 
 
@@ -3004,9 +3034,12 @@ class RootHandler(BaseHTTPRequestHandler):
             return self._send(200, "application/x-x509-ca-cert", self.server.root_der,
                               {"Content-Disposition": 'attachment; filename="spark-root.crt"'})
         if path == "/":
-            body = ("install the certificate at %s/ca on this device, then open %s/login\n"
-                    % (self.server.url, self.server.page_url)).encode()
-            return self._send(200, "text/plain; charset=utf-8", body)
+            from .phone_guide import guide
+            body = guide(self.server.page_url, self.path, self.headers.get("Accept-Language", ""),
+                         self.headers.get("User-Agent", ""))
+            return self._send(200, "text/html; charset=utf-8", body, {
+                "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; frame-ancestors 'none'",
+                "Referrer-Policy": "no-referrer", "X-Frame-Options": "DENY"})
         return self._missing()
 
 

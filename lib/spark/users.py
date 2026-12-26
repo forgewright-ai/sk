@@ -39,8 +39,8 @@ USAGE = """%s user -- the users of this machine
 
   spark user                  who you are, and the users here
   spark user list             the users: threads, last seen
-  spark user add NAME         add a user; shows the token and a QR once
-                              (--no-qr)
+  spark user add NAME         add a user; shows the token once
+  spark user invite NAME      invite a phone over HTTPS
   spark user remove NAME      delete a user and all they kept (asks;
                               SPARK_YES=1 for a script)
   spark user login [NAME]     log in with a token
@@ -394,11 +394,6 @@ def cmd_add(args):
         say("  the token -- shown once, never stored; it is the only key:")
         say("  %s" % token)
         say("")
-        if os.isatty(1) and "--no-qr" not in args:
-            from . import forgeserve   # local: forgeserve imports users
-            if forgeserve.print_qr(forgeserve.page_url() + "#t=" + token):
-                say("* scan on %s's phone to sign in" % name)
-                say("")
     else:
         say("* the token shows only at a terminal (--show-token prints it here)")
     # the first user on a machine with no login is its owner: log in.
@@ -680,6 +675,9 @@ def main(args):
         return _show()
     if sub == "list":
         return _show()
+    if sub == "invite":
+        from . import forgeserve
+        return forgeserve.cmd_invite(rest)
     if sub == "add":
         return cmd_add(rest)
     if sub == "remove":

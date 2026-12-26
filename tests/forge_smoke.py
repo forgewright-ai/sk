@@ -1196,9 +1196,8 @@ def tls_cases(ok, spark, env, home, state, exe):
             st, _, raw = hreq("POST", "/api/users", {"name": "securepair"},
                               {"X-Spark": "1", "Authorization": "Bearer " + admin})
             d = json.loads(raw)
-            from spark import qr
-            ok(st == 200 and d.get("link") == url + "/login#t=" + d.get("token", "") and
-               d.get("qr") and d["qr"] == qr.encode(d["link"]), "trusted TLS pairing keeps named-user link and QR")
+            ok(st == 200 and d.get("token") and d.get("link") == "" and d.get("qr") == [],
+               "a legacy login remains usable without putting a credential in a link")
             st, hd, _ = hreq("POST", "/api/login", {"token": admin}, {"X-Spark": "1", "Origin": url})
             ok(st == 200 and "; Secure" in hd.get("Set-Cookie", ""), "login over TLS with its own origin: 200, a Secure cookie", (st, hd.get("Set-Cookie", "")[-40:]))
             st, _, _ = hreq("POST", "/api/login", {"token": admin}, {"X-Spark": "1", "Origin": "http://127.0.0.1:%d" % port})
@@ -1294,7 +1293,7 @@ def tls_cases(ok, spark, env, home, state, exe):
                "GET /ca on the root's listener: the root in DER, the type phones install from",
                (said, st, hd.get("Content-Type"), len(body)))
             st, _, body = req("http://127.0.0.1:%d" % (port2 + 1), "GET", "/")
-            ok(st == 200 and b"install the certificate at http://127.0.0.1:%d/ca" % (port2 + 1) in body and url2.encode() in body,
+            ok(st == 200 and b"Android" in body and b"iPhone" in body and b"/ca" in body and url2.encode() in body,
                "GET / there says what to do", body[:160])
             sts = [req("http://127.0.0.1:%d" % (port2 + 1), m, pth)[0] for m, pth in (("GET", "/api/health"), ("HEAD", "/"), ("POST", "/ca"), ("GET", "/login"))]
             ok(sts == [404, 404, 404, 404], "every other route and method there is 404", sts)

@@ -25,47 +25,51 @@
 <link rel="manifest" href="/manifest.webmanifest">
 </head>
 <body class="logged-out">
-<a class="skip" href="#main">skip to content</a>
+<a data-pt="ir ao conte&#250;do" data-es="ir al contenido" class="skip" href="#main">skip to content</a>
 
 <header class="top">
-  <a class="mark" href="#/chat"><img src="/static/mark.svg" alt="" width="26" height="26"><span>spark<span class="prompt" aria-hidden="true">&gt;</span></span></a>
+  <a class="mark" translate="no" href="#/chat"><img src="/static/mark.svg" alt="" width="26" height="26"><span>spark<span class="prompt" aria-hidden="true">&gt;</span></span></a>
   <span id="site" class="site"></span>
   <div class="side">
     <span id="face" class="face asleep" aria-hidden="true"></span>
+    <select id="language" aria-label="language / idioma">
+      <option value="en">EN</option><option value="pt-BR">PT-BR</option><option value="es">ES</option>
+    </select>
     <button id="theme" type="button" class="quiet" aria-label="switch between the dark and the light theme">light</button>
-    <button id="nav-btn" type="button" class="quiet" aria-expanded="false"
+    <button data-pt="menu" data-es="men&#250;" id="nav-btn" type="button" class="quiet" aria-expanded="false"
       aria-controls="menu" hidden>menu</button>
   </div>
 </header>
 
 <nav class="tabs" id="menu" aria-label="pages" hidden>
-  <a href="#/chat" data-view="chat"><kbd>1</kbd> chat</a>
+  <a href="#/chat" data-view="chat"><kbd>1</kbd> <span data-pt="conversa" data-es="chat">chat</span></a>
   <a href="#/monitor" data-view="monitor"><kbd>2</kbd> activity</a>
   <a href="#/do" data-view="do"><kbd>3</kbd> do</a>
-  <a href="#/config" data-view="config"><kbd>4</kbd> settings</a>
-  <a href="#/help" data-view="help"><kbd>5</kbd> help</a>
+  <a href="#/config" data-view="config"><kbd>4</kbd> <span data-pt="ajustes" data-es="ajustes">settings</span></a>
+  <a href="#/help" data-view="help"><kbd>5</kbd> <span data-pt="ajuda" data-es="ayuda">help</span></a>
 </nav>
 
 <main id="main">
 
 <section id="login" class="login" hidden>
-  <div class="login-card">
+  <div class="login-card phone-card" id="join" aria-live="polite" hidden></div>
+  <div class="login-card" id="legacy">
     <img class="s-mark" src="/static/mark.svg" alt="" width="72" height="72">
-    <h1>spark</h1>
+    <h1 translate="no">spark</h1>
     <p class="lede" data-doc="README.md">A local AI for your shell. It runs a model on your own
       machine by default, with no account or telemetry.</p>
-    <p class="muted small">Your token came from <code>spark user add NAME</code>, shown
-      once or as a QR. The admin's came from <code>spark serve --login</code>.</p>
+    <p class="muted small" data-pt="Use sua chave pessoal. N&#227;o salve a chave de administrador."
+      data-es="Usa tu clave personal. No guardes la clave de administrador.">Use your personal key. Do not save an admin key.</p>
     <form id="login-form">
       <label for="token" class="vh">token</label>
       <div class="token-row">
-        <input id="token" type="password" placeholder="paste your token"
-          autocomplete="off" autocapitalize="none" autocorrect="off"
+        <input id="token" type="password" placeholder="personal or admin key"
+          autocomplete="current-password" autocapitalize="none" autocorrect="off"
           spellcheck="false" required>
-        <button id="token-show" type="button" class="quiet"
+        <button data-pt="mostrar" data-es="mostrar" id="token-show" type="button" class="quiet"
           aria-label="show the token" aria-pressed="false">show</button>
       </div>
-      <button type="submit" class="primary big">log in</button>
+      <button data-pt="entrar" data-es="entrar" type="submit" class="primary big">log in</button>
     </form>
     <p id="login-wait" class="muted" hidden>signing you in...</p>
     <p id="login-error" class="err" role="alert"></p>
@@ -75,21 +79,21 @@
 <section id="view-chat" class="view chat" hidden>
   <aside id="threads" class="threads">
     <div class="head">
-      <h2>chats</h2>
-      <button id="thread-new" type="button" class="new">+ new chat</button>
+      <h2 data-pt="conversas" data-es="chats">chats</h2>
+      <button data-pt="+ nova conversa" data-es="+ nuevo chat" id="thread-new" type="button" class="new">+ new chat</button>
     </div>
     <ul id="thread-list" class="list"></ul>
   </aside>
   <div id="scrim" class="scrim" aria-hidden="true"></div>
   <div class="talk">
     <div class="chatbar">
-      <button id="threads-toggle" type="button" class="quiet drawer-btn" aria-expanded="false">chats</button>
+      <button data-pt="conversas" data-es="chats" id="threads-toggle" type="button" class="quiet drawer-btn" aria-expanded="false">chats</button>
       <p id="chat-status" class="muted small status" aria-live="polite"></p>
     </div>
     <div id="hello" class="hello" hidden>
       <img src="/static/mark.svg" alt="" width="56" height="56">
       <h2 id="hello-hi">hi</h2>
-      <p class="lede" data-doc="README.md">Ask a harmless question, such as <code>What is 2 + 2?</code>.</p>
+      <p data-pt="Escreva uma pergunta ou toque na sugest&#227;o." data-es="Escribe una pregunta o toca la sugerencia." class="lede" data-doc="README.md">Ask a harmless question, such as <code>What is 2 + 2?</code>.</p>
       <p class="note adm"><b>admin</b> <span data-doc="docs/INSTALL.md">The admin token opens the whole machine.</span> Keep it private.</p>
       <div class="chips">
         <button type="button" class="chip" data-chip="What is 2 + 2?">What is 2 + 2?</button>
@@ -98,7 +102,7 @@
     <div id="transcript" class="transcript" tabindex="0" aria-live="polite" aria-label="conversation"></div>
     <form id="chat-form" class="composer">
       <textarea id="chat-text" rows="1" data-main placeholder="message spark" aria-label="message"></textarea>
-      <button id="chat-stop" type="button" class="stop" hidden>stop</button>
+      <button data-pt="parar" data-es="parar" id="chat-stop" type="button" class="stop" hidden>stop</button>
       <button id="chat-send" type="submit" class="send" aria-label="send">&#x2191;</button>
     </form>
   </div>
@@ -165,22 +169,24 @@
 <section id="view-config" class="view" hidden>
   <div class="card" id="session-card">
     <div class="head">
-      <h2>session</h2>
+      <h2 data-pt="sess&#227;o" data-es="sesi&#243;n">session</h2>
       <span id="role" class="role" hidden></span>
     </div>
     <div class="actions">
-      <button id="logout" type="button" hidden>log out</button>
+      <span role="alert" id="logout-error"></span>
+      <button data-pt="sair" data-es="salir" id="logout" type="button" hidden>log out</button>
     </div>
-    <p class="muted small usr"><a href="#/help">what is this page?</a></p>
+    <p class="muted small usr"><a data-pt="sobre esta p&#225;gina" data-es="sobre esta p&#225;gina" href="#/help">what is this page?</a></p>
   </div>
+  <div class="card phone-card" id="phones" aria-live="polite" hidden></div>
   <div class="card usr" id="account-card" hidden>
     <div class="head">
-      <h2>account</h2>
+      <h2 data-pt="conta" data-es="cuenta">account</h2>
       <span id="account-name" class="mono muted"></span>
     </div>
     <div class="actions">
       <button id="user-rotate" type="button" class="danger">rotate my token</button>
-      <button id="user-clear" type="button" class="danger">clear my chats</button>
+      <button data-pt="limpar conversas" data-es="borrar chats" id="user-clear" type="button" class="danger">clear my chats</button>
       <span id="account-note" class="muted small"></span>
     </div>
     <p id="account-status" class="muted small mono"></p>
@@ -188,7 +194,7 @@
       <div id="account-qr" class="qr" aria-label="the login QR"></div>
       <p id="account-token" class="token-line"></p>
     </div>
-    <p class="muted small">your token is the only key to your chats; rotating logs your other devices out</p>
+    <p class="muted small personal-only">rotating your token signs out other devices and ends recovery cards</p>
   </div>
   <div class="two">
     <div class="card adm">
@@ -200,11 +206,11 @@
       <p id="soul-status" class="muted small"></p>
     </div>
     <div class="card">
-      <h2>memory</h2>
+      <h2 data-pt="mem&#243;ria" data-es="memoria">memory</h2>
       <ul id="memory-list" class="list"></ul>
       <form id="memory-form" class="row">
         <input id="memory-text" type="text" placeholder="remember ..." aria-label="a fact to remember" autocomplete="off">
-        <button type="submit">remember</button>
+        <button type="submit" data-pt="lembrar" data-es="recordar">remember</button>
       </form>
     </div>
   </div>
@@ -258,13 +264,7 @@
       <span id="user-add-note" class="muted small"></span>
     </form>
     <div id="user-new" hidden>
-      <p class="muted small">the token, shown once, never stored; it is the only key. Give that person the token. Over HTTPS they can scan the QR instead.</p>
-      <div id="user-root" hidden>
-        <p class="muted small">scan 1: the root, installed once on that phone</p>
-        <div id="user-root-qr" class="qr" aria-label="the root certificate's QR"></div>
-        <p class="muted small">scan 2: the login</p>
-      </div>
-      <div id="user-qr" class="qr" aria-label="the login QR"></div>
+      <p class="muted small">shown once. For a phone use the invitation above.</p>
       <p id="user-token" class="token-line"></p>
     </div>
   </div>
@@ -288,7 +288,7 @@
 </section>
 
 <section id="view-help" class="view" hidden>
-  <div class="card">
+  <div class="card personal-only">
     <h2>keys</h2>
     <table class="keys">
       <tr><td id="keys-pages-k"><kbd>1</kbd> .. <kbd>5</kbd></td><td id="keys-pages">chat, activity, do, settings, help</td></tr>
@@ -302,25 +302,31 @@
       <tr><td><kbd>Tab</kbd></td><td>every control, in order</td></tr>
     </table>
   </div>
-  <div class="card">
+  <div class="card family-help">
+    <h2 translate="no">spark</h2>
+    <p data-pt="Use o mesmo Wi-Fi do computador. Guarde seu cart&#227;o nos ajustes para voltar se perder o celular."
+       data-es="Usa el mismo Wi-Fi que la computadora. Guarda tu tarjeta en ajustes para volver si pierdes el tel&#233;fono.">Use the same Wi-Fi as the computer. Save your recovery card in settings in case you lose this phone.</p>
+  </div>
+  <div class="card personal-only">
     <h2>what this is</h2>
     <p data-doc="README.md">A local AI for your shell. It runs a model on your own machine by
       default, with no account or telemetry.</p>
     <p data-doc="README.md">Your words go to the model's server. It runs on this machine, or on
       another machine of yours (<code>spark client URL</code>).</p>
-    <p data-doc="docs/INSTALL.md">An ordinary user's token opens only that user's chat and store. The
+    <p class="personal-only" data-doc="docs/INSTALL.md">An ordinary user's token opens only that user's chat and store. The
       admin token can run commands here; with passwordless <code>sudo</code>, it can
       run as root.</p>
     <p data-doc="README.md">Other devices need HTTPS for the page.</p>
     <p>Every button on this page is a <code>spark</code> verb run on the machine, and the
       page never runs a command you did not click. The theme at the top changes
       this browser only.</p>
-    <p>API health: <code id="help-health"></code> (no token needed; everything
+    <p class="personal-only">API health: <code id="help-health"></code> (no token needed; everything
       else under <code>/api/</code> takes your token as a cookie or bearer).</p>
   </div>
 </section>
 
 </main>
+<script src="/static/phones.js" defer></script>
 <script src="/static/spark.js" defer></script>
 </body>
 </html>

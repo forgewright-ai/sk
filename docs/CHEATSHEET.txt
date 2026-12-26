@@ -117,7 +117,7 @@ THE SERVER AND OTHER MACHINES
   spark serve boot [on|off]       start spark at every boot: always on, headless
   spark serve share [on|off]      one model for the group here (Linux)
                                   off rotates the managed engine key
-  spark serve --login             the page's address and login, QR for a phone
+  spark serve --login             the page's address and admin login
   spark serve --login --new       a new admin token. Old logins end
   spark serve --audit [N]         what the admin did
   spark serve https               the page's certificate, who must trust it
@@ -125,6 +125,7 @@ THE SERVER AND OTHER MACHINES
   spark serve https own | off     a pair of this machine's; or plain http again
   spark user [list]               the users here
   spark user add NAME             add a user. The token shows once
+  spark user invite NAME          invite a phone on your secure home network
   spark user remove NAME          delete a user and their data (asks)
   spark user login [NAME] [--peer] | logout
   spark user token --new          a new token. Other logins end
