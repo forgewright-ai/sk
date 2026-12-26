@@ -14587,9 +14587,9 @@ def main():
             " spark serve --login --new    a new admin token; old logins end",
             " spark serve --audit [N]      what the admin did",
             " spark serve https [own|off]  secure the page (-h)",
-            " spark model [NAME|auto|none] choose the model this machine runs (-h)",
+            " spark model [NAME|auto|none] list models, or select NAME, auto or none (-h)",
             " spark model --chat NAME      choose a second model for chat",
-            " spark client [URL|off]       use another machine's model; off: your own again",
+            " spark client [URL|off]       show server. URL connects, off uses your own again",
             " spark user [add NAME]        page logins (not system users)",
             " spark user invite NAME       invite a phone"],
              "spark help: the group 'the model and the server', line for line", _grp.group(1) if _grp else out)
@@ -14605,9 +14605,9 @@ def main():
         t.ok(_rows.get("spark") == "what answers now"
              and _rows.get("spark status") == "the full report, and what needs you"
              and _rows.get("spark off | on") == "turn the prompt line (? words) off or on"
-             and _rows.get("spark memory [add <words>]") == "what spark remembers; add remembers a fact"
+             and _rows.get("spark memory [add <words>]") == "list saved facts. add remembers a fact"
              and _rows.get("spark ver --sbom") == "the software inside spark: what it depends on"
-             and _rows.get("spark check") == "is spark ok: every check, what to fix"
+             and _rows.get("spark check") == "is spark ok: every check runs. --all shows all"
              and _rows.get("spark uninstall [--purge]") == "remove spark from this machine (asks first)"
              and _rows.get("spark keys [off|on]") == "the keys spark adds to your shell (-h)"
              and _rows.get("spark keys NAME KEY") == "move a key, such as ask to Esc a"

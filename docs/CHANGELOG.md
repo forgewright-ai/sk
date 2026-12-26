@@ -9,6 +9,9 @@
 - Phone setup offers English, Brazilian Portuguese and Spanish.
   Owners can review power settings and opt into approved home Wi-Fi
   on supported Linux computers.
+- Help distinguishes viewing settings from changing them. The prompt
+  line uses stored help when you name a spark command and asks the
+  model to write hints and answers in your language.
 
 ## v1.128
 

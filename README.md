@@ -102,7 +102,9 @@ spark chat                      talk with the model
   Add a project path to review an independent change separately.
 - `spark ask`, `spark read`, `spark drill`, `spark watch`: work with a
   text.
-- `spark model list`: the models and their licenses.
+- `spark model` lists models and licenses.
+  `spark model NAME` selects one.
+- `spark client` shows the server. `spark client URL` changes it.
 - `spark mcp`: the tools of the MCP servers you put on its list, such
   as the parts of a desktop. A tool that can destroy asks you first.
   Invalid inputs are refused before the tool runs.

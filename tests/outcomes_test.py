@@ -109,6 +109,55 @@ class Commands(unittest.TestCase):
             p = self.spark("read", question, stdin=source)
             self.assertEqual((p.returncode, p.stdout), (1, ""), p.stderr)
 
+    def test_line_help_language(self):
+        for q, reply in (("Which model does spark use?", "The active model."),
+                         ("Qual modelo o spark usa?", "O modelo ativo.")):
+            self.server.answers = [dict(kind="answer", command="", hint=reply, danger=False, proof="")]
+            p = self.spark("line", stdin=q)
+            self.assertEqual((p.returncode, p.stdout.splitlines()), (0, ["answer", reply]))
+            messages = self.server.bodies[-1]["messages"]
+            self.assertIn(q, messages[-1]["content"])
+            self.assertIn("user's language", messages[0]["content"])
+            self.assertIn("Keep command syntax", messages[0]["content"])
+
+    def test_named_spark_help(self):
+        from spark import grounding, intake
+        # Two equally good matches for the same terms. Only an explicit
+        # verb should resolve the tie on the line's first request.
+        entries = {n: dict(name=n, kind="spark", source="tree", what="models",
+                           lines=[n + "  show the list"]) for n in ("spark model", "spark client")}
+        terms = intake.entry_terms(entries["spark model"])
+        snap = Path(self.home, "help.json")
+        snap.write_text(json.dumps(dict(line_audition_store=1, entries=entries,
+                                       index=intake.index_of((n, terms) for n in entries))))
+        store = grounding._SnapshotFile(str(snap))
+        for q in ("spark model", "Como funciona o `Spark model`?"):
+            self.server.answers = [dict(kind="answer", command="", hint="OK.", danger=False, proof="")]
+            p = self.spark("line", stdin=q, SPARK_LINE_BENCH="1", SPARK_LINE_KNOW="full",
+                           SPARK_KNOWLEDGE_SNAPSHOT=str(snap))
+            self.assertEqual(p.returncode, 0, p.stderr)
+            messages = self.server.bodies[-1]["messages"]
+            self.assertNotIn(grounding.HEAD, messages[0]["content"])
+            self.assertIn("| spark model -- models", messages[-1]["content"])
+            self.assertNotIn("| spark client", messages[-1]["content"])
+        for q in ("model for spark", "spark model and spark client", "Apache Spark model",
+                  "spark model.txt", "tools/spark model", "spark models", "spark client-side"):
+            self.assertFalse(grounding.evidence(q, store=store, confident=True).text, q)
+        self.assertFalse(grounding.evidence("spark model", ("spark",), store, confident=True, follow=True).text)
+        card = grounding.evidence("spark model", store=store, confident=True, budget=99)
+        self.assertTrue(0 < card.chars == len(card.text) <= 99)
+        self.assertFalse(grounding.evidence("spark model", store=store, confident=True, budget=8).text)
+        store.raw_entries["spark model"]["kind"] = "program"
+        self.assertFalse(grounding.evidence("spark model", store=store, confident=True).text)
+
+    def test_chat_spark_help(self):
+        self.server.answers = ["OK."]
+        self.assertEqual(self.spark("chat", "What does spark check show?").returncode, 0)
+        brief = self.server.bodies[-1]["messages"][0]["content"]
+        for text in ("spark check --all", "spark memory -- list facts", "spark client -- show the server",
+                     "spark model -- list models"):
+            self.assertIn(text, brief)
+
     def test_short_source_quotes(self):
         source = "The gates open at noon. Gate A is in SP."
         claim = 'It says "open at noon"'

@@ -215,6 +215,7 @@ when asked. Open Ubuntu and run Debian's step 3.
 
    `spark check` lists what needs you. A healthy check prints the
    totals line alone. It exits 0 when nothing fails.
+   Use `spark check --all` to see every row.
 
 `get` checks the tools above, clones spark to `~/.spark`, moves to the
 newest signed release and runs `spark setup`. It never runs `sudo`.
