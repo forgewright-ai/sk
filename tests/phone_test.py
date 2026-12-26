@@ -132,6 +132,30 @@ class Phones(unittest.TestCase):
     def test_revoke_stream(self):
         self.stop_stream(revoke=True)
 
+    def test_loading(self):
+        """One phone turn per send. A loading reply leaves nothing to resume."""
+        login = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
+                                             secret=secrets.token_hex(32), label="first"))["headers"]
+        h = dict({"Content-Type": "application/json", "X-Spark": "1", "Origin": self.url}, **login)
+
+        def send():
+            c = http.client.HTTPSConnection("127.0.0.1", self.port, context=self.ctx, timeout=10)
+            self.addCleanup(c.close)
+            c.request("POST", "/api/chat", json.dumps({"text": "sample"}), h)
+            response = c.getresponse()
+            self.assertEqual(response.status, 200)
+            return response.read()
+
+        smoke.STATE["busy_n"] = 1
+        self.addCleanup(smoke.STATE.pop, "busy_n", None)
+        waiting = send()
+        self.assertIn(b'event: error', waiting)
+        self.assertIn(b'"loading"', waiting)
+        self.assertNotIn(b'event: done', waiting)
+        self.assertEqual(self.call("/api/threads", headers=login)["threads"], [])
+        self.assertIn(b'event: done', send())
+        self.assertEqual(len(self.call("/api/threads", headers=login)["threads"]), 1)
+
     def test_pause_stream(self):
         self.stop_stream(revoke=False)
 

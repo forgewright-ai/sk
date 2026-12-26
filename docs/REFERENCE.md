@@ -2124,6 +2124,11 @@ and may change freely.
    running computer can read messages. Removal cannot erase copies a
    user has already read. No recovery secret is issued to the owner.
 
+   If the model is loading or a reply times out before any text arrives,
+   the phone explains how to retry. An empty message box gets the
+   unanswered question back. Only the person can send it again.
+   A newer draft or a saved partial reply takes precedence.
+
    `DELETE /api/threads` clears
    the
    requester's own regular threads and answers `{cleared, kept}`: the

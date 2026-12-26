@@ -1544,6 +1544,61 @@ function tick() { return new Promise(function(resolve) { setImmediate(resolve); 
     script = PAGE_DOM.split("var cases")[0] + cut("el") + "\n".join(parts) + probe
     p = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
     ok(p.returncode == 0, "the page warns once per audit loss and links actual steps and checks to a goal", p.stderr[:300])
+    # Drive the shipped chat and stream reader. No retry until the person sends.
+    with open(os.path.join(REPO, "lib", "spark", "forge", "phones.js"), encoding="utf-8") as f:
+        phone = f.read()
+    chat = re.search(r"^  var chat = \{.*?^  \};", js, re.M | re.S).group(0)
+    retry = r"""
+var location = {protocol:"https:"}, me = {phone:true}, auth = {ok:true};
+var navigator = {language:"en"}, localStorage = {getItem:function () {return "pt-BR";}};
+document.documentElement = {};
+document.querySelectorAll = function () {return [];};
+function coarse() {return true;}
+function mkBang() {}
+function rich() {}
+function clear(n) {n.kids = []; return n;}
+var phones = window.sparkPhones($, el, clear, null, auth, me), text, requests = 0;
+chat.status = chat.size = chat.load = function () {};
+chat.msg = function () {
+  text = new N("span");
+  return {classList:{add:function(){},remove:function(){},contains:function(){return false;}},
+          isConnected:true, querySelector:function () {return text;}, appendChild:function(){}};
+};
+var serve = fetch;
+fetch = function (path) { requests++; return serve(path); };
+(async function () {
+  var box = $("chat-text");
+  for (const kind of ["loading", "timeout", "auth", "done"]) {
+    events.push(kind === "done" ? done : 'event: error\ndata: {"kind":"' + kind + '"}\n\n');
+    box.value = "sample";
+    var before = requests;
+    chat.send();
+    await tick();
+    if (chat.busy || requests !== before + 1 || events.length) throw Error(kind + " request count");
+    var line = text.kids[0] && text.kids[0].text;
+    if (kind === "loading" && !line.includes("carregando")) throw Error("loading");
+    if (kind === "timeout" && !line.includes("demorou")) throw Error("timeout");
+    if (kind === "auth" && !line.includes("verificar")) throw Error("failure");
+    if (box.value !== (["loading","timeout"].includes(kind) ? "sample" : "")) throw Error(kind + " draft");
+  }
+  events.push('event: error\ndata: {"kind":"timeout"}\n\n');
+  box.value = "first"; chat.send(); box.value = "my edit"; await tick();
+  if (box.value !== "my edit") throw Error("draft overwritten");
+  events.push('event: error\ndata: {"kind":"timeout","thread":"kept"}\n\n');
+  box.value = "partial"; chat.send(); await tick();
+  if (box.value || chat.thread !== "kept") throw Error("partial turn");
+  for (const [lang, loading, timeout] of [["en","still loading","too long"],["es","sigue cargando","demasiado"]]) {
+    localStorage.getItem = function () {return lang;};
+    var page = window.sparkPhones($, el, clear, null, auth, me);
+    if (!page.retryMessage("loading").includes(loading) || !page.retryMessage("timeout").includes(timeout))
+      throw Error(lang);
+  }
+})().catch(function (err) { console.error(err); process.exitCode = 1; });
+"""
+    script = (PAGE_DOM.split("var cases")[0] + cut("el") + parts[0] + chat +
+              probe.split("(async function")[0] + "events = []; var window = {};\n" + phone + retry)
+    p = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
+    ok(p.returncode == 0, "the phone explains a slow first reply and waits for an explicit resend", p.stderr[:450])
     src = "\n".join(cut(n) for n in ("el", "alnum", "marks", "codeSpans", "fenceBlock", "rich"))
     issue = ("1.  **Savory Rice and Egg Scramble with Spinach:** You could cook the rice first, ...\n"
              "2.  **Simple Spinach and Egg Fried Rice:** If you have some oil, ...")
