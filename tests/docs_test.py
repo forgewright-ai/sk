@@ -557,6 +557,55 @@ def chat_commands():
 WIDGETS = ("home/.config/spark/widget.zsh", "home/.config/spark/widget.bash")
 
 
+def inventory(doc):
+    """Cross-check the reviewed data with independent tree and pin lists."""
+    import json
+    import subprocess
+    index = json.loads(read("lib/spark/rights.json"))
+    paths = [p for group in index["groups"].values() for p in group["paths"]] + list(index["bundled"])
+    check(len(paths) == len(set(paths)), "one rights entry per path")
+    if os.path.exists(os.path.join(ROOT, ".git")):
+        tracked = subprocess.check_output(["git", "-C", ROOT, "ls-files", "-z"]).decode().split("\0")[:-1]
+        check(sorted(paths) == sorted(tracked), "rights.json covers the tracked tree exactly")
+    components = doc["components"]
+    children = [child for c in components for child in c.get("components", [])]
+    for c in components + children + [doc["metadata"]["component"]]:
+        terms = c["licenses"][0]["license"]
+        props = {p["name"]: p["value"] for p in c["properties"]}
+        if not (props.get("spark:delivery") and (terms.get("id") or
+                (terms.get("name") == "NOASSERTION" and props.get("spark:review")))):
+            check(False, "missing delivery, SPDX license or review reason in the SBOM")
+    rows = {r[4]: r for r in config.model_tables(ROOT) if r[6] == "repo"}
+    downloads = {c["hashes"][0]["content"]: c for c in components if c["name"] in ("llama.cpp", "sherpa-onnx")
+                 or c["type"] == "machine-learning-model" or
+                 (c["type"] == "data" and c["hashes"][0]["content"] in rows)}
+    check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
+    for sha, c in downloads.items():
+        row = index["downloads"][sha]
+        check(row["url"] == c["externalReferences"][0]["url"] and
+              {"name": "spark:source", "value": row.get("source", "")} in c["properties"] or
+              (c["name"] == "Kokoro-82M v1.0" and row["url"] == c["externalReferences"][0]["url"] and
+               row["observedSha256"] != sha and row["license"] == "NOASSERTION"),
+              "source evidence and pin agree for " + c["name"])
+        if sha in rows:
+            check(row["bytes"] == int(rows[sha][3]) and row["baseLicense"] == "Apache-2.0" and
+                  all(re.search(r"/tree/[a-f0-9]{40}$", row[k]) for k in ("base", "source")),
+                  "model size and both source revisions for " + c["name"])
+    check(sum(downloads[k]["licenses"] == [{"license": {"name": "NOASSERTION"}}] for k in rows) == 3,
+          "the three missing quantizer declarations remain visible")
+    check(sum(c.get("version") == "1.28.2" and c["name"].startswith("lib/libonnxruntime.")
+              and c["licenses"] == [{"license": {"id": "MIT"}}] for c in children) == 3,
+          "three embedded ONNX Runtime libraries, by archive")
+    check(all(c["hashes"][0]["content"] == index["bundled"][c["name"]]["sha256"]
+              for c in components if c["type"] == "file"), "bundled assets match the reviewed digests")
+    check({c["name"]: c["version"] for c in components if c.get("purl", "").startswith("pkg:github/")
+           and c["name"] not in ("llama.cpp", "sherpa-onnx")} ==
+          {name: row["revision"] for name, row in index["actions"].items()},
+          "action evidence covers all exact pins, including subdirectory actions")
+    check({c["name"] for c in components if "version" not in c and c["type"] == "library"} ==
+          {name for entry in index["distro"] for name in entry["names"]}, "all distro upstreams are indexed")
+
+
 def spoken():
     """spark voice (v1.70) as the tree holds it, in the docs that state it:
     every licence voice.env names is credited (its URL, and its name
@@ -994,6 +1043,7 @@ def main():
     from spark import sbom
     from spark.engine import FLAVOURS
     doc = sbom.build(ROOT)
+    inventory(doc)
     got_models = {(c["name"], c["hashes"][0]["content"]) for c in doc["components"] if c["type"] == "data"}
     want_models = {(r[0], r[4]) for r in config.model_tables(ROOT)}
     pins = config.parse_env(os.path.join(ROOT, "engine.env"))

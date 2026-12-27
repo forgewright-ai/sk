@@ -75,9 +75,15 @@ def blobs(commit):
         yield mode, name, data
 
 
+NOTICES = ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "CREDITS.md",
+           "lib/spark/forge/fonts/OFL-Atkinson.txt", "lib/spark/forge/fonts/OFL-Monaspace.txt")
+
+
 def export(commit, root):
     """Hash every blob, but materialize only regular installer and SBOM inputs."""
     files = ("get", "bin/spark", "engine.env", "models.env", "voice.env")
+    files += NOTICES + ("assets/banner.svg", "assets/banner-light.svg",
+                        "home/.config/spark/banner", "home/.config/spark/tale")
     dirs = ("lib/", "distro/", ".github/workflows/")
     hashes = {}
     for mode, name, data in blobs(commit):
@@ -100,6 +106,42 @@ def json_bytes(obj):
     return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
 
 
+def attach_source(bom, tree, hashes, commit):
+    # Older signed trees produced a dependency-only SBOM. Rebuild those
+    # unchanged, even if this checkout has since acquired a rights index.
+    index = tree / "lib/spark/rights.json"
+    if not index.exists():
+        return
+    rights = json.loads(index.read_bytes())
+    app = bom["metadata"]["component"]
+    app["externalReferences"] = [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
+    app["properties"].extend({"name": "spark:text:" + name, "value": (tree / name).read_text(encoding="utf-8")}
+                             for name in NOTICES)
+    roles = {}
+    for role, row in rights["groups"].items():
+        for name in row["paths"]:
+            if name in roles or name in rights["bundled"]:
+                raise Refused("duplicate rights entry")
+            roles[name] = role, row
+    bundled = {c["name"]: c["hashes"][0]["content"] for c in bom["components"] if c["type"] == "file"}
+    if bundled != {n: r["sha256"] for n, r in rights["bundled"].items()}:
+        raise Refused("bundled files differ from the rights index")
+    for name, digest in hashes.items():
+        if name in bundled:
+            if bundled[name] != digest:
+                raise Refused("bundled file differs from the signed tree")
+            continue
+        role, row = roles.get(name, ("unclassified", {"license": "NOASSERTION", "review": "Unclassified path"}))
+        term = row["license"]
+        properties = [{"name": "spark:delivery", "value": "source"}, {"name": "spark:role", "value": role}]
+        if "review" in row:
+            properties.append({"name": "spark:review", "value": row["review"]})
+        bom["components"].append({"type": "file", "name": name,
+                                  "hashes": [{"alg": "SHA-256", "content": digest}],
+                                  "licenses": [{"license": {"name" if term == "NOASSERTION" else "id": term}}],
+                                  "properties": properties})
+
+
 def artifacts(src):
     commit = src["commit"]
     with tempfile.TemporaryDirectory(prefix="spark-release-assets-") as tmp:
@@ -112,6 +154,7 @@ def artifacts(src):
         p = subprocess.run([sys.executable, "-I", "-S", "-B", "-X", "utf8", str(tree / "bin/spark"),
                             "ver", "--sbom"], cwd=tree, env=env, capture_output=True, check=True, timeout=30)
         bom = json.loads(p.stdout)
+        attach_source(bom, tree, hashes, commit)
         installer = (tree / "get").read_bytes()
     timestamp = int(git("show", "-s", "--format=%ct", "--no-show-signature", commit))
     utc = datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds")

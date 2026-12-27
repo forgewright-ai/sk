@@ -33,10 +33,10 @@ carries onnxruntime -- https://github.com/microsoft/onnxruntime -- MIT.
 `voice.env`:
 
 - Kokoro-82M v1.0 -- https://huggingface.co/hexgrad/Kokoro-82M --
-  Apache-2.0, the voice, in sherpa-onnx's full-precision export. Its
-  tarball carries espeak-ng-data --
-  https://github.com/espeak-ng/espeak-ng -- GPL-3.0, downloaded with it
-  and never vendored.
+  Apache-2.0 for the base model. The voice needs espeak-ng-data --
+  https://github.com/espeak-ng/espeak-ng -- GPL-3.0-or-later for
+  the upstream project. Check the data files separately. The current
+  Kokoro download differs from the pin. Keep the checksum check on.
 - Whisper base -- https://github.com/openai/whisper -- MIT, the ears,
   in sherpa-onnx's int8 export.
 - Silero VAD -- https://github.com/snakers4/silero-vad -- MIT: where a
@@ -104,6 +104,11 @@ spark-newsboat, spark-aerc and spark-acp.
 sha256 come from Hugging Face's file metadata, and every row in
 `models.env` names its license. The GGUF quantizations are by bartowski
 and unsloth, and IBM's own for Granite.
+
+These are base model terms. Three bartowski model cards omit a
+license at the recorded revisions. Check the quantized files for
+Qwen3 4B, 14B and 30B-A3B before redistribution. `spark ver --sbom`
+lists both sources, the exact file hashes and unresolved terms.
 
 - Gemma 4 (E2B, E4B, 26B-A4B) -- https://huggingface.co/google --
   Apache-2.0.

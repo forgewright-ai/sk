@@ -1189,7 +1189,11 @@ the page.
 - The microphone opens only on `Esc v` or `spark voice listen`.
 
 `spark ver --sbom` lists what spark depends on. `spark ver --credits`
-names what spark uses, with the notice. `spark stats --sends` shows
+names what spark uses, with the notice. The release includes source
+file hashes and license notices. `NOASSERTION` means the terms need
+review. A model and its quantized copy can have different terms.
+
+`spark stats --sends` shows
 acknowledged model request body bytes from recorded turns, by
 destination and day. Other network traffic is not counted.
 

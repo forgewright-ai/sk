@@ -313,6 +313,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     A="$T/asset-tree"
     mkdir -p "$A" "$T/ambient/spark"
     git -C "$REPO" archive HEAD get bin lib engine.env models.env voice.env distro .github/workflows \
+        LICENSE NOTICE LICENSES CREDITS.md assets home/.config/spark/banner home/.config/spark/tale \
         | tar -xf - -C "$A"
     # Outside the SBOM inputs, including binary data and a link. Hash the
     # stored link text, never the file it happens to name on disk.
@@ -366,6 +367,19 @@ assert bom["bomFormat"] == "CycloneDX" and bom["specVersion"] == "1.5"
 assert bom["metadata"]["timestamp"] == "2001-02-03T04:05:06Z"
 assert bom["metadata"]["component"]["version"] == "9.9"
 assert {"name": "spark:inventory", "value": "declared"} in bom["metadata"]["properties"]
+app = bom["metadata"]["component"]
+assert app["licenses"] == [{"license": {"id": "AGPL-3.0-only"}}]
+assert app["externalReferences"] == [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
+texts = {p["name"]: p["value"] for p in app["properties"]}
+for name in ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "CREDITS.md",
+             "lib/spark/forge/fonts/OFL-Atkinson.txt", "lib/spark/forge/fonts/OFL-Monaspace.txt"):
+    assert hashlib.sha256(texts["spark:text:" + name].encode()).hexdigest() == hashes[name]
+files = [c for c in bom["components"] if c["type"] == "file"]
+assert len(files) == len(hashes) and {c["name"]: c["hashes"][0]["content"] for c in files} == hashes
+terms = {c["name"]: c["licenses"][0]["license"] for c in files}
+assert terms["get"] == {"id": "AGPL-3.0-only"}
+assert terms["home/.config/spark/tale"] == {"id": "CC-BY-NC-ND-4.0"}
+assert terms["notes"] == terms["docs/with spaces"] == {"name": "NOASSERTION"}
 PY
     then ok "release assets: manifest covers the signed tree, links, installer and declared SBOM"
     else bad "release assets: manifest metadata"; fi

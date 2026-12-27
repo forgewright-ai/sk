@@ -10273,11 +10273,13 @@ def main():
         comps = doc.get("components", [])
         models = [c for c in comps if c.get("type") == "data"]
         flavours = [c for c in comps if c.get("name") == "llama.cpp"]
-        t.ok(len(models) == n_models and all(len(c["hashes"][0]["content"]) == 64 and c["licenses"][0]["license"]["name"]
+        t.ok(len(models) == n_models and all(len(c["hashes"][0]["content"]) == 64 and (c["licenses"][0]["license"].get("id")
+                                             or c["licenses"][0]["license"]["name"])
                                              and c["externalReferences"][0]["url"].startswith("https://") for c in models),
              "ver --sbom: one data component per model row, each with its sha256, license and URL",
              "%d components, %d rows" % (len(models), n_models))
-        t.ok(len(flavours) == n_flav and len({p["value"] for c in flavours for p in c["properties"]}) == n_flav
+        t.ok(len(flavours) == n_flav and len({p["value"] for c in flavours for p in c["properties"]
+                                               if p["name"] == "spark:flavour"}) == n_flav
              and all(c["purl"].startswith("pkg:github/ggml-org/llama.cpp@") for c in flavours),
              "ver --sbom: one llama.cpp component per pinned flavour, its purl and sha256",
              "%d components, %d pins" % (len(flavours), n_flav))

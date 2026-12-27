@@ -3768,6 +3768,30 @@ scripts. Do not publish user data or point a modified build at an
 unmodified upstream release. A local build's help asks for the
 operator's source when the version is not a release number.
 
+The offline rights index is `lib/spark/rights.json`. The release
+inventory adds every signed tree path and its digest, the exact source
+commit and the full notices to `spark ver --sbom`. The application
+terms cover the program. Each separate work has its own entry.
+
+Before release, review each `spark:review` and `NOASSERTION` entry.
+Stop if distribution rights, required notices or source for a shipped
+work are unresolved. Check the separate tale terms before commercial
+distribution. A declared upstream license does not clear a download.
+The index records no permission to redistribute third-party binaries.
+
+When changing the index, run `python3 tests/docs_test.py` after staging.
+Classify new files explicitly. For each new pin check the size and
+SHA-256 before inspecting the archive. Record regular file hashes and
+link targets relative to the archive root. List direct dynamic imports
+across binaries (ELF needed entries or Mach-O load commands). This
+does not identify every static dependency or optional runtime load.
+Verify license texts and notices against the recorded sources.
+For each model check both repository revisions and match the file
+size and digest against the publisher's large file metadata. A base
+revision identifies the declaration checked, not a proven build input.
+System packages vary by distro. Check actual package notices on the
+target. CI tools and images are separate from installed dependencies.
+
 The git tag is the release: one control, not two. There is no `VERSION`
 constant. `spark ver` derives it from git (`lib/spark/version.py`,
 cached): `1.0` exactly at a tag, `1.0+3` 3 commits past it. A major

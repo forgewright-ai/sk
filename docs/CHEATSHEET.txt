@@ -39,7 +39,7 @@ SPARK
                                   and what spark check --history shows
   spark ver                       the version, the license, the repo
   spark ver --credits             what spark uses and the notice
-  spark ver --sbom                what spark depends on, as CycloneDX JSON
+  spark ver --sbom                dependencies and terms, as CycloneDX JSON
 
 CHAT
   spark chat [words]              talk with the model. Esc, Ctrl-D or /q ends
