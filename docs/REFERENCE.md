@@ -973,7 +973,9 @@ and may change freely.
      is a row `auto` may pick. The API's `open` reports this catalog
      rule. For three GGUF files with no quantizer declaration,
      `license` marks file terms unverified and names the base terms.
-     `MODEL_<NAME>_NOTE` is optional.
+     Your rows keep your declaration and optional `MODEL_<NAME>_NOTE`
+     even if the file matches one on the list. The SBOM records
+     your declaration separately from the file review.
      `MODEL_<NAME>_GROUND="<kept>/<run> <YYYY-MM-DD>"` is the grounding
      audition's score, written by hand from a `tests/audition.py --json`
      run, the way `_TESTED` carries the line proof. `spark model list`

@@ -150,7 +150,7 @@ def _announce_license(rows, name):
     """Show terms for a named row with unverified file terms or a
     declaration outside the automatic list, without another question."""
     match = [r for r in rows if r[0] == name]
-    if match and (match[0][4] in config.UNVERIFIED_GGUF or not config.is_open(match[0][8])):
+    if match and (config.unverified_builtin(match[0]) or not config.is_open(match[0][8])):
         license_, note = modeltab.display_terms(match[0])
         say("%s licence: %s" % (name, license_ or "none on file"))
         if note:

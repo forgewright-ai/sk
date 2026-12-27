@@ -98,7 +98,7 @@ def _models(repo):
     the download is verified against (its first 12 as the version), the
     license as models.env states it, the download URL, the RAM it takes."""
     out = []
-    for name, _file, url, _bytes, sha, ram_gb, _src, _tested, license_, _note, _ground in config.model_tables(repo):
+    for name, _file, url, _bytes, sha, ram_gb, source, _tested, license_, _note, _ground in config.model_tables(repo):
         words = license_.split()
         lic = {"name": words[0]}
         if len(words) > 1:
@@ -108,6 +108,9 @@ def _models(repo):
                     "licenses": [{"license": lic}],
                     "externalReferences": [{"type": "distribution", "url": url}],
                     "properties": [_prop("spark:ram_gb", "%g" % ram_gb)]})
+        if source == "user":
+            # Keep the operator's declaration even for a known artifact.
+            out[-1]["properties"].append(_prop("spark:declared", words[0]))
     return out
 
 
@@ -225,7 +228,8 @@ def _inventory(repo, components):
                 item["externalReferences"] = [{"type": "distribution", "url": url}]
             if row.get("url") != item["externalReferences"][0]["url"]:
                 row = unknown
-            if row is unknown and "licenses" in item:
+            if row is unknown and "licenses" in item and not any(
+                    p["name"] == "spark:declared" for p in item.get("properties", [])):
                 item.setdefault("properties", []).append(_prop("spark:declared", item["licenses"][0]["license"]["name"]))
             _terms(item, "download", row)
             _contents(item, row, rights["onnxruntime"])
