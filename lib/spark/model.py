@@ -165,6 +165,13 @@ def serving_stems(cfg):
     return held or {b.model}
 
 
+def display_terms(row):
+    """Report file uncertainty without changing the catalog or selection policy."""
+    if row[4] in config.UNVERIFIED_GGUF:
+        return "unverified (base model only) " + row[8], "Apache-2.0 covers the base. Check the GGUF terms."
+    return row[8], row[9]
+
+
 def model_rows(cfg, serving=None):
     """The model table as data: [{name, gb, ram_gb, fits, downloaded,
     chosen, role, serving, speed, speed_kind, source, mark, tested,
@@ -172,7 +179,8 @@ def model_rows(cfg, serving=None):
     `role` is "spark", "ember" or "" from engine.chosen_rows. `source` is
     "repo" or "user"; `mark` is the second column's glyph (SOURCE_MARKS:
     blank, `u` yours); `tested` says the row was proven on the line and
-    `open` that its license is one auto may take (config.is_open).
+    `open` that auto accepts the catalog declaration (config.is_open).
+    The displayed license distinguishes the base from the downloaded file.
     `serving` is the model name a brain answers with, or a set of them;
     None asks the brain (the FORGE passes its own): every model the
     server holds loaded (serving_stems). `speed` is tok/s and
@@ -193,7 +201,8 @@ def model_rows(cfg, serving=None):
     serving.discard("")
     out = []
     for row in config.model_tables():
-        name, fname, _url, nbytes, _sha, ram, source, tested, license_, note, ground = row
+        name, fname, _url, nbytes, _sha, ram, source, tested, declared, _note, ground = row
+        license_, note = display_terms(row)
         speed, kind = engine.speed_of(cfg, row)
         out.append({"name": name, "gb": round(nbytes / 2**30, 1), "ram_gb": ram, "fits": (ram <= budget) if budget is not None else None,
                     "downloaded": os.path.isfile(os.path.join(cfg.models_dir, fname)),
@@ -201,7 +210,7 @@ def model_rows(cfg, serving=None):
                     "serving": fname.replace(".gguf", "") in serving,
                     "speed": speed, "speed_kind": kind, "source": source,
                     "mark": SOURCE_MARKS.get(source, " "), "tested": tested,
-                    "license": license_, "open": config.is_open(license_), "note": note,
+                    "license": license_, "open": config.is_open(declared), "note": note,
                     "ground": ground})
     return out
 
@@ -334,8 +343,11 @@ def _license_ok(row, verb):
     there is one -- and gets a yes before the download: SPARK_YES=1 in
     the environment, or stdin not a tty (a script, a pipe), counts as yes
     without asking. An open-license row downloads without a question."""
-    name, license_, note = row[0], row[8], row[9]
-    if config.is_open(license_):
+    name = row[0]
+    license_, note = display_terms(row)
+    if config.is_open(row[8]):
+        if row[4] in config.UNVERIFIED_GGUF:
+            say("%s: %s" % (name, note))
         return True
     say("%s licence: %s" % (name, license_ or "none on file"))
     if note:

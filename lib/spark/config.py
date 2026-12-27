@@ -485,9 +485,6 @@ def _parse_model_file(path, source):
             die('%s: %s_GROUND is "<kept>/<run> <YYYY-MM-DD>" (a --json audition run)' % (base, k), 2)
         if not license_:
             die("%s: %s has no %s_LICENSE" % (base, k, k), 2)
-        if parts[3] in UNVERIFIED_GGUF:
-            license_ = "unverified (base model only) " + license_
-            note = "Apache-2.0 covers the base. Check the GGUF terms."
         rows.append((name, parts[0], parts[1], int(parts[2]), parts[3], float(parts[4]),
                      source, tested, license_, note, ground))
     return rows

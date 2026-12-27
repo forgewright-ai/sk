@@ -2057,7 +2057,7 @@ def main():
                "/api/models (a user): name, total_gb, backend, the rows with a verdict", raw[:200])
             ok(token not in raw.decode() and utoken not in raw.decode() and home not in raw.decode(), "/api/models carries no token, no path")
             pending = [r for r in dm["models"] if r["name"] in ("qwen3-4b", "qwen3-14b", "qwen3-30b-a3b")]
-            ok(len(pending) == 3 and all(not r["open"] and r["license"].startswith("unverified ")
+            ok(len(pending) == 3 and all(r["open"] and r["license"].startswith("unverified ")
                                          and "Apache-2.0" in r["license"] for r in pending),
                "/api/models separates file and base terms for all three quantizations")
             # the table follows site.env as it is NOW: `spark model NAME` restarts

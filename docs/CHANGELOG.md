@@ -7,9 +7,8 @@
   for each release.
 - The release inventory covers every file, the font notices and
   optional downloads. It flags missing or unverified terms.
-- `auto` skips three files with unverified terms. An existing automatic
-  choice may change and download a different model. A named choice
-  stays in place. See `spark model list`.
+- `spark model list` flags three files with unverified terms.
+  Model choices and download rules stay the same.
 - Set `SPARK_SOURCE_URL` to offer source for a modified server.
   The installer distinguishes its terms from the chosen release.
 

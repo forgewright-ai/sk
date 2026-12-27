@@ -557,6 +557,69 @@ def chat_commands():
 WIDGETS = ("home/.config/spark/widget.zsh", "home/.config/spark/widget.bash")
 
 
+def model_parity(rows):
+    """The v1.130 rankings survive a reporting-only license change."""
+    from itertools import product
+    from tempfile import TemporaryDirectory
+    from types import SimpleNamespace
+    from unittest.mock import patch
+    from spark import engine, model
+
+    # Independent breakpoints from the signed catalog for these three modes.
+    small, four = "qwen3-5-2b", "qwen3-4b"
+
+    def best(gb):
+        return next((name for size, name in ((19, "gemma4-26b-a4b"), (8, "gemma4-e4b"),
+                                             (5, four), (3, small)) if gb >= size), "")
+
+    cases = product((4, 6, 8, 10, 12, 16, 18, 24, 32, 48, 64), range(30, 91, 10),
+                    ("cpu", "vulkan", "metal"), (("auto", "none"), ("auto", "auto"), (small, "auto")))
+    changed = []
+    with patch.object(config, "model_tables", return_value=rows), patch.object(engine, "IS_MAC", False), \
+            patch("spark.mem_total_gb") as memory, TemporaryDirectory() as folder:
+        for ram, pct, build, (line, chat) in cases:
+            memory.return_value = ram
+            engine.IS_MAC = build == "metal"
+            cfg = SimpleNamespace(ai_budget=pct, ai_build=build, model_choice=line, ember_model=chat)
+            gb = ram * pct / 100
+            paired = chat == "auto" and gb >= 6
+            want = (small if line == small or paired else best(gb), best(gb - 3) if paired and gb >= 8 else "")
+            picks = engine.chosen_rows(cfg)
+            got = tuple(picks[k][0] if picks[k] else "" for k in ("spark", "ember"))
+            if got != want:
+                changed.append((ram, pct, build, line, chat, want, got))
+        check(not changed, "%d of 693 model pairs changed: %s" % (len(changed), changed[:1]))
+        # Upgrading with both files installed keeps the prior pick, even
+        # when a different file is newer. Only auto can fall back to it.
+        memory.return_value = 10
+        engine.IS_MAC = False
+        cfg = SimpleNamespace(ai_budget=60, ai_build="cpu", model_choice="auto",
+                              ember_model="none", model="", models_dir=folder)
+        paths = {r[0]: os.path.join(folder, r[1]) for r in rows}
+        with open(paths[four], "wb"):
+            pass
+        check(not model._downloads_pending(cfg), "an upgrade schedules no replacement model")
+        for row in rows:
+            if row[4] in config.UNVERIFIED_GGUF:
+                with patch.object(model, "say") as show, patch.object(model, "confirm") as ask, \
+                        patch.object(sys, "stdin") as tty, patch.dict(os.environ, SPARK_YES=""):
+                    tty.isatty.return_value = True
+                    accepted = model._license_ok(row, "model")
+                check(accepted and not ask.called and show.called and "GGUF" in show.call_args[0][0],
+                      row[0] + " shows the warning without changing download consent")
+        for i, name in enumerate((four, small)):
+            with open(paths[name], "wb"):
+                pass
+            os.utime(paths[name], (100 + i, 100 + i))
+        check(engine.model_file(cfg) == paths[four], "upgrade keeps installed v1.130 pick")
+        os.unlink(paths[four])
+        check(engine.model_file(cfg) == paths[small], "auto retains installed fallback")
+        cfg.model_choice = four
+        check(not engine.model_file(cfg), "no fallback for a missing named model")
+        cfg.model_choice = "none"
+        check(not engine.model_file(cfg), "none stays off despite installed files")
+
+
 def inventory(doc):
     """Cross-check the reviewed data with independent tree and pin lists."""
     import json
@@ -596,11 +659,7 @@ def inventory(doc):
     check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
     check({sha for sha in rows if index["downloads"][sha]["license"] == "NOASSERTION"} == config.UNVERIFIED_GGUF,
           "selection and the reviewed inventory agree by file digest")
-    eligible = {r[4] for r in config.auto_rows(rows.values())}
-    for sha, row in rows.items():
-        if index["downloads"][sha]["license"] == "NOASSERTION":
-            check(not config.is_open(row[8]) and sha not in eligible and row[8].startswith("unverified ")
-                  and "Apache-2.0" in row[8], row[0] + " distinguishes base and file terms before selection")
+    model_parity(list(rows.values()))
     for sha, c in downloads.items():
         row = index["downloads"][sha]
         check(row["url"] == c["externalReferences"][0]["url"] and

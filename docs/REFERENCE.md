@@ -970,9 +970,10 @@ and may change freely.
      `MODEL_<NAME>_LICENSE="<name> <url>"` on every row.
      `MODEL_<NAME>_TESTED="line"` marks a row proven on `spark line`.
      With an open license (`config.OPEN_LICENSES`: Apache-2.0 or MIT) it
-     is a row `auto` may pick. The three GGUF digests with no quantizer
-     declaration are by name only. The API reports `open: false` and
-     marks file terms unverified. `MODEL_<NAME>_NOTE` is optional.
+     is a row `auto` may pick. The API's `open` reports this catalog
+     rule. For three GGUF files with no quantizer declaration,
+     `license` marks file terms unverified and names the base terms.
+     `MODEL_<NAME>_NOTE` is optional.
      `MODEL_<NAME>_GROUND="<kept>/<run> <YYYY-MM-DD>"` is the grounding
      audition's score, written by hand from a `tests/audition.py --json`
      run, the way `_TESTED` carries the line proof. `spark model list`

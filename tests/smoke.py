@@ -13916,7 +13916,7 @@ def main():
         t.ok(linux_pick(SPARK_SYSFS_DRM=home + "/drm").startswith("gemma4-e4b none vulkan "),
              "twin: SITE_AI_BUILD=auto is vulkan when a DRM device reports VRAM", linux_pick(SPARK_SYSFS_DRM=home + "/drm"))
         t.ok(linux_pick().startswith("gemma4-e4b none cpu "), "twin: SITE_AI_BUILD=auto is cpu with no GPU in sysfs", linux_pick())
-        t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto").startswith("qwen3-5-2b qwen3-5-4b cpu "),
+        t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto").startswith("qwen3-5-2b qwen3-4b cpu "),
              "twin: ember auto takes the first in the list under the cap beside the smallest", linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto"))
         t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_AI_MODEL="qwen3-14b") == "qwen3-14b none cpu -",
              "twin: a named model is never second-guessed, no note", linux_pick(SITE_AI_BUILD="cpu", SITE_AI_MODEL="qwen3-14b"))
@@ -13929,11 +13929,11 @@ def main():
         t.ok(linux_pick(SITE_AI_BUILD="cpu", SPARK_MEM_TOTAL_GB="6") == "qwen3-5-2b none cpu -",
              "twin: 6 GB -> the smallest row, nothing held back", linux_pick(SITE_AI_BUILD="cpu", SPARK_MEM_TOTAL_GB="6"))
         # SITE_AI_BUDGET=30 on the 18 GB rig drops the budget to 5.4 GB:
-        # qwen3-4b fits but its file terms are unknown. qwen3-8b no longer fits (it
+        # qwen3-4b (5 GB) still fits, qwen3-8b (7 GB) no longer does (it
         # would at the default 60 %, tests/install_test.sh section 8 pins
         # the same rig on bootstrap.sh's twin)
-        t.ok(linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30") == "qwen3-5-2b none vulkan -",
-             "twin: SITE_AI_BUDGET=30 -> qwen3-5-2b, skip the unverified quantization",
+        t.ok(linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30") == "qwen3-4b none vulkan -",
+             "twin: SITE_AI_BUDGET=30 -> qwen3-4b, qwen3-8b no longer fits",
              linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30"))
         # 24 GB -> a 14.4 GB budget: gemma4-e4b, the first in the list that
         # fits, on metal (no cap) and on cpu (its 4B working parameters

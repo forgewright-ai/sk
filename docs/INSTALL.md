@@ -545,16 +545,15 @@ Four common choices for the prompt line
 |---|---|---|---|
 | `gemma4-26b-a4b` | 15.9 GB | 19 GB | a machine with 32 GB |
 | `gemma4-e4b` | 5.0 GB | 8 GB | the standard, with a GPU or without |
-| `qwen3-4b` | 2.3 GB | 5 GB | by name, file terms unverified |
+| `qwen3-4b` | 2.3 GB | 5 GB | a budget of 5 to 7 GB |
 | `qwen3-5-2b` | 1.3 GB | 3 GB | a small machine |
 
 The others are `qwen3-5-4b`, `qwen3-8b`, `granite-4-2-8b`,
 `qwen3-14b`, `qwen3-30b-a3b`, `gemma4-e2b` and `qwen3-coder-30b-a3b`.
 The base models are under Apache-2.0. Three quantized files have
 unverified terms, `qwen3-4b`, `qwen3-14b` and `qwen3-30b-a3b`.
-Choose these only by name after checking the file terms. Existing
-named choices stay in place. On a 5 GB budget, an automatic choice
-can now change to `qwen3-5-2b` and download it.
+The file warning does not change which models `auto` can pick.
+Check the file terms before you redistribute a model.
 
 `auto` takes the first eligible tested model that fits the budget,
 60 percent of RAM plus GPU memory. It skips a file over the speed

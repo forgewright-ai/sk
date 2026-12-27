@@ -147,15 +147,14 @@ def _table(cfg, quiet=False):
 
 
 def _announce_license(rows, name):
-    """A row under a license auto would not take, named here (never
-    offered in the table, but a --model or a typed name may still pick
-    one), prints its license line and its note, when there is one -- no
-    question: naming it is the yes."""
+    """Show terms for a named row with unverified file terms or a
+    declaration outside the automatic list, without another question."""
     match = [r for r in rows if r[0] == name]
-    if match and not config.is_open(match[0][8]):
-        say("%s licence: %s" % (name, match[0][8] or "none on file"))
-        if match[0][9]:
-            say("  " + match[0][9])
+    if match and (match[0][4] in config.UNVERIFIED_GGUF or not config.is_open(match[0][8])):
+        license_, note = modeltab.display_terms(match[0])
+        say("%s licence: %s" % (name, license_ or "none on file"))
+        if note:
+            say("  " + note)
 
 
 def _model(cfg, opts, default, yes):
