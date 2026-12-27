@@ -1546,6 +1546,8 @@ class Handler(BaseHTTPRequestHandler):
             return None
         try:
             try:
+                if body.pop("spark_steps", False) is True and model == "spark":
+                    wire.check_steps_fit(cfg, up, body, timeout)
                 r = wire._post(cfg, up, body, timeout, stream=stream)
             except wire.BrainError as e:
                 if e.kind == "cut" and not self._connected():

@@ -395,7 +395,7 @@ def generation_admission(ok):
         stack.enter_context(patch.object(wire, '_post', side_effect=post))
         stack.enter_context(patch.object(do, 'propose', side_effect=propose))
 
-        def request(route, name, owner='admin', stream=False, broken=False, pair=None):
+        def request(route, name, owner='admin', stream=False, broken=False, pair=None, steps=False):
             sock, peer = pair or socket.socketpair()
             stack.callback(sock.close)
             stack.callback(peer.close)
@@ -418,6 +418,8 @@ def generation_admission(ok):
             h._do_cwd = lambda cwd: '/tmp'
             body = {'text': name, 'messages': [{'role': 'user', 'content': name}],
                     'identity': False, 'stream': stream}
+            if steps:
+                body.update(model='spark', spark_steps=True, max_tokens=400)
 
             def run():
                 try:
@@ -434,6 +436,16 @@ def generation_admission(ok):
 
         def queued(n):
             until(lambda: len(server.generations.waiting) == n)
+
+        with patch.object(wire, "check_steps_fit", side_effect=wire.BrainError("bad", "too large")) as fit:
+            denied, _, work = request("v1_chat", "steps", steps=True)
+            work.join(2)
+            ok(denied.answers == [(502, "bad", None)] and not calls and server.generations.active is None,
+               "a steps refusal in the Forge releases the slot without requesting a completion")
+            fit.assert_called_once()
+            checked = fit.call_args.args[2]
+            ok(checked["max_tokens"] == 400 and "spark_steps" not in checked,
+               "only the Forge reads the steps marker, and checks the forwarded allowance")
 
         # One slow generation, then mixed browser/API callers in admission order.
         a, _, ta = request('api_chat', 'slow')

@@ -29,7 +29,10 @@ class Model(BaseHTTPRequestHandler):
         self.wfile.write(data)
 
     def do_GET(self):
-        if self.path == "/v1/models":
+        if self.path == "/props?model=spark" and hasattr(self.server, "capacity"):
+            self.send({"default_generation_settings": {"n_ctx": self.server.capacity},
+                       "total_slots": 2, "n_ctx_train": 131072}, getattr(self.server, "props_status", 200))
+        elif self.path == "/v1/models":
             self.server.lookups += 1
             self.send({"data": self.server.models})
         elif self.path == "/health":
@@ -38,7 +41,12 @@ class Model(BaseHTTPRequestHandler):
             self.send({}, 404)
 
     def do_POST(self):
-        self.server.bodies.append(json.loads(self.rfile.read(int(self.headers["Content-Length"]))))
+        body = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path in ("/apply-template", "/tokenize"):
+            self.server.counting.append((self.path, body))
+            data = self.server.template if self.path == "/apply-template" else self.server.tokens
+            return self.send(data) if data is not None else self.send({}, 404)
+        self.server.bodies.append(body)
         reply = self.server.answers.pop(0) if self.server.answers else dict(kind="done", hint="finished")
         content = reply if isinstance(reply, str) else json.dumps(reply)
         self.send({"choices": [{"message": {"content": content}, "finish_reason": getattr(self.server, "finish", "stop")}]})
@@ -662,6 +670,89 @@ class Commands(unittest.TestCase):
         self.spark("edit", "--thread", "pane", "?", "ask", stdin="new draft", SPARK_BASE_URL=other.url)
         self.assertNotIn("first private draft", json.dumps(other.bodies[-1]))
         self.assertNotIn("a quoted phrase", json.dumps(other.bodies[-1]))
+
+    def test_steps_context(self):
+        tools = json.dumps([dict(name=name, inputSchema=dict(type="object")) for name in ("second", "first")])
+        server = self.server
+        server.counting = []
+        server.template = {"prompt": "formatted fixture"}
+        server.capacity = 512
+        for n in (111, 112, 112, 113):
+            server.tokens = {"tokens": [1] * n, "cached_tokens": 100}
+            server.answers = [dict(answer="ready", steps=[])]
+            server.bodies.clear()
+            server.counting.clear()
+            p = self.spark("steps", "--about", "observations", "--", "fixture words", stdin=tools, SPARK_CTX="8192")
+            self.assertEqual([path for path, _ in server.counting], ["/apply-template", "/tokenize"])
+            rendered, tokenized = [data for _, data in server.counting]
+            self.assertEqual(tokenized, dict(model="spark", content="formatted fixture", add_special=True, parse_special=True))
+            self.assertNotIn("fixture words", p.stderr)
+            if n > 112:
+                self.assertEqual((p.returncode, p.stdout, server.bodies), (1, "", []))
+                self.assertIn("513", p.stderr)
+                self.assertIn("512", p.stderr)
+            else:
+                self.assertEqual(p.returncode, 0, p.stderr)
+                body, = server.bodies
+                self.assertEqual(body["max_tokens"], 400)
+                for key in ("messages", "model", "chat_template_kwargs"):
+                    self.assertEqual(rendered[key], body[key])
+                words = body["messages"][-1]["content"]
+                self.assertLess(words.index("second"), words.index("first"))
+                self.assertIn("observations", words)
+                self.assertIn("fixture words", words)
+
+    def test_steps_missing_counts(self):
+        server = self.server
+        server.counting = []
+        for server.capacity, server.template, server.tokens in (
+                (True, {}, {}), (0, {}, {}), ("512", {}, {}), (512, {"prompt": ""}, {}),
+                (512, None, {}), (512, {"prompt": "private fixture"}, None),
+                (512, {"prompt": "private fixture"}, {"tokens": []}),
+                (512, {"prompt": "private fixture"}, {"tokens": [False]})):
+            p = self.spark("steps", "private fixture", stdin='[{"name":"choose","inputSchema":{"type":"object"}}]')
+            self.assertEqual((p.returncode, p.stdout, server.bodies), (1, "", []))
+            self.assertNotIn("private fixture", p.stderr)
+
+    def test_steps_unknown_context(self):
+        tools = '[{"name":"choose","inputSchema":{"type":"object"}}]'
+        self.server.capacity = 512
+        self.server.props_status = 503
+        p = self.spark("steps", "inspect", stdin=tools)
+        self.assertEqual((p.returncode, p.stdout, self.server.bodies), (1, "", []))
+        self.assertIn(wire.LOADING, p.stderr)
+        # A compatible server without /props decides for itself. A client
+        # setting is not evidence of its context.
+        self.server.props_status = 404
+        self.server.answers = [dict(answer="ready", steps=[])]
+        p = self.spark("steps", "inspect", stdin=tools, SPARK_CTX="128")
+        self.assertEqual(p.returncode, 0, p.stderr)
+        self.assertEqual(self.server.bodies[0]["max_tokens"], 400)
+
+    def test_steps_counting_stops(self):
+        with patch.object(wire, "_json_reply") as generate, patch.object(wire, "request_headers", return_value={}), \
+                patch.object(wire, "open_request", side_effect=TimeoutError) as send:
+            def plan(url, forge=False):
+                wire.chat_grammar(None, url, [], "fixture", model="spark", steps=True, timeout=2, forge=forge)
+
+            with self.assertRaises(wire.BrainError) as timeout:
+                plan(self.server.url)
+            self.assertEqual(timeout.exception.kind, "timeout")
+            send.assert_called_once()
+            send.reset_mock()
+            token = wire.BODY_PEER.set(lambda: False)
+            try:
+                with self.assertRaises(wire.BrainError) as stopped:
+                    plan(self.server.url)
+                self.assertEqual(stopped.exception.kind, "cut")
+            finally:
+                wire.BODY_PEER.reset(token)
+            generate.assert_not_called()
+            plan("https://model.example.invalid")
+            self.assertNotIn("spark_steps", generate.call_args.args[2])
+            plan(self.server.url, forge=True)
+            self.assertIs(generate.call_args.args[2]["spark_steps"], True)
+            send.assert_not_called()
 
     def test_catalog_entrypoint(self):
         props = {"p%d" % n: {"type": "integer"} for n in range(1050)}
