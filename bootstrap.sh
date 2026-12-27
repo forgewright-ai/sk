@@ -106,6 +106,7 @@ list_models() {
             printf ' %s %-20s %6s GB  %s\n' "$src" "$name" "$ram" "$file"
         done
         echo "u = yours"
+        echo "? = GGUF terms unverified (Apache-2.0 base only)"
         return
     fi
     total=$MEM_GB; budget=$(( total * ${SITE_AI_BUDGET:-60} / 100 ))
@@ -120,6 +121,7 @@ list_models() {
         [ "$src" = - ] && src=' '
         printf '%s%s %-20s %6s GB  %s  %s\n' "$mark" "$src" "$name" "$ram" "$v" "$file"
     done
+    echo "? = GGUF terms unverified (Apache-2.0 base only)"
     printf 'spark: %s\n' "${spick:-none}"
     printf 'ember: %s\n' "${epick:-none}"
     if [ -n "$spick" ]; then

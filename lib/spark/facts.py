@@ -42,8 +42,8 @@ def facts():
     flavour, sha = engine.flavour(sysname, machine, build)
     pair = engine.chosen_rows(cfg)
     # each row plus a source mark; `-` for the list (sh field-splitting
-    # cannot carry model.SOURCE_MARKS' blank), `u` yours
-    rows = "\n".join(row_line(r) + (" u" if r[6] == "user" else " -")
+    # cannot carry model.SOURCE_MARKS' blank), `u` yours, `?` unverified file terms
+    rows = "\n".join(row_line(r) + (" ?" if r[4] in config.UNVERIFIED_GGUF else " u" if r[6] == "user" else " -")
                      for r in config.model_tables())
     return [
         ("DISTRO", distro()),

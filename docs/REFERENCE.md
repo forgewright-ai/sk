@@ -701,23 +701,22 @@ State is `~/.local/state/spark/`, 0700:
 - `proof.<pid>` 0600: the bash widget's proof for the next prompt. The
   prompt empties it, and the next question and the shell's exit remove
   it.
-- `notice-shown`: the notice was shown on this machine, an empty
-  marker (`setup.NOTICED`). The notice is `setup.NOTICE`, 3 lines: the
-  licence, no warranty, and that a model can be wrong and the risk is
-  yours. `get` prints the same lines before it clones, and
-  `tests/smoke.py` holds the two texts equal. `spark setup` prints them
+- `notice-shown` holds the program license identifier. An older empty
+  marker triggers one notice on transition. `get` prints the installer's
+  terms and the model warning before cloning. It reads the selected
+  commit's program terms after checkout. `spark setup` prints its terms
   after the banner, before its first question and before any write. At
   a terminal without `--yes` it asks `* go on? [no]: ` once
   (`question()`). A no prints `* nothing changed` and ends setup, exit
   0, with no marker. With no terminal, `--yes` or `SPARK_YES=1` it
   prints the lines, asks nothing and goes on. Either way the marker is
   written, and a later setup says nothing. `get` runs setup with
-  `SPARK_NOTICE_SHOWN=1` in the environment, a seam and not a user
-  key: the lines were shown a moment ago. Setup then prints none of
-  them. It asks the question alone, or nothing where it would not ask.
+  `SPARK_NOTICE_SHOWN=AGPL-3.0-only` in the environment. This internal
+  value tells setup that the current terms were shown a moment ago.
+  Setup asks only the question, or nothing where it would not ask.
   A no there prints `* nothing set up -- ~/.spark/bin/spark setup when
   you are ready`, the clone's own path, exit 0. `spark update` prints
-  the lines once on a machine that has no marker, a terminal or not,
+  the lines once without a matching marker, a terminal or not,
   with no question, and does not read the seam. `spark ver --credits`
   prints them every time.
 - `replaced.bash` and `replaced.zsh`: what each key did in that shell
@@ -918,7 +917,8 @@ and may change freely.
      SPARK_HISTORY SPARK_MEMORY SPARK_KNOWLEDGE SPARK_SERVICE
      SPARK_FORGE SPARK_FORGE_HOST SPARK_FORGE_PORT
      SPARK_FORGE_TOKEN_FILE SPARK_FORGE_CERT SPARK_FORGE_KEY
-     SPARK_FORGE_NAME SPARK_FORGE_NETWORKS SPARK_CA_FILE`.
+     SPARK_FORGE_NAME SPARK_FORGE_NETWORKS SPARK_CA_FILE
+     SPARK_SOURCE_URL`.
      `SPARK_CTX` is one request's room, 8192 by default and set by hand.
      The engine serves one slot (`-np 1`, `parallel = 1` in the router's
      presets). Left to itself llama-server opens four and shares one
@@ -970,7 +970,9 @@ and may change freely.
      `MODEL_<NAME>_LICENSE="<name> <url>"` on every row.
      `MODEL_<NAME>_TESTED="line"` marks a row proven on `spark line`.
      With an open license (`config.OPEN_LICENSES`: Apache-2.0 or MIT) it
-     is a row `auto` may pick. `MODEL_<NAME>_NOTE` is one optional line.
+     is a row `auto` may pick. The three GGUF digests with no quantizer
+     declaration are by name only. The API reports `open: false` and
+     marks file terms unverified. `MODEL_<NAME>_NOTE` is optional.
      `MODEL_<NAME>_GROUND="<kept>/<run> <YYYY-MM-DD>"` is the grounding
      audition's score, written by hand from a `tests/audition.py --json`
      run, the way `_TESTED` carries the line proof. `spark model list`
@@ -3760,13 +3762,20 @@ there says it cannot serve.
 
 ## Releasing
 
-The page links to the source of its running release from login, the
-menu and help. If you modify or repackage the server, provide remote
-users with the complete corresponding source of your actual build.
-Set the page's source links to that copy, including build and install
-scripts. Do not publish user data or point a modified build at an
-unmodified upstream release. A local build's help asks for the
-operator's source when the version is not a release number.
+Forge checks the source once at startup, separately from the version
+cache. The automatic link needs the official origin, a matching signed
+release tag trusted by the installation and a clean checkout. It links
+to that commit. A version number alone never supplies the link.
+
+For a modified or repackaged server, set `SPARK_SOURCE_URL` in
+`spark.env` to the complete corresponding source of your running build,
+including build and install scripts. Use a public HTTPS URL with a
+versioned path. Omit credentials, query and fragment. Restart Forge
+after changing the build or link. The operator must verify access and
+content. Forge never fetches the URL. Login, menu, help and
+`/api/health` expose it publicly. Never include private data. With no
+verified or configured link the page refers users to the operator.
+That message alone does not fulfill a source offer.
 
 The offline rights index is `lib/spark/rights.json`. The release
 inventory adds every signed tree path and its digest, the exact source
@@ -3791,6 +3800,11 @@ size and digest against the publisher's large file metadata. A base
 revision identifies the declaration checked, not a proven build input.
 System packages vary by distro. Check actual package notices on the
 target. CI tools and images are separate from installed dependencies.
+Record each pinned CI download in `ciArtifacts` with its own hash.
+`ciPackages` lists direct package requests. `helpPackages` covers
+optional requests for help capture, checked against the collector.
+Preinstalled runner tools and transitive packages vary by image.
+Archive members without file evidence have no inferred license.
 
 The git tag is the release: one control, not two. There is no `VERSION`
 constant. `spark ver` derives it from git (`lib/spark/version.py`,

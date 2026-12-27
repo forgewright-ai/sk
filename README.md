@@ -342,6 +342,9 @@ spark's code is free and open source under the [GNU Affero General
 Public License version 3 only](LICENSE) (AGPL-3.0-only). You can use
 it commercially under those terms. Earlier MIT grants remain in force.
 
+The page links to the source of a verified release. For a modified
+server, set `SPARK_SOURCE_URL` to the matching public source.
+
 The tale, artwork and fonts have [separate terms](NOTICE). See
 [Credits](CREDITS.md) for the software and models spark downloads.
 spark comes with no warranty. A model can be wrong, so check what

@@ -372,11 +372,8 @@ def door(once=False, line=DOOR):
     return True
 
 
-# the notice: the license, no warranty, and that a model can be wrong. One
-# text, said before anything changes: `get` prints the same two lines
-# (tests/smoke.py holds the two equal, byte for byte), `spark setup`
-# shows them and asks once at a terminal, `spark update` shows them once
-# on a machine installed before them, `spark ver --credits` any time
+# get shows the warning first, then the selected program's terms.
+NOTICE_ID = "AGPL-3.0-only"
 NOTICE = ("* spark code is AGPL-3.0-only with no warranty -- see LICENSE",
           "* a model can be wrong -- read a command before you run it")
 NOTICE_QUESTION = "go on"
@@ -384,15 +381,22 @@ NOTICED = os.path.join(STATE_DIR, "notice-shown")
 
 
 def notice(ask=False, shown=False):
-    """The notice, once ever on this machine: the two lines, then with
+    """The notice, once per license on this machine: the two lines, then with
     ask (setup at a terminal, no --yes) the one question -- a no prints
     `* nothing changed` and returns False, nothing written. Shown
     without a question, or answered yes, it is marked in the state dir
     and never printed again. spark update calls it bare. shown: `get`
     printed the lines a moment ago (SPARK_NOTICE_SHOWN), so setup asks
     only the question, and a no names how to come back to the clone."""
-    if os.path.exists(NOTICED):
-        return True
+    marker = (NOTICE_ID + "\n").encode()
+    try:
+        # Older versions left this marker empty. It does not acknowledge
+        # a later change of terms.
+        with os.fdopen(os.open(NOTICED, os.O_RDONLY | os.O_NONBLOCK | os.O_NOFOLLOW), "rb") as f:
+            if f.read(len(marker) + 1) == marker:
+                return True
+    except OSError:
+        pass
     if not shown:
         for line in NOTICE:
             say(line)
@@ -405,7 +409,7 @@ def notice(ask=False, shown=False):
         say()
     try:
         os.makedirs(os.path.dirname(NOTICED), mode=0o700, exist_ok=True)
-        os.close(vault.open_private(NOTICED, os.O_WRONLY | os.O_CREAT | os.O_APPEND))
+        vault.write_private(NOTICED, marker)
     except OSError:
         pass
     return True
@@ -654,7 +658,7 @@ def _run(opts):
         cli.cmd_ver([])
         say()
     _step(1)
-    if not notice(ask=not yes, shown=bool(os.environ.get("SPARK_NOTICE_SHOWN"))):
+    if not notice(ask=not yes, shown=os.environ.get("SPARK_NOTICE_SHOWN") == NOTICE_ID):
         return 0
     name = _decide(cfg, "SITE_NAME", opts["name"], cfg.name, "this machine's name", yes)
     user = _decide(cfg, "SITE_USER", opts["user"], cfg.user, "your name", yes)

@@ -184,7 +184,7 @@ def _contents(item, row, runtime):
         elif name.startswith("test_wavs/"):
             terms = {"review": "Whisper examples; no file-specific declaration"}
         else:
-            terms = {"license": row["license"]}
+            terms = {"upstream": row["license"], "review": "No separate declaration for this archive member"}
         _terms(child, "archive-member", terms)
         item.setdefault("components", []).append(child)
     for name, target in row.get("links", {}).items():
@@ -229,6 +229,19 @@ def _inventory(repo, components):
                 item.setdefault("properties", []).append(_prop("spark:declared", item["licenses"][0]["license"]["name"]))
             _terms(item, "download", row)
             _contents(item, row, rights["onnxruntime"])
+    for tool in rights["ciArtifacts"]:
+        item = {"type": "application", "name": tool["name"], "version": tool["version"],
+                "externalReferences": [{"type": "distribution", "url": tool["url"]}], **_hash(tool["sha256"])}
+        _terms(item, "ci-build" if tool["name"] == "bubblewrap" else "ci-install", tool)
+        components.append(item)
+    for family, packages_ in rights["ciPackages"].items():
+        required = set(packages_.split())
+        optional = set(rights["helpPackages"].get(family, []))
+        for name in sorted(required | optional):
+            item = {"type": "application", "name": name, "scope": "required" if name in required else "optional",
+                    "properties": [_prop("spark:family", family)]}
+            _terms(item, "ci-package", {"review": "Unpinned CI package; consult the runner's package notices"})
+            components.append(item)
     for name, row in rights["bundled"].items():
         # These paths are fixed repository files. Never scan the user's home.
         with open(os.path.join(repo, name), "rb") as f:
@@ -255,6 +268,8 @@ def build(repo=REPO):
         "metadata": {
             "timestamp": time.strftime("%Y-%m-%dT%H:%M:%SZ", time.gmtime()),
             "component": application,
+            "properties": [_prop("spark:ciScope", "Declared tools, package requests and images only. "
+                                 "Preinstalled runner tools and transitive packages are outside this inventory.")],
         },
         "components": _inventory(repo, _engine(repo) + _voice(repo) + _models(repo) + _distro(repo)
                        + [{"type": "platform", "name": "python", "version": PYTHON_FLOOR}]

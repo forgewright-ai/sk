@@ -614,6 +614,7 @@ class ForgeServer(ThreadingHTTPServer):
         ThreadingHTTPServer.__init__(self, addr, Handler)
         self._cfg, self._cfg_t, self.url = cfg, self._config_stamp(), url
         self.host, self.port = addr
+        self.source_url = _version.source_url(VERSION, cfg.get("SPARK_SOURCE_URL"))
         self.served = served                    # tls.Served: the listener is TLS; None: plain HTTP
         self.scheme = "https" if served else "http"
         self._tls_t = 0.0                       # the last "tls" log line (a scanner is a flood)
@@ -1278,6 +1279,7 @@ class Handler(BaseHTTPRequestHandler):
         url, model, st = self.server.upstream.resolve()
         roles = self.server.role_models(url if st == "ok" else "")
         self._json(200, {"status": "ok", "forge": True, "name": cfg.name, "version": VERSION,
+                         "source_url": self.server.source_url,
                          "model": model if st == "ok" else "", "upstream": st,
                          "models": self.server.models_status(url if st == "ok" else ""),
                          "roles": roles,

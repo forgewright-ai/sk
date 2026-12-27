@@ -569,6 +569,20 @@ def inventory(doc):
         check(sorted(paths) == sorted(tracked), "rights.json covers the tracked tree exactly")
     components = doc["components"]
     children = [child for c in components for child in c.get("components", [])]
+    ordinary = [c for c in children if c["type"] == "file"]
+    check(ordinary and all(c["licenses"] == [{"license": {"name": "NOASSERTION"}}] and
+                           any(p["name"] == "spark:review" for p in c["properties"]) for c in ordinary),
+          "archive contents do not inherit project licenses")
+    workflows = read(".github/workflows/ci.yml") + read(".github/workflows/validation.yml")
+    tools = [c for c in components if c["name"] in ("zizmor", "bubblewrap") and c.get("hashes")]
+    check(len(tools) == 3 and {c["hashes"][0]["content"] for c in tools} ==
+          set(re.findall(r"\b([a-f0-9]{64})\b", re.sub(r"@sha256:[0-9a-f]{64}", "", workflows)))
+          and all(c["version"] in workflows for c in tools), "pinned CI tools match every workflow artifact hash")
+    check(any(c["name"] == "shellcheck" for c in components), "the CI package list includes shellcheck")
+    for family, requested in index["helpPackages"].items():
+        actual = subprocess.check_output([sys.executable, os.path.join(ROOT, "tests", "line_audition.py"),
+                                          "packages", "--os", family]).decode().split()
+        check(requested == actual, "the optional CI package list matches " + family)
     for c in components + children + [doc["metadata"]["component"]]:
         terms = c["licenses"][0]["license"]
         props = {p["name"]: p["value"] for p in c["properties"]}
@@ -580,6 +594,13 @@ def inventory(doc):
                  or c["type"] == "machine-learning-model" or
                  (c["type"] == "data" and c["hashes"][0]["content"] in rows)}
     check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
+    check({sha for sha in rows if index["downloads"][sha]["license"] == "NOASSERTION"} == config.UNVERIFIED_GGUF,
+          "selection and the reviewed inventory agree by file digest")
+    eligible = {r[4] for r in config.auto_rows(rows.values())}
+    for sha, row in rows.items():
+        if index["downloads"][sha]["license"] == "NOASSERTION":
+            check(not config.is_open(row[8]) and sha not in eligible and row[8].startswith("unverified ")
+                  and "Apache-2.0" in row[8], row[0] + " distinguishes base and file terms before selection")
     for sha, c in downloads.items():
         row = index["downloads"][sha]
         check(row["url"] == c["externalReferences"][0]["url"] and

@@ -28,7 +28,7 @@ SPARK_KEYS = ("SPARK_PORT", "SPARK_BASE_URL", "SPARK_PREFER_URL", "SPARK_SERVE_H
               "SPARK_TIMEOUT", "SPARK_MAX_TOKENS", "SPARK_REVEAL", "SPARK_LOOK", "SPARK_HEIGHT",
               "SPARK_VOICE", "SPARK_VOICE_RATE", "SPARK_VOICE_DEVICE", "SPARK_HISTORY", "SPARK_MEMORY", "SPARK_KNOWLEDGE", "SPARK_PERSONA_EXTRA", "SPARK_SERVICE",
               "SPARK_FORGE", "SPARK_FORGE_HOST", "SPARK_FORGE_PORT", "SPARK_FORGE_TOKEN_FILE",
-              "SPARK_FORGE_CERT", "SPARK_FORGE_KEY", "SPARK_FORGE_NAME", "SPARK_FORGE_NETWORKS", "SPARK_CA_FILE")
+              "SPARK_FORGE_CERT", "SPARK_FORGE_KEY", "SPARK_FORGE_NAME", "SPARK_FORGE_NETWORKS", "SPARK_CA_FILE", "SPARK_SOURCE_URL")
 KEYS = SITE_KEYS + SPARK_KEYS
 
 
@@ -433,6 +433,16 @@ def load():
 OPEN_LICENSES = ("Apache-2.0", "MIT")     # the first word of a MODEL_*_LICENSE that auto may take (the one home)
 
 
+# These exact GGUF files have a base license but no quantizer
+# declaration. Keep this small lookup off the full SBOM read path.
+# docs_test matches it to the reviewed downloads by digest.
+UNVERIFIED_GGUF = frozenset((
+    "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e",
+    "915913e22399475dbe6c968ac014d9f1fbe08975e489279aede9d5c7b2c98eb6",
+    "382b4f5a164d200f93790ee0e339fae12852896d23485cfb203ce868fea33a95",
+))
+
+
 def is_open(license_):
     """True when the license's first word is one of OPEN_LICENSES: the
     rows `auto` may pick and that download without a question."""
@@ -475,6 +485,9 @@ def _parse_model_file(path, source):
             die('%s: %s_GROUND is "<kept>/<run> <YYYY-MM-DD>" (a --json audition run)' % (base, k), 2)
         if not license_:
             die("%s: %s has no %s_LICENSE" % (base, k, k), 2)
+        if parts[3] in UNVERIFIED_GGUF:
+            license_ = "unverified (base model only) " + license_
+            note = "Apache-2.0 covers the base. Check the GGUF terms."
         rows.append((name, parts[0], parts[1], int(parts[2]), parts[3], float(parts[4]),
                      source, tested, license_, note, ground))
     return rows

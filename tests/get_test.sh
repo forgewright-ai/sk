@@ -84,6 +84,60 @@ printf '%s\n' "$out" | grep -qx '!      clone        skipped v1.0 (not signed by
 [ ! -e "$T/embedded" ] && ok "the embedded key: the refused clone is gone" || bad "embedded key: the refused clone stayed"
 printf '%s\n' "$out" | grep -q 'a test seam' && bad "the seam spoke without being set: $out" || ok "no seam set: no seam line"
 
+# The source link is an offer for a specific build. Never infer it
+# from the version string or offer an operator URL containing secrets.
+git clone -q "$SPARK_URL" "$T/source"
+if PYTHONPATH="$REPO/lib" python3 - "$T/source" <<'PYTEST'
+import contextlib
+import io
+from pathlib import Path
+import subprocess
+import sys
+from spark import setup, version
+repo = Path(sys.argv[1])
+def git(*args):
+    return subprocess.check_output(["git", "-C", str(repo), *args]).decode().strip()
+def offer(v="1.0", url=""):
+    return version.source_url(v, url, str(repo))
+assert not offer()
+git("remote", "set-url", "origin", "https://github.com/forgewright-ai/spark.git")
+assert offer() == "https://github.com/forgewright-ai/spark/tree/" + git("rev-parse", "HEAD")
+git("tag", "v1.1")
+git("tag", "-a", "-m", "v1.2", "v1.2")
+assert not offer("1.1") and not offer("1.2") and not offer("1.0+2")
+for bad in ("http://example.org/src", "https://x:y@fixture/src", "javascript:example",
+            "https://example.org/?key=y", "https://example.org/#a", "https://example.org/\\a"):
+    assert not offer(url=bad)
+(repo / "extra").write_text("local")
+assert not offer()
+(repo / "extra").unlink()
+(repo / "get").write_text("local")
+assert not offer()
+git("add", "get")
+assert not offer()
+custom = "https://example.org/releases/42/source.tar.gz"
+assert offer("dev", custom) == custom
+setup.NOTICED = str(repo / "old-marker")
+Path(setup.NOTICED).touch()
+out = io.StringIO()
+with contextlib.redirect_stdout(out):
+    assert setup.notice() and setup.notice()
+assert out.getvalue().count(setup.NOTICE[0]) == 1
+PYTEST
+then ok "source follows a clean signed release or an explicit URL, old markers migrate once"
+else bad "source provenance, operator URL or old notice transition"; fi
+
+# A historical release is governed by its own license. Use the same
+# throwaway signer as the other installer fixtures.
+git clone -q "$SPARK_URL" "$T/historical"
+cp "$REPO/LICENSES/MIT.txt" "$T/historical/LICENSE"
+git -C "$T/historical" add LICENSE
+git -C "$T/historical" commit -qm "earlier terms"
+git -C "$T/historical" -c gpg.format=ssh -c user.signingkey="$T/key" tag -s -m v1.1 v1.1
+out=$(SPARK_URL="file://$T/historical" SPARK_HOME="$T/old" sh "$REPO/get" --clone-only 2>&1) || bad "historical clone"
+printf '%s\n' "$out" | grep -q 'spark code is MIT ' && ! printf '%s\n' "$out" | grep -q 'spark code is AGPL' \
+    && ok "the program notice follows the historical checkout" || bad "historical terms: $out"
+
 # 0b. A usable default branch but no release tag. Neither the default
 # setup path nor a retry with --clone-only may use it. The fixture's
 # setup does nothing except record that get ran it.
@@ -178,11 +232,11 @@ set -- "$T"/.spark-get.*
 out=$(sh "$REPO/get" --clone-only 2>&1) || bad "get --clone-only failed: $out"; note "$out"
 printf '%s\n' "$out" | head -1 | grep -q '^spark get -- installs spark in ~/.spark (no sudo)$' \
     && ok "the first line says what it does" || bad "first line: $(printf '%s\n' "$out" | head -1)"
-# the notice: two lines right after the first, before the clone's row
-# (tests/smoke.py holds them equal to setup.NOTICE, byte for byte)
-[ "$(printf '%s\n' "$out" | sed -n '2,3p')" = "* spark code is AGPL-3.0-only with no warranty -- see LICENSE
+# The installer notice precedes the clone. The program terms follow it.
+[ "$(printf '%s\n' "$out" | sed -n '2,3p')" = "* installer is AGPL-3.0-only with no warranty
 * a model can be wrong -- read a command before you run it" ] \
     && [ "$(printf '%s\n' "$out" | grep -n '^ok     clone' | head -1 | cut -d: -f1)" -gt 3 ] \
+    && printf '%s\n' "$out" | grep -qx '\* spark code is AGPL-3\.0-only with no warranty -- see LICENSE' \
     && ok "the notice comes next, before the clone" || bad "notice: $(printf '%s\n' "$out" | sed -n '2,6p')"
 [ -x "$HOME/.spark/bin/spark" ] && ok "cloned to ~/.spark, bin/spark present" || bad "no bin/spark in the clone"
 # a full clone: get passes no --depth; a CI checkout is itself shallow, so the
@@ -372,7 +426,7 @@ printf '%s\n' "$out" | grep -q 'python3>=3.9' && ok "old python3: the refusal na
 #    release tag happens to be
 #    (the fixture's HEAD: the working tree's commit when there is one).
 #    The notice: get printed the two lines, so the setup it starts
-#    (SPARK_NOTICE_SHOWN=1) prints none of them again
+#    (SPARK_NOTICE_SHOWN=AGPL-3.0-only) prints none of them again
 ref=$(git -C "$T/origin.git" symbolic-ref --short HEAD)
 out=$(SPARK_HOME="$T/handoff" SPARK_REF="$ref" SPARK_NO_APPLY=1 SITE_AI_MODEL=none sh "$REPO/get" < /dev/null 2>&1) && ok "get -> spark setup (non-interactive) exits 0" || bad "get -> setup: rc $? $(printf '%s\n' "$out" | tail -5)"
 note "$out"

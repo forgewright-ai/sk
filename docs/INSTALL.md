@@ -220,8 +220,9 @@ when asked. Open Ubuntu and run Debian's step 3.
 `get` checks the tools above, clones spark to `~/.spark`, moves to the
 newest signed release and runs `spark setup`. It never runs `sudo`.
 
-`get` prints a short notice first: the license, no warranty, and that
-a model can be wrong, so read a command before you run it.
+`get` shows the installer's terms first. It names the program's terms
+after it selects a release. Older MIT releases keep their terms.
+A model can be wrong. Read a command before you run it.
 At a terminal `spark setup` then asks `* go on? [no]:` before it
 changes anything. Run by itself, `spark setup` shows the notice once,
 then asks. `spark ver --credits` shows the notice again.
@@ -534,25 +535,30 @@ the second card needs `SPARK_VOICE_DEVICE=plughw:1,0` in `spark.env`.
 
 ## 4. Models
 
-`models.env` lists 11 models, each with its license. `spark model`
+`models.env` lists 11 models with their base terms. `spark model`
 shows them with their size, the memory they need, and whether they fit
 here.
 
-The first four are the prompt line's ladder:
+Four common choices for the prompt line
 
 | name | file | RAM | for |
 |---|---|---|---|
 | `gemma4-26b-a4b` | 15.9 GB | 19 GB | a machine with 32 GB |
 | `gemma4-e4b` | 5.0 GB | 8 GB | the standard, with a GPU or without |
-| `qwen3-4b` | 2.3 GB | 5 GB | a budget of 5 to 7 GB |
+| `qwen3-4b` | 2.3 GB | 5 GB | by name, file terms unverified |
 | `qwen3-5-2b` | 1.3 GB | 3 GB | a small machine |
 
 The others are `qwen3-5-4b`, `qwen3-8b`, `granite-4-2-8b`,
 `qwen3-14b`, `qwen3-30b-a3b`, `gemma4-e2b` and `qwen3-coder-30b-a3b`.
-All are under Apache-2.0.
+The base models are under Apache-2.0. Three quantized files have
+unverified terms, `qwen3-4b`, `qwen3-14b` and `qwen3-30b-a3b`.
+Choose these only by name after checking the file terms. Existing
+named choices stay in place. On a 5 GB budget, an automatic choice
+can now change to `qwen3-5-2b` and download it.
 
-`auto` takes the first tested model that fits the budget, 60 percent of
-RAM plus GPU memory. It skips a file over the speed cap: 3 GB on `cpu`,
+`auto` takes the first eligible tested model that fits the budget,
+60 percent of RAM plus GPU memory. It skips a file over the speed
+cap: 3 GB on `cpu`,
 6 GB on `vulkan`, 20 GB on `metal`. A model with 4B or fewer working
 parameters, such as `gemma4-26b-a4b`, is not held to the cap.
 
@@ -1187,6 +1193,11 @@ the page.
 - A first install checks against the key inside `get`. Updates check
   against the key already installed. A clone on `main` is not checked.
 - The microphone opens only on `Esc v` or `spark voice listen`.
+
+The page links to the exact source of a verified release. For a
+modified build, set `SPARK_SOURCE_URL` in `spark.env` to a public
+HTTPS link to the full source of that build. Restart the page.
+Everyone can see this link. Never put personal data or keys in it.
 
 `spark ver --sbom` lists what spark depends on. `spark ver --credits`
 names what spark uses, with the notice. The release includes source

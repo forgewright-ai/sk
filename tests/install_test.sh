@@ -269,11 +269,13 @@ lm() { env PATH="$T/os:$PATH" SPARK_SYSFS_DRM="$T/nodrm" "$@" sh "$REPO/bootstra
 printf 'SITE_AI_MODEL=auto\nSITE_EMBER_MODEL=auto\n' > "$HOME/.config/spark/site.env"
 out=$(lm SPARK_MEM_TOTAL_GB=18 SITE_AI_BUILD=cpu) || bad "--list-models failed"
 printf '%s\n' "$out" | grep -qx 'spark: qwen3-5-2b' && ok "18 GB cpu: spark is the smallest row" || bad "18 GB cpu spark line"
-printf '%s\n' "$out" | grep -qx 'ember: qwen3-4b' && ok "18 GB cpu: ember is the first in the list under the 3 GB cap beside it" || bad "18 GB cpu ember line: $(printf '%s\n' "$out" | grep '^ember')"
+printf '%s\n' "$out" | grep -qx 'ember: qwen3-5-4b' && ok "18 GB cpu: ember is the first eligible row under the 3 GB cap beside it" || bad "18 GB cpu ember line: $(printf '%s\n' "$out" | grep '^ember')"
 printf '%s\n' "$out" | grep -qE '^\*  ?qwen3-5-2b ' && ok "spark pick marked *" || bad "* mark"
-printf '%s\n' "$out" | grep -qE '^\+  ?qwen3-4b ' && ok "ember pick marked +" || bad "+ mark"
+printf '%s\n' "$out" | grep -qE '^\+  ?qwen3-5-4b ' && ok "ember pick marked +" || bad "+ mark"
+printf '%s\n' "$out" | grep -q '^ ? qwen3-4b ' && printf '%s\n' "$out" | grep -q '^? = GGUF terms unverified' \
+    && ok "unverified quantization marked, skipped by auto" || bad "missing file terms"
 out=$(lm SPARK_MEM_TOTAL_GB=18 SITE_AI_BUILD=vulkan) || bad "--list-models failed"
-printf '%s\n' "$out" | grep -qx 'ember: qwen3-4b' && ok "18 GB vulkan: ember is the first in the list that fits beside it" || bad "18 GB vulkan ember line"
+printf '%s\n' "$out" | grep -qx 'ember: qwen3-5-4b' && ok "18 GB vulkan: ember is the first eligible row that fits beside it" || bad "18 GB vulkan ember line"
 printf 'SITE_AI_MODEL=auto\nSITE_EMBER_MODEL=none\n' > "$HOME/.config/spark/site.env"
 out=$(lm SPARK_MEM_TOTAL_GB=18 SITE_AI_BUILD=cpu) || bad "--list-models failed"
 printf '%s\n' "$out" | grep -qx 'spark: gemma4-e4b' && ok "18 GB cpu: gemma4-e4b, its 4B working parameters pass the 3 GB cap" || bad "18 GB cpu spark line: $(printf '%s\n' "$out" | grep '^spark')"
@@ -296,11 +298,11 @@ printf '%s\n' "$out" | grep -q '^auto picks files under' && bad "19 GB vulkan: a
 out=$(lm SPARK_MEM_TOTAL_GB=18 SPARK_SYSFS_DRM="$T/drm") || bad "--list-models failed"
 printf '%s\n' "$out" | head -1 | grep -q ', vulkan$' && ok "SITE_AI_BUILD=auto: vulkan when a DRM device reports VRAM" || bad "auto with a GPU: $(printf '%s\n' "$out" | head -1)"
 printf '%s\n' "$out" | grep -qx 'spark: gemma4-e4b' && ok "auto with a GPU picks as vulkan" || bad "auto with a GPU spark line"
-# SITE_AI_BUDGET=30 drops the budget to 5 GB (18 * 30 / 100): qwen3-4b
-# (5 GB) still fits, gemma4-e4b (8 GB) no longer does -- it would at the
+# SITE_AI_BUDGET=30 drops the budget to 5 GB (18 * 30 / 100): qwen3-5-2b
+# (3 GB) still fits, gemma4-e4b (8 GB) no longer does -- it would at the
 # default 60 % (the case just above); the header names the percent too.
 out=$(lm SPARK_MEM_TOTAL_GB=18 SITE_AI_BUILD=vulkan SITE_AI_BUDGET=30) || bad "--list-models failed"
-printf '%s\n' "$out" | grep -qx 'spark: qwen3-4b' && ok "SITE_AI_BUDGET=30: the budget drops to 5 GB, gemma4-e4b no longer fits" || bad "SITE_AI_BUDGET=30 spark line: $(printf '%s\n' "$out" | grep '^spark')"
+printf '%s\n' "$out" | grep -qx 'spark: qwen3-5-2b' && ok "SITE_AI_BUDGET=30: the budget drops to 5 GB, gemma4-e4b no longer fits" || bad "SITE_AI_BUDGET=30 spark line: $(printf '%s\n' "$out" | grep '^spark')"
 printf '%s\n' "$out" | head -1 | grep -q 'budget 5 GB (30%)' && ok "the header names the SITE_AI_BUDGET percent" || bad "header: $(printf '%s\n' "$out" | head -1)"
 out=$(lm SPARK_MEM_TOTAL_GB=18) || bad "--list-models failed"
 printf '%s\n' "$out" | head -1 | grep -q ', cpu$' && ok "SITE_AI_BUILD=auto: cpu with no GPU in sysfs" || bad "auto without a GPU: $(printf '%s\n' "$out" | head -1)"

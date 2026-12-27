@@ -148,3 +148,48 @@ def version():
     except OSError:
         pass
     return v
+
+
+def source_url(v, configured="", repo=REPO):
+    """Public link for the loaded server. Resolve once at startup, offline.
+    A packager may specify its own complete source, including build scripts.
+    Never fall back to an upstream claim for an invalid operator setting."""
+    if configured:
+        from urllib.parse import urlsplit
+        if len(configured) > 2048 or not re.fullmatch(
+                r"https://[a-zA-Z0-9.-]+(?::[0-9]{1,5})?/[a-zA-Z0-9._~+/-]+", configured):
+            return ""
+        try:
+            target = urlsplit(configured)
+            if target.port == 0 or not target.hostname.strip(".") or any(
+                    part in (".", "..") for part in target.path.split("/")):
+                return ""
+        except ValueError:
+            return ""
+        return configured
+    if not re.fullmatch(r"[0-9]+\.[0-9]+(?:\.[0-9]+)?", v):
+        return ""
+    from . import update
+
+    def git(*args):
+        rc, text = run(["git", "--no-replace-objects", "--no-optional-locks", "-C", repo,
+                        "-c", "core.fsmonitor=false", *args], timeout=2,
+                       env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""))
+        return text.rstrip("\n") if rc == 0 else None
+
+    upstream = "github.com/forgewright-ai/spark"
+    if git("config", "--get", "remote.origin.url") not in (
+            "https://" + upstream, "https://" + upstream + ".git", "git@" + upstream.replace("/", ":", 1) + ".git"):
+        return ""
+    tag = "v" + v
+    sha = git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}")
+    if not sha or sha != git("rev-parse", "--verify", "HEAD") or git("replace", "-l") != "":
+        return ""
+    # Exclude sparse and assume-unchanged checkouts where status may
+    # overlook local edits. A lightweight or unsigned tag cannot qualify.
+    tracked = git("ls-files", "-v", "-z")
+    if (not tracked or any(not path.startswith("H ") for path in tracked.split("\0") if path)
+            or git("status", "--porcelain", "--untracked-files=normal") != ""
+            or update.verified(tag, repo)[0] != "spark-release"):
+        return ""
+    return "https://" + upstream + "/tree/" + sha

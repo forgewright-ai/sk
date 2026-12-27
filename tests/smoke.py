@@ -7786,10 +7786,10 @@ def living_waits_cases(t):
         # --- the notice: one text, get's copy equal byte for byte; update
         # says it once ever, a terminal or not, and asks nothing
         with open(os.path.join(REPO, "get"), encoding="utf-8") as f:
-            got = re.findall(r"(?m)^ +'(\* [^']*)'(?: \\)?$", f.read())
+            got = f.read()
         mine = "".join(l + "\n" for l in _su.NOTICE)
-        t.ok(tuple(got) == _su.NOTICE and len(_su.NOTICE) == 2,
-             "notice: get's two lines are setup.NOTICE, byte for byte", repr(got))
+        t.ok(len(_su.NOTICE) == 2 and all(got.count("'" + line + "'") == 1 for line in _su.NOTICE),
+             "notice: get carries setup's program and model lines exactly once")
         t.ok(all(l.startswith("* ") and len(l) <= 80 and l == l.strip() for l in _su.NOTICE)
              and "licence" not in mine and "license " not in mine and "no warranty" in mine
              and "own risk" not in mine and _su.NOTICE[-1].startswith("* a model can be wrong"),
@@ -13842,6 +13842,9 @@ def main():
              and "Llama-3.2- " not in out and "Gemma-Term " not in out,
              "spark model list: a license's first word in whole parts, never cut mid-part", out)
         t.ok(all(len(ln) <= 80 for ln in out.splitlines()[1:]), "spark model list: the sized license column keeps 80 columns", out)
+        t.ok(all(re.search(r"^  . +%s .* unverified " % n, out, re.M)
+                 for n in ("qwen3-4b", "qwen3-14b", "qwen3-30b-a3b")) and
+             out.count("Apache-2.0 covers the base") == 3, "model list distinguishes unverified files", out)
         # every tested row of models.env has a ground score: yours stands in
         t.ok(re.search(r"^ +u +llama3-2-1b .* Llama-3\.2 +line ", out, re.M), "a tested row with no score says line", out)
         t.ok(re.search(r"^     gemma4-26b-a4b .* Apache-2\.0 +\d+/\d+ ", out, re.M), "a scored row says its score", out)
@@ -13913,7 +13916,7 @@ def main():
         t.ok(linux_pick(SPARK_SYSFS_DRM=home + "/drm").startswith("gemma4-e4b none vulkan "),
              "twin: SITE_AI_BUILD=auto is vulkan when a DRM device reports VRAM", linux_pick(SPARK_SYSFS_DRM=home + "/drm"))
         t.ok(linux_pick().startswith("gemma4-e4b none cpu "), "twin: SITE_AI_BUILD=auto is cpu with no GPU in sysfs", linux_pick())
-        t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto").startswith("qwen3-5-2b qwen3-4b cpu "),
+        t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto").startswith("qwen3-5-2b qwen3-5-4b cpu "),
              "twin: ember auto takes the first in the list under the cap beside the smallest", linux_pick(SITE_AI_BUILD="cpu", SITE_EMBER_MODEL="auto"))
         t.ok(linux_pick(SITE_AI_BUILD="cpu", SITE_AI_MODEL="qwen3-14b") == "qwen3-14b none cpu -",
              "twin: a named model is never second-guessed, no note", linux_pick(SITE_AI_BUILD="cpu", SITE_AI_MODEL="qwen3-14b"))
@@ -13926,11 +13929,11 @@ def main():
         t.ok(linux_pick(SITE_AI_BUILD="cpu", SPARK_MEM_TOTAL_GB="6") == "qwen3-5-2b none cpu -",
              "twin: 6 GB -> the smallest row, nothing held back", linux_pick(SITE_AI_BUILD="cpu", SPARK_MEM_TOTAL_GB="6"))
         # SITE_AI_BUDGET=30 on the 18 GB rig drops the budget to 5.4 GB:
-        # qwen3-4b (5 GB) still fits, qwen3-8b (7 GB) no longer does (it
+        # qwen3-4b fits but its file terms are unknown. qwen3-8b no longer fits (it
         # would at the default 60 %, tests/install_test.sh section 8 pins
         # the same rig on bootstrap.sh's twin)
-        t.ok(linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30") == "qwen3-4b none vulkan -",
-             "twin: SITE_AI_BUDGET=30 -> qwen3-4b, qwen3-8b no longer fits",
+        t.ok(linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30") == "qwen3-5-2b none vulkan -",
+             "twin: SITE_AI_BUDGET=30 -> qwen3-5-2b, skip the unverified quantization",
              linux_pick(SITE_AI_BUILD="vulkan", SITE_AI_BUDGET="30"))
         # 24 GB -> a 14.4 GB budget: gemma4-e4b, the first in the list that
         # fits, on metal (no cap) and on cpu (its 4B working parameters
@@ -14828,24 +14831,24 @@ def main():
         rc, out = _setup_tty(b"n\n")
         t.ok(rc == 0 and "go on? [no]:" not in out and _nsu.NOTICE[0] not in out and "open a new shell" in out,
              "setup again: the notice is not printed and nothing is asked", out)
-        # get showed the two lines a moment ago (SPARK_NOTICE_SHOWN=1,
+        # get showed the two lines a moment ago (SPARK_NOTICE_SHOWN=AGPL-3.0-only,
         # set on the setup it starts): the question alone; a no names how
         # to come back to the clone; a yes goes on; with no terminal the
         # notice prints nothing at all, and it is marked shown
         os.remove(_noticed)
         os.remove(_site)
-        rc, out = _setup_tty(b"\n", SPARK_NOTICE_SHOWN="1")
+        rc, out = _setup_tty(b"\n", SPARK_NOTICE_SHOWN="AGPL-3.0-only")
         t.ok(rc == 0 and out.count("* go on? [no]: ") == 1 and not any(l in out for l in _nsu.NOTICE)
              and out.rstrip().splitlines()[-1] == "* nothing set up -- %s/bin/spark setup when you are ready" % REPO
              and "nothing changed" not in out and not os.path.exists(_site) and not os.path.exists(_noticed),
              "setup after get, at a terminal: the question alone, and a no says how to come back -- nothing written", out)
-        rc, out = _setup_tty(b"yes\n", SPARK_NOTICE_SHOWN="1")
+        rc, out = _setup_tty(b"yes\n", SPARK_NOTICE_SHOWN="AGPL-3.0-only")
         t.ok(rc == 0 and out.count("* go on? [no]: ") == 1 and not any(l in out for l in _nsu.NOTICE)
              and "open a new shell" in out and os.path.exists(_site) and os.path.exists(_noticed),
              "setup after get, at a terminal: a yes goes on and marks the notice shown, the lines not printed again", out)
         os.remove(_noticed)
         os.remove(_site)
-        rc, out, err = spark("setup", "--yes", "--no-serve", "--model", "none", extra=dict(off, SPARK_NOTICE_SHOWN="1"))
+        rc, out, err = spark("setup", "--yes", "--no-serve", "--model", "none", extra=dict(off, SPARK_NOTICE_SHOWN="AGPL-3.0-only"))
         t.ok(rc == 0 and not any(l in out for l in _nsu.NOTICE) and "go on? [no]:" not in out and "GB for models" in out
              and os.path.exists(_noticed),
              "setup after get, no terminal: nothing printed for the notice, no question, marked shown", out + err)

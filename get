@@ -122,11 +122,9 @@ main() {
     done
     case $dir in "$HOME"/*) show="~${dir#"$HOME"}" ;; *) show=$dir ;; esac
     printf 'spark get -- installs spark in %s (no sudo)\n' "$show"
-    # the notice, before anything changes: lib/spark/setup.py's NOTICE,
-    # byte for byte (tests/smoke.py holds the two equal); spark setup
-    # asks the one question
+    # The installer and the selected checkout can have different terms.
     printf '%s\n' \
-        '* spark code is AGPL-3.0-only with no warranty -- see LICENSE' \
+        '* installer is AGPL-3.0-only with no warranty' \
         '* a model can be wrong -- read a command before you run it'
 
     os=$(uname -s)
@@ -253,13 +251,25 @@ main() {
         trap - EXIT HUP INT TERM
         printf 'ok     clone        %s at %s\n' "$show" "$found"
     fi
+    # Read the selected commit, including on a historical install. Do
+    # not suppress setup's own notice if the program terms are unknown.
+    SPARK_NOTICE_SHOWN=
+    case $(release_git "$dir" show HEAD:LICENSE 2>/dev/null | head -n 2) in
+        'MIT License'*)
+            printf '%s\n' '* spark code is MIT licensed and comes with no warranty -- see LICENSE'
+            SPARK_NOTICE_SHOWN=1 ;;
+        *'GNU AFFERO GENERAL PUBLIC LICENSE'*)
+            case $(release_git "$dir" show HEAD:NOTICE 2>/dev/null | head -n 5) in
+                *'SPDX-License-Identifier: AGPL-3.0-only')
+                    printf '%s\n' '* spark code is AGPL-3.0-only with no warranty -- see LICENSE'
+                    SPARK_NOTICE_SHOWN=AGPL-3.0-only ;;
+            esac ;;
+    esac
+    [ -n "$SPARK_NOTICE_SHOWN" ] || printf '%s\n' '* check the selected program terms in its source'
     if [ "$clone_only" = 1 ]; then
         printf 'next: %s/bin/spark setup\n' "$show"
         exit 0
     fi
-    # the notice was shown above: setup asks its one question and does
-    # not print the two lines again
-    SPARK_NOTICE_SHOWN=1
     export SPARK_NOTICE_SHOWN
     # under `curl | sh` stdin is this script: the questions read the terminal
     if [ -t 1 ] && [ -c /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
