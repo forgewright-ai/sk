@@ -3050,9 +3050,11 @@ and may change freely.
     The whole prompt, including any cached prefix, plus 400 reply tokens
     must fit the spark role's reported context. A larger request or a
     failed count exits 1 without a plan. The Forge handles this check
-    on its local upstream for requests marked `spark_steps`. Direct
-    remote servers, older Forges and servers without a properties route
-    retain server-side handling with no advance guarantee of fit.
+    on its local upstream for requests marked `spark_steps`. Outside
+    loopback, counting requires the exact address recorded by spark
+    and a verified local engine still listening there. Other addresses,
+    older Forges and loopback servers without a properties route retain
+    server-side handling with no advance guarantee of fit.
     The request carries each tool as one line (`steps.PlanningTool`).
     It gives the name, arguments and up to 160 characters of the
     description (`STEPS_DESCRIPTION_MAX`), scrubbed by `mcp.short`.

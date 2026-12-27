@@ -1,4 +1,5 @@
 """Disposable command, wire and provider contracts. No native model."""
+import io
 import json
 import os
 import subprocess
@@ -6,6 +7,7 @@ import sys
 import tempfile
 import threading
 import unittest
+import urllib.error
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -728,6 +730,52 @@ class Commands(unittest.TestCase):
         p = self.spark("steps", "inspect", stdin=tools, SPARK_CTX="128")
         self.assertEqual(p.returncode, 0, p.stderr)
         self.assertEqual(self.server.bodies[0]["max_tokens"], 400)
+
+    def test_steps_managed_address(self):
+        host, cfg = "192.0.2.7", Mock(port=8181, local_token_file="fixture")
+        url = "http://192.0.2.7:8181"
+        argv = ["llama-server", "--api-key-file", "fixture", "--host", host, "--port", "8181"]
+
+        def plan(target):
+            wire.chat_grammar(cfg, target, [], "fixture", model="spark", steps=True, timeout=2)
+
+        with patch.object(wire, "serve_url", return_value=url) as saved, \
+                patch.object(engine, "live_args", return_value=argv), patch("spark.own_address", return_value=True), \
+                patch.object(engine, "own_pids", return_value=[61]), patch.object(engine, "listening", return_value=True) as live, \
+                patch.object(wire, "request_headers", return_value={}), \
+                patch.object(wire._DIRECT_MODEL, "open") as count, patch.object(wire, "_json_reply") as generate:
+            for capacity, size in ((512, 113), (0, 0), (512, 112)):
+                count.reset_mock()
+                count.side_effect = [io.BytesIO(json.dumps(d).encode()) for d in (
+                    {"default_generation_settings": {"n_ctx": capacity}},
+                    {"prompt": "formatted"}, {"tokens": [1] * size})]
+                if size == 112:
+                    plan(url)
+                    generate.assert_called_once()
+                else:
+                    with self.assertRaises(wire.BrainError):
+                        plan(url)
+                    generate.assert_not_called()
+                paths = ["/props?model=spark", "/apply-template", "/tokenize"] if capacity else ["/props?model=spark"]
+                self.assertEqual([c.args[0].full_url for c in count.call_args_list], [url + p for p in paths])
+            live.assert_called_with(61, host, 8181)
+            generate.reset_mock()
+            count.side_effect = urllib.error.HTTPError(url, 404, "missing", {}, io.BytesIO())
+            with self.assertRaises(wire.BrainError):
+                plan(url)
+            generate.assert_not_called()
+            count.reset_mock()
+            for target in ("http://192.0.2.8:8181", "http://192.0.2.7:8182",
+                           "https://192.0.2.7:8181", url + "/other", "http://model.example.invalid:8181"):
+                saved.return_value = target
+                plan(target)
+            saved.return_value = ""
+            plan(url)
+            saved.return_value = url
+            live.return_value = False
+            plan(url)
+            count.assert_not_called()
+            self.assertEqual(generate.call_count, 7)
 
     def test_steps_counting_stops(self):
         with patch.object(wire, "_json_reply") as generate, patch.object(wire, "request_headers", return_value={}), \

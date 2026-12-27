@@ -1316,9 +1316,16 @@ def check_steps_fit(cfg, url, body, timeout):
     """Count the whole prompt on the selected local llama-server, including
     any cached prefix. The role's n_ctx is already the per-request limit.
     Never send the prompt to extra endpoints on a remote server."""
-    if not loopback_host(_origin(url)[1]):
-        return
     end = min(time.monotonic() + timeout, GENERATION_END.get() or float("inf"))
+    host = _origin(url)[1]
+    loopback = loopback_host(host)
+    if not loopback:
+        from . import engine
+        # A saved serve-url alone can be stale. Require the exact address
+        # spark published and proof that our engine still listens there.
+        if (url != serve_url() or url != "http://%s:%d" % (host, cfg.port)
+                or engine.bound_host(cfg) != host):
+            return
 
     def remaining():
         peer = BODY_PEER.get()
@@ -1339,7 +1346,7 @@ def check_steps_fit(cfg, url, body, timeout):
         try:
             props = metadata("/props?model=spark")
         except urllib.error.HTTPError as e:
-            if e.code in (404, 405, 501):  # compatible server without llama-server properties
+            if loopback and e.code in (404, 405, 501):  # compatible server without llama-server properties
                 e.close()
                 remaining()
                 return

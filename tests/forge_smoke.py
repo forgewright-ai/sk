@@ -447,6 +447,30 @@ def generation_admission(ok):
             ok(checked["max_tokens"] == 400 and "spark_steps" not in checked,
                "only the Forge reads the steps marker, and checks the forwarded allowance")
 
+        # The Forge must recognize its own verified non-loopback engine.
+        address = "http://192.0.2.7:8181"
+        server.cfg.port = 8181
+        with patch.object(server.upstream, "require", return_value=address) as upstream, \
+                patch.object(wire, "serve_url", return_value=address), \
+                patch("spark.engine.bound_host", return_value="192.0.2.7"), \
+                patch.object(wire, "request_headers", return_value={}), \
+                patch.object(wire._DIRECT_MODEL, "open") as count:
+            for capacity in (512, 0):
+                count.side_effect = [io.BytesIO(json.dumps(d).encode()) for d in (
+                    {"default_generation_settings": {"n_ctx": capacity}},
+                    {"prompt": "formatted"}, {"tokens": [1] * 113})]
+                denied, _, work = request("v1_chat", "large", steps=True)
+                work.join(2)
+                ok(denied.answers == [(502, "bad", None)] and not calls and server.generations.active is None,
+                   "managed Forge upstream: no generation with insufficient or unknown room", failures)
+            count.reset_mock()
+            upstream.return_value = "http://192.0.2.8:8181"
+            remote, _, work = request("v1_chat", "remote", steps=True)
+            work.join(2)
+            ok(calls == ["remote"] and not count.called and remote.started,
+               "the Forge forwards a remote request without extra counting calls", failures)
+            calls.clear()
+
         # One slow generation, then mixed browser/API callers in admission order.
         a, _, ta = request('api_chat', 'slow')
         assert entered.wait(2)
