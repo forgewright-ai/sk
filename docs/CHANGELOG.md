@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.130
+
+- `spark steps` checks that the local model has room for the whole
+  request and a 400-token reply before asking for a plan.
+
 ## v1.129
 
 - With an approved home Wi-Fi network and a local model, invite a

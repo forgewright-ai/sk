@@ -113,7 +113,9 @@ spark chat                      talk with the model
   A refused step leaves no partial plan. Missing choices get a question.
   The caller checks current targets and decides what to run.
   `spark steps --preflight < tools.json` checks catalog limits without
-  running tools or contacting a model.
+  running tools or contacting a model. When you ask for a plan, the
+  local engine checks that the request and a 400-token reply fit.
+  Other servers may only check the size when answering.
 - `spark serve on`: use this machine's model from a browser or another
   machine. [Read about network access](#on-this-machine) before sharing.
 - `spark voice on`: spark reads aloud.

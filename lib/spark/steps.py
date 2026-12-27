@@ -51,7 +51,8 @@ USAGE = """spark steps -- the tool calls that do what you say (tools on stdin)
   not fit its tool, and why). A malformed reply is a refusal too.
   A plan has an empty answer. If any step is refused, no steps remain.
   Ask again with the missing choice or a smaller request. Nothing runs.
-  Exit 1 when no model answers.
+  The local engine checks room for the request and a 400-token reply.
+  Exit 1 when the request does not fit or no model answers.
   From a pipe: spark steps mute the sound < tools.json
 """
 
@@ -333,7 +334,7 @@ def cmd_steps(args):
         msgs = s._messages("", context + "\n\nDo this: " + text)
         reply, s.timings = s._retry_fresh(lambda: wire.chat_grammar(
             cfg, s.url, msgs, grammar, max_tokens=STEPS_TOKENS, forge=s.forge, model=s.role,
-            timeout=STEPS_TIMEOUT))
+            timeout=STEPS_TIMEOUT, steps=True))
         s.note_sent(s.timings)
     except wire.BrainError as e:
         sys.stderr.write("! %s\n" % e.hint)

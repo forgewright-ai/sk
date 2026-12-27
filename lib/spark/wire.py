@@ -351,12 +351,12 @@ class _PageHTTPS(_WatchHeaders, tls.TrustHandler):
 _DIRECT_MODEL = urllib.request.build_opener(urllib.request.ProxyHandler({}), _OriginRedirect(), _PageHTTP(), _PageHTTPS())
 
 
-def open_request(req, timeout, *, forge=False):
+def open_request(req, timeout, *, forge=False, direct=False):
     """A known Forge's account, store and model requests are private even
     without a token. Public discovery uses forge_health, not this path."""
     allowed = MODEL_SCOPE.get()
-    if allowed is not None:
-        if not allowed(req.type + "://" + req.host):
+    if allowed is not None or direct:
+        if allowed is not None and not allowed(req.type + "://" + req.host):
             raise ForgeTransportError("phone chat paused -- check the local model and Wi-Fi")
         req._spark_private_forge = True  # same origin only, including requests without a bearer
         return _DIRECT_MODEL.open(req, timeout=timeout)
@@ -1312,7 +1312,76 @@ def tools_gbnf(tools, steps_max, task=False):
     return "\n".join(["root ::= %s" % top] + ["%s ::= %s" % kv for kv in rules.items()]) + "\n" + GRAMMAR_BASE
 
 
-def chat_grammar(cfg, url, messages, grammar, max_tokens=400, temperature=0.2, forge=False, model=None, timeout=None):
+def check_steps_fit(cfg, url, body, timeout):
+    """Count the whole prompt on the selected local llama-server, including
+    any cached prefix. The role's n_ctx is already the per-request limit.
+    Never send the prompt to extra endpoints on a remote server."""
+    end = min(time.monotonic() + timeout, GENERATION_END.get() or float("inf"))
+    host = _origin(url)[1]
+    loopback = loopback_host(host)
+    if not loopback:
+        from . import engine
+        # A saved serve-url alone can be stale. Require the exact address
+        # spark published and proof that our engine still listens there.
+        if (url != serve_url() or url != "http://%s:%d" % (host, cfg.port)
+                or engine.bound_host(cfg) != host):
+            return
+
+    def remaining():
+        peer = BODY_PEER.get()
+        if peer and not peer():
+            raise BrainError("cut", "the reader disconnected")
+        left = end - time.monotonic()
+        if left <= 0:
+            raise BrainError("timeout", "the model took too long to count the request")
+        return left
+
+    def metadata(path, data=None):
+        req = urllib.request.Request(url + path, data=_encode(data) if data else None,
+                                     headers=request_headers(cfg, url))
+        with open_request(req, timeout=remaining(), direct=True) as r:
+            return _metadata(r, remaining())
+
+    try:
+        try:
+            props = metadata("/props?model=spark")
+        except urllib.error.HTTPError as e:
+            if loopback and e.code in (404, 405, 501):  # compatible server without llama-server properties
+                e.close()
+                remaining()
+                return
+            raise
+        capacity = props["default_generation_settings"]["n_ctx"]
+        if type(capacity) is not int or capacity <= 0:
+            raise ValueError
+        template = {k: body[k] for k in ("model", "messages", "chat_template_kwargs", "reasoning_budget_tokens")
+                    if k in body}
+        prompt = metadata("/apply-template", template)["prompt"]
+        if not isinstance(prompt, str) or not prompt.strip() or textmod.utf8(prompt) != prompt:
+            raise ValueError
+        tokens = metadata("/tokenize", {"model": "spark", "content": prompt,
+                                        "add_special": True, "parse_special": True})["tokens"]
+        if not isinstance(tokens, list) or not tokens or any(type(t) is not int or t < 0 for t in tokens):
+            raise ValueError
+        remaining()
+    except (OSError, ValueError, TypeError, KeyError, http.client.HTTPException) as e:
+        if isinstance(e, urllib.error.HTTPError):
+            e.close()
+            if e.code == 401:
+                raise BrainError("auth", _auth_hint(cfg, url, False)) from None
+            if e.code == 503:
+                raise BrainError("loading", LOADING) from None
+        if _socket_timeout(getattr(e, "reason", e)):
+            raise BrainError("timeout", "the model took too long to count the request") from None
+        raise BrainError("bad", "could not check the model's context -- no plan requested") from None
+    needed = len(tokens) + body["max_tokens"]
+    if needed > capacity:
+        raise BrainError("bad", "the request and reply need %d tokens, the model holds %d -- send less"
+                         % (needed, capacity))
+
+
+def chat_grammar(cfg, url, messages, grammar, max_tokens=400, temperature=0.2, forge=False, model=None, timeout=None,
+                 steps=False):
     """One JSON object held by `grammar`, parsed: chat_json for a grammar
     made elsewhere (tools_gbnf). (reply, timings)."""
     body = {"messages": messages, "max_tokens": max_tokens, "temperature": temperature,
@@ -1321,6 +1390,11 @@ def chat_grammar(cfg, url, messages, grammar, max_tokens=400, temperature=0.2, f
     body.update(NO_THINK_BUDGET)
     if model is not None:
         body["model"] = model
+    if steps:
+        if forge:
+            body["spark_steps"] = True  # only the Forge knows its upstream and context
+        else:
+            check_steps_fit(cfg, url, body, timeout or cfg.timeout)
     return _json_reply(cfg, url, body, max_tokens, timeout, forge)
 
 
