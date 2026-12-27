@@ -167,7 +167,7 @@ def serving_stems(cfg):
 
 def display_terms(row):
     """Report file uncertainty without changing the catalog or selection policy."""
-    if row[4] in config.UNVERIFIED_GGUF:
+    if config.unverified_builtin(row):
         return "unverified (base model only) " + row[8], "Apache-2.0 covers the base. Check the GGUF terms."
     return row[8], row[9]
 
@@ -346,7 +346,7 @@ def _license_ok(row, verb):
     name = row[0]
     license_, note = display_terms(row)
     if config.is_open(row[8]):
-        if row[4] in config.UNVERIFIED_GGUF:
+        if config.unverified_builtin(row):
             say("%s: %s" % (name, note))
         return True
     say("%s licence: %s" % (name, license_ or "none on file"))

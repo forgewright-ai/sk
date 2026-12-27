@@ -601,6 +601,10 @@ def model_parity(rows):
         check(not model._downloads_pending(cfg), "an upgrade schedules no replacement model")
         for row in rows:
             if row[4] in config.UNVERIFIED_GGUF:
+                for field, value in ((0, "alias"), (4, "0" * 64), (6, "user")):
+                    other = list(row)
+                    other[field] = value
+                    check(model.display_terms(other) == row[8:10], "warning needs matching source, name and digest")
                 with patch.object(model, "say") as show, patch.object(model, "confirm") as ask, \
                         patch.object(sys, "stdin") as tty, patch.dict(os.environ, SPARK_YES=""):
                     tty.isatty.return_value = True
@@ -657,8 +661,8 @@ def inventory(doc):
                  or c["type"] == "machine-learning-model" or
                  (c["type"] == "data" and c["hashes"][0]["content"] in rows)}
     check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
-    check({sha for sha in rows if index["downloads"][sha]["license"] == "NOASSERTION"} == config.UNVERIFIED_GGUF,
-          "selection and the reviewed inventory agree by file digest")
+    check({sha: r[0] for sha, r in rows.items() if index["downloads"][sha]["license"] == "NOASSERTION"}
+          == config.UNVERIFIED_GGUF, "catalog names and the reviewed inventory agree by digest")
     model_parity(list(rows.values()))
     for sha, c in downloads.items():
         row = index["downloads"][sha]

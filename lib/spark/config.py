@@ -436,11 +436,16 @@ OPEN_LICENSES = ("Apache-2.0", "MIT")     # the first word of a MODEL_*_LICENSE 
 # These exact GGUF files have a base license but no quantizer
 # declaration. Keep this small lookup off the full SBOM read path.
 # docs_test matches it to the reviewed downloads by digest.
-UNVERIFIED_GGUF = frozenset((
-    "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e",
-    "915913e22399475dbe6c968ac014d9f1fbe08975e489279aede9d5c7b2c98eb6",
-    "382b4f5a164d200f93790ee0e339fae12852896d23485cfb203ce868fea33a95",
-))
+UNVERIFIED_GGUF = {
+    "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e": "qwen3-4b",
+    "915913e22399475dbe6c968ac014d9f1fbe08975e489279aede9d5c7b2c98eb6": "qwen3-14b",
+    "382b4f5a164d200f93790ee0e339fae12852896d23485cfb203ce868fea33a95": "qwen3-30b-a3b",
+}
+
+
+def unverified_builtin(row):
+    """A local alias can share the file without sharing our declaration."""
+    return row[6] == "repo" and UNVERIFIED_GGUF.get(row[4]) == row[0]
 
 
 def is_open(license_):

@@ -2060,6 +2060,50 @@ def main():
             ok(len(pending) == 3 and all(r["open"] and r["license"].startswith("unverified ")
                                          and "Apache-2.0" in r["license"] for r in pending),
                "/api/models separates file and base terms for all three quantizations")
+            # A local alias of the very same download has its own terms.
+            # Use the real table and clients, without applying any model.
+            with open(os.path.join(REPO, "models.env")) as f:
+                pin = next(line for line in f if line.startswith("MODEL_QWEN3_4B="))
+            mirror = (pin.replace("MODEL_QWEN3_4B=", "MODEL_LAB_COPY=")
+                      + 'MODEL_LAB_COPY_LICENSE="LabUse https://example.org/terms"\n'
+                      + 'MODEL_LAB_COPY_NOTE="Ask before copying"\n')
+            catalog = os.path.join(home, ".config", "spark", "models.env")
+            with open(catalog, "x") as f:
+                f.write(mirror)
+            try:
+                st, _, raw = req(url, "GET", "/api/models", headers=ubearer, timeout=30)
+                alias = next(r for r in json.loads(raw)["models"] if r["name"] == "lab-copy")
+                ok(st == 200 and alias["license"] == "LabUse https://example.org/terms"
+                   and alias["note"] == "Ask before copying" and not alias["open"]
+                   and alias["source"] == "user" and alias["mark"] == "u",
+                   "mirror: API keeps user terms, note and origin")
+                rc, out, _ = spark("model", "list")
+                ok(rc == 0 and any("u lab-copy" in line and "LabUse" in line for line in out.splitlines())
+                   and "Ask before copying" in out and out.count("Apache-2.0 covers the base") == 3,
+                   "mirror: CLI keeps the local terms beside three built-in warnings")
+                rc, out, _ = spark("model", "--porcelain")
+                ok(rc == 0 and any(line.startswith("lab-copy\tuser\t") and "\tLabUse\t" in line
+                                   for line in out.splitlines()), "mirror: porcelain keeps user declaration")
+                listed = subprocess.run(["sh", os.path.join(REPO, "bootstrap.sh"), "--list-models"],
+                                        env=dict(env, SITE_AI_MODEL="lab-copy"), text=True, capture_output=True, timeout=60)
+                ok(listed.returncode == 0 and "*u lab-copy " in listed.stdout and "? qwen3-4b " in listed.stdout,
+                   "mirror: bootstrap keeps the user marker and the built-in warning")
+                rc, out, _ = spark("ver", "--sbom")
+                item = next(c for c in json.loads(out)["components"] if c["name"] == "lab-copy")
+                ok(rc == 0 and item["licenses"] == [{"license": {"name": "NOASSERTION"}}]
+                   and {"name": "spark:declared", "value": "LabUse"} in item["properties"],
+                   "mirror: SBOM separates declared terms from the artifact review")
+            finally:
+                os.remove(catalog)
+            with tempfile.TemporaryDirectory() as lab:
+                os.mkdir(os.path.join(lab, "spark"))
+                with open(os.path.join(lab, "spark", "models.env"), "w") as f:
+                    f.write(mirror)
+                extra = dict(XDG_CONFIG_HOME=lab, XDG_STATE_HOME=lab + "/state")
+                for command in (("model", "lab-copy"), ("setup", "--yes", "--no-serve", "--no-demo", "--model", "lab-copy")):
+                    rc, out, err = spark(*command, extra=extra)
+                    ok(rc == 0 and "lab-copy licence: LabUse https://example.org/terms" in out
+                       and "Ask before copying" in out, "mirror: " + command[0] + " shows local terms on selection", err[:200])
             # the table follows site.env as it is NOW: `spark model NAME` restarts
             # spark-serve, not the forge, and the forge used to answer from the
             # config it started with (the star stayed on the old pick)
