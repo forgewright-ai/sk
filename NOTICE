@@ -20,8 +20,9 @@ Separate works
   International (CC BY-NC-ND-4.0). See
   https://creativecommons.org/licenses/by-nc-nd/4.0/
 - The existing banner, icons, illustrations, project documentation and
-  project test fixtures retain their MIT notice. Captured command help
-  remains subject to upstream terms. See lib/spark/rights.json.
+  project test fixtures retain their MIT notice. The grading tables
+  contain command facts. Local manual text stays outside the release.
+  See lib/spark/rights.json.
 - The web fonts retain their SIL Open Font License 1.1 terms. See
   lib/spark/forge/fonts/OFL-Atkinson.txt and OFL-Monaspace.txt.
 - Third-party software and model files have their own terms. See

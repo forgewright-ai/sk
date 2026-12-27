@@ -12,7 +12,7 @@
         "lib/spark/forge/tokens.css"
       ]
     },
-    "captured-help": {
+    "command-facts": {
       "license": "NOASSERTION",
       "paths": [
         "tests/line_audition/help-arch.json",
@@ -22,7 +22,7 @@
         "tests/line_audition/help-opensuse.json",
         "tests/line_audition/help-void.json"
       ],
-      "review": "Mixed upstream command help; check individual notices before distribution"
+      "review": "Tool and option facts only. No license asserted for upstream manuals."
     },
     "development": {
       "license": "AGPL-3.0-only",

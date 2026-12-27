@@ -557,7 +557,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 runs its selftest)
                 line_audition.py + line_audition/ (the prompt line per OS and on
                 spark's own verbs against a live model; answers graded by each
-                OS's --help snapshot and spark's tree; cases.json holds the
+                OS's command facts and spark's tree; cases.json holds the
                 questions, 24 of those about spark held out and never tuned
                 on, 24 more second phrasings to tune on; accepted.json
                 holds commands the grader accepted: the
@@ -626,8 +626,8 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 commit also fails the run. An older or undated item stays
                 in the summary. A failed lookup fails the run. The job
                 has read access only. It opens no issue and changes no pin.
-                workflows/line-audition-help.yml: by hand, each OS's --help for
-                the commands the prompt-line audition names, as artifacts
+                workflows/line-audition-help.yml: by hand, availability and option
+                facts per OS; local search references stay outside the tree
                 dependabot.yml: the workflows' action sha pins, kept current weekly
                 PULL_REQUEST_TEMPLATE.md; ISSUE_TEMPLATE/bug.yml (the bug form,
                 its fields required), config.yml (no blank issue) and model-row.md

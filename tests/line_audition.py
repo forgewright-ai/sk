@@ -12,12 +12,12 @@
 # gathered ON that OS (collect), and spark's verbs come from the tree's
 # own TAB completion, so a retired verb fails with no list to keep.
 #
-#   python3 tests/line_audition.py run --os void --model NAME [--url URL]
+#   python3 tests/line_audition.py run --os void --model NAME --snapshot FILE [--url URL]
 #                                      [--arm off|judge|full] [--role spark|ember]
 #                                      [--out FILE] [--split dev|held|all]
 #                                      [--subject tools|spark|desktop] [--case ID] [-v]
-#   python3 tests/line_audition.py recall --os OS [--k 3] [--split dev|held|all] [-v]
-#   python3 tests/line_audition.py collect [--os OS] --out help-OS.json
+#   python3 tests/line_audition.py recall --os OS --references DIR [--k 3] [--split dev|held|all] [-v]
+#   python3 tests/line_audition.py collect [--os OS] --out help-OS.json [--references DIR]
 #   python3 tests/line_audition.py report [--split dev|held|all] FILE...
 #   python3 tests/line_audition.py serve-candidate --model-file PATH [--port 8090]
 #   python3 tests/line_audition.py packages --os OS
@@ -112,7 +112,6 @@ DESKTOP_DIR = os.path.join(DATA, "desktop")
 DESKTOP_OS = "void"
 ARMS = ("off", "judge", "full")
 ROLES = ("spark", "ember")         # --role: which model answers the line (SPARK_LINE_ROLE)
-HELP_MAX = 4096          # the human-readable part of a snapshot entry
 MAN_MAX = 200000         # a man page read for options (git's is ~150 kB)
 LINES_MAX = 60           # option lines an entry keeps, each its first sentence
 SENTENCE_MAX = 100       # characters of one what, synopsis or option sentence
@@ -414,15 +413,15 @@ def _run_text(argv, env, timeout=15):
 
 
 def collect_tool(tool, path_env, man_extra=()):
-    """One snapshot entry: whether the tool exists here, its --help (or
-    man synopsis) for a person to read, the options its --help and man
+    """One snapshot entry: whether the tool exists here,
+    the options its --help and man
     page name, for the grader, and what a store indexes (what, synopsis,
     lines: see entry_text). --help is run only for tools outside
     NEVER_RUN, with no stdin, a pager of cat and a 15 s cap."""
     env = dict(os.environ, PATH=path_env, LC_ALL="C", LANG="C", PAGER="cat", MANPAGER="cat",
                GIT_PAGER="cat", MANWIDTH="100", TERM="dumb", NO_COLOR="1")
     where = shutil.which(tool, path=path_env)
-    entry = {"exists": bool(where), "path": clean(where or "")}
+    entry = {"exists": bool(where)}
     if not where:
         return entry
     helptext = "" if tool in NEVER_RUN else clean(_run_text([where, "--help"], env))
@@ -433,11 +432,6 @@ def collect_tool(tool, path_env, man_extra=()):
         if len(t) > 200 and "No manual entry" not in t[:200]:
             mans.append(t[:MAN_MAX])
     entry["man"] = bool(mans)
-    shown = helptext if len(helptext.strip()) > 40 else ""
-    if not shown and mans:
-        m = re.search(r"(?ms)^SYNOPSIS\s*$(.*?)(?=^[A-Z][A-Z ]+\s*$)", mans[0])
-        shown = m.group(1) if m else mans[0]
-    entry["help"] = shown.strip()[:HELP_MAX]
     entry.update(options_of(helptext + "\n" + "\n".join(mans)))
     entry["what"], entry["synopsis"], entry["lines"] = entry_text(helptext, mans)
     cmds = commands_text(tool, mans)
@@ -487,16 +481,70 @@ def tools_for(data, os_name):
     return sorted(names)
 
 
+def tool_facts(entry):
+    """Only the fields the independent grader and precision checks need."""
+    out = {k: entry[k] for k in ("exists", "man", "long", "short", "words") if k in entry}
+    if "commands" in entry:
+        cmd = entry["commands"]
+        out["commands"] = {k: cmd[k] for k in ("words", "prefix", "seen", "v") if k in cmd}
+    return out
+
+
+def grading_facts(snap):
+    """Keep the reference fingerprint so every arm sees the same evidence."""
+    import hashlib
+    tools = snap["tools"]
+    text = {name: [t[k] for k in ("what", "synopsis", "lines")]
+            for name, t in tools.items() if t["exists"]}
+    facts = {n: tool_facts(t) for n, t in tools.items()}
+    raw = json.dumps([snap["os"], facts, text], sort_keys=True, separators=(",", ":"))
+    return {"os": snap["os"], "pretty": snap["pretty"], "collected": snap["collected"],
+            "reference_sha256": hashlib.sha256(raw.encode()).hexdigest(), "tools": facts}
+
+
+def reference_matches(facts, snap):
+    try:
+        other = grading_facts(snap)
+        return all(other[k] == facts[k] for k in ("os", "tools", "reference_sha256"))
+    except (KeyError, TypeError, AttributeError):
+        return False
+
+
+def write_reference(folder, snap):
+    root = os.path.realpath(REPO)
+    folder = os.path.realpath(folder)
+    if os.path.commonpath([root, folder]) == root:
+        die("collect: choose a private reference directory outside the checkout")
+    path = os.path.join(folder, "help-%s.json" % snap["os"])
+    try:
+        with os.fdopen(os.open(path, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600), "w", encoding="utf-8") as f:
+            json.dump(snap, f, sort_keys=True)
+    except OSError as e:
+        die("collect: cannot create %s: %s" % (path, e.strerror))
+    return path
+
+
+def reference(os_name, path, facts):
+    if not path:
+        die("use collect --references DIR on %s, then run --snapshot FILE or recall --references DIR" % os_name)
+    snap = load_snapshot(os_name, path)
+    if not reference_matches(facts, snap):
+        die("missing or mismatched %s reference: check the file and matching grading facts" % os_name)
+    return snap
+
+
 def cmd_collect(args):
-    os_name, out = this_os(), ""
+    os_name, out, folder = this_os(), "", None
     it = iter(args)
     for a in it:
         if a == "--os":
             os_name = next(it, "")
         elif a == "--out":
             out = next(it, "")
+        elif a == "--references":
+            folder = next(it, "") or die("collect: --references needs a directory")
         else:
-            die("collect takes --os OS --out FILE")
+            die("collect takes --os OS [--out FILE] [--references DIR]")
     if os_name not in OSES:
         die("collect: say --os (one of %s)" % ", ".join(OSES))
     if os_name != this_os():
@@ -519,9 +567,16 @@ def cmd_collect(args):
     for tool in tools_for(data, os_name):
         tools[tool] = collect_tool(tool, path_env, man_extra.get(tool, ()))
     snap = {"os": os_name, "pretty": pretty, "collected": time.strftime("%Y-%m-%d"), "tools": tools}
+    if folder:
+        path = write_reference(folder, snap)
+        print("Private reference: %s" % path)
+        if not out:
+            return 0
+        if os.path.realpath(out) == path:
+            die("collect: use different files for the facts and the private reference")
     out = out or os.path.join(DATA, "help-%s.json" % os_name)
     with open(out, "w", encoding="utf-8") as f:
-        json.dump(snap, f, indent=1, sort_keys=True, ensure_ascii=True)
+        json.dump(grading_facts(snap), f, indent=1, sort_keys=True, ensure_ascii=True)
         f.write("\n")
     have = sum(1 for t in tools.values() if t["exists"])
     print("%s: %d tools, %d here, written to %s" % (os_name, len(tools), have, out))
@@ -1599,7 +1654,7 @@ def cmd_run(args):
         else:
             die("run takes --os OS --model NAME [--url URL] [--arm off|judge|full] [--role spark|ember] "
                 "[--out FILE] [--split dev|held|all] [--subject tools|spark|desktop] [--case ID] "
-                "[--store snapshot|local] [-v]")
+                "[--store snapshot|local] [--snapshot FILE] [-v]")
     if os_name not in OSES or not model:
         die("run: say --os (one of %s) and --model NAME (the label the report groups by)" % ", ".join(OSES))
     if subject and subject not in SUBJECTS + (DESKTOP,):
@@ -1620,9 +1675,11 @@ def cmd_run(args):
         # persona.prefix reads platform.system() for macOS, with no seam
         die("run: %s cases run on %s" % (os_name, "a Mac" if os_name == "macos" else "Linux (any family)"))
     data = load_cases()
-    snap = load_snapshot(os_name, snap_path)
-    if snap is None:
-        print("line_audition: no help-%s.json yet -- answers are kept, graded by `report` once it exists" % os_name)
+    snap = load_snapshot(os_name)
+    if store == "snapshot" or snap_path:
+        snap = reference(os_name, snap_path, snap)
+    elif not snap:
+        die("run: missing grading facts for " + os_name)
     # a snapshot gathered before a tool was asked about says nothing of
     # it, and a run takes what the snapshot does not hold for not there
     unasked = [t for t in tools_for(data, os_name) if t not in (snap or {}).get("tools", {})] if snap else []
@@ -1712,7 +1769,8 @@ def cmd_run(args):
            "desktop_prefix_sha": hashlib.sha256(prefixes[True].encode()).hexdigest()[:12] if True in prefixes else None,
            "prefix_facts": [l for l in prefix.splitlines()
                             if l.startswith(("Package manager", "System tools", PREFERRED_LINE))],
-           "snapshot": (snap or {}).get("collected"), "snapshot_lacks": unasked, "cases": results}
+           "snapshot": snap["collected"], "snapshot_lacks": unasked, "cases": results,
+           "reference_sha256": grading_facts(snap)["reference_sha256"] if store == "snapshot" else None}
     if not out:
         from spark import STATE_DIR
         d = os.path.join(STATE_DIR, "line_audition")
@@ -1963,6 +2021,9 @@ def cmd_report(args):
         with open(path, encoding="utf-8") as f:
             docs.append(json.load(f))
     snaps = dict((d["os"], load_snapshot(d["os"])) for d in docs)
+    for d in docs:
+        if d.get("reference_sha256") and d["reference_sha256"] != (snaps[d["os"]] or {}).get("reference_sha256"):
+            print("report: %s reference changed, regrading with current facts" % d["os"], file=sys.stderr)
     print("\n".join(report_lines(docs, spark_tree(), builtins_set(), load_cases(), snaps, split)))
     return 0
 
@@ -2062,6 +2123,7 @@ def cmd_recall(args):
     what the search is tuned on, so the held-out cases are left out
     unless --split says held or all."""
     oses, k, verbose, margins, split = [], 3, False, False, "dev"
+    folder = ""
     it = iter(args)
     for a in it:
         if a == "--os":
@@ -2074,10 +2136,12 @@ def cmd_recall(args):
             split = next(it, "")
         elif a == "-v":
             verbose = True
+        elif a == "--references":
+            folder = next(it, "")
         elif a == "--margins":
             margins = True
         else:
-            die("recall takes --os OS|all [--k 3] [--split dev|held|all] [-v] [--margins]")
+            die("recall takes --os OS|all --references DIR [--k 3] [--split dev|held|all] [-v] [--margins]")
     if not oses or any(o not in OSES for o in oses):
         die("recall: say --os (one of %s, or all)" % ", ".join(OSES))
     if split not in SPLITS:
@@ -2089,9 +2153,8 @@ def cmd_recall(args):
     data = load_cases()
     runs = []
     for os_name in oses:
-        snap = load_snapshot(os_name)
-        if snap is None:
-            die("recall: no help-%s.json" % os_name)
+        path = folder and os.path.join(folder, "help-%s.json" % os_name)
+        snap = reference(os_name, path, load_snapshot(os_name))
         store = SnapshotStore(snap=snap)
         probe = next((n for n in ("ls", "grep", "cat") if n in store.names()), store.names()[0])
         if not grounding.search(probe, k=1, store=store):
@@ -2455,43 +2518,69 @@ def cmd_selftest(_args):
     if not ok:
         fails.append("models")
 
-    # what a store indexes, read from a manual in both shapes (GNU and BSD)
-    gnu = ("NAME\n       du - estimate file space usage\n\nSYNOPSIS\n       du [OPTION]... [FILE]...\n\n"
-           "DESCRIPTION\n       Summarize device usage.\n\n       -s, --summarize\n"
-           "              display only a total for each argument. More words.\n\n"
-           "       -h, --human-readable\n              print sizes like 1K 234M 2G\n\n"
+    # An invented utility, unrelated to the scored prompts. The grader
+    # needs its switches, the retrieval test also needs its local text.
+    sample = {"os": "demo", "pretty": "Demo", "collected": "2026-01-01", "tools": {
+        "spoolbox": dict(options_of("-a --amber"), exists=True, man=True, what="sort the bobbins",
+                         synopsis=["spoolbox CART"], lines=[["-a", "count amber reels"]]),
+        "absent": {"exists": False}}}
+    facts = grading_facts(sample)
+    check("amber" in facts["tools"]["spoolbox"]["long"][0] and "bobbins" not in json.dumps(facts)
+          and "CART" not in json.dumps(facts) and "reels" not in json.dumps(facts)
+          and reference_matches(facts, sample) and not reference_matches(facts, facts),
+          "collect: grade facts without shipping a reference or treating facts as one")
+    for key, changed in (("what", "count bolts"), ("short", "b"), ("exists", False)):
+        other = json.loads(json.dumps(sample))
+        other["tools"]["spoolbox"][key] = changed
+        check(not reference_matches(facts, other), "a changed reference is refused: " + key)
+    with tempfile.TemporaryDirectory() as folder:
+        path = write_reference(folder, sample)
+        check(load_snapshot("demo", path) == sample and os.stat(path).st_mode & 0o077 == 0,
+              "a private reference round trips outside the checkout")
+    for os_name in OSES:
+        snap = load_snapshot(os_name)
+        check(snap and snap.get("os") == os_name and set(snap) == {"os", "collected", "pretty", "tools", "reference_sha256"}
+              and re.fullmatch("[0-9a-f]{64}", snap["reference_sha256"])
+              and all(entry == tool_facts(entry) for entry in snap["tools"].values()),
+              "only grading facts ship for " + os_name)
+
+    # Fictional warehouse manuals in both layouts, outside the scored cases.
+    gnu = ("NAME\n       du - measure space inside a crate\n\nSYNOPSIS\n       du [-sh] CRATE...\n\n"
+           "DESCRIPTION\n       Weigh packed crates.\n\n       -s, --summarize\n"
+           "              count the crates separately. More words.\n\n"
+           "       -h, --human-readable\n              write the unit on each label\n\n"
            "EXAMPLES\n       -x     never kept\n")
-    bsd = ("NAME\n     ls - list directory contents\n\nSYNOPSIS\n     ls [-al] [file ...]\n\nDESCRIPTION\n"
-           "     -a      Include directory entries whose names begin with a dot.\n"
-           "     -l      List in long format.  More.\n\nCOMMANDS\n     list [-x] [label]\n"
-           "              Lists the jobs.\n     A line of prose.  Not a command.\n")
+    bsd = ("NAME\n     ls - read the shelf ledger\n\nSYNOPSIS\n     ls [-al] [shelf ...]\n\nDESCRIPTION\n"
+           "     -a      Count empty shelves too.\n"
+           "     -l      Print one label per row.  More.\n\nCOMMANDS\n     list [-x] [label]\n"
+           "              Read a named shelf.\n     A line of prose.  Not a command.\n")
     w, s, l = entry_text("", [gnu])
-    check(w == "estimate file space usage" and s == ["du [OPTION]... [FILE]..."]
-          and l == [["-s, --summarize", "display only a total for each argument."],
-                    ["-h, --human-readable", "print sizes like 1K 234M 2G"]],
+    check(w == "measure space inside a crate" and s == ["du [-sh] CRATE..."]
+          and l == [["-s, --summarize", "count the crates separately."],
+                    ["-h, --human-readable", "write the unit on each label"]],
           "a GNU manual gives what, synopsis and option lines; EXAMPLES is never kept")
     w, s, l = entry_text("", [bsd])
-    check(w == "list directory contents" and [x[0] for x in l] == ["-a", "-l", "list [-x] [label]"]
-          and l[1][1] == "List in long format.", "a BSD manual gives its options and a COMMANDS word, not prose")
+    check(w == "read the shelf ledger" and [x[0] for x in l] == ["-a", "-l", "list [-x] [label]"]
+          and l[1][1] == "Print one label per row.", "a BSD manual gives its options and a COMMANDS word, not prose")
     w, s, l = entry_text("Usage: sv [-v] command service\n  -v   verbose\n", [])
     check(s == ["sv [-v] command service"] and l == [["-v", "verbose"]], "a --help text alone gives synopsis and lines")
 
     # SnapshotStore: a snapshot as intake.Store, saved and loaded back the same
     fake = {"os": "fake", "tools": {
-        "du": dict(SELF_SNAP["tools"]["du"], man=True, what="estimate file space usage",
-                   synopsis=["du [OPTION]... [FILE]...", "du --help"],
-                   lines=[["-s, --summarize", "display only a total"]]),
+        "du": dict(SELF_SNAP["tools"]["du"], man=True, what="measure space inside a crate",
+                   synopsis=["du [-sh] CRATE...", "du --help"],
+                   lines=[["-s, --summarize", "count the blue crates"]]),
         "xbps-query": dict(SELF_SNAP["tools"]["xbps-install"], help="Usage: xbps-query [OPTIONS] MODE\n"
-                           " -f, --files PKG   Show package files for PKG\n"),
+                           " -f, --files PKG   Print the packing list for PKG\n"),
         "apt": {"exists": False}}}
     st = SnapshotStore(snap=fake, spark=False)
     e = st.entry("du")
     ix = st.index()
     check(st.names() == ["du", "xbps-query"] and st.entry("apt") is None, "SnapshotStore: an entry per tool that exists")
-    check(e is not None and e.what == "estimate file space usage" and "--summarize" in e.options.long
-          and e.lines[0] == "-s, --summarize  display only a total" if _IN else e is not None,
+    check(e is not None and e.what == "measure space inside a crate" and "--summarize" in e.options.long
+          and e.lines[0] == "-s, --summarize  count the blue crates" if _IN else e is not None,
           "SnapshotStore: an entry carries what, options and lines")
-    check(e.synopsis == "du [OPTION]... [FILE]...\ndu --help" if _IN else True,
+    check(e.synopsis == "du [-sh] CRATE...\ndu --help" if _IN else True,
           "SnapshotStore: synopsis lines use the persisted store's string shape")
     check(st.entry("xbps-query").lines[0].startswith("-f, --files PKG  ") if _IN else True,
           "SnapshotStore: an older snapshot's entry reads its help text")
@@ -2550,7 +2639,7 @@ def cmd_selftest(_args):
             grounding = judge = None
         if grounding and hasattr(grounding, "_SnapshotFile"):
             gs = grounding._SnapshotFile(saved)
-            expected = "| du [OPTION]... [FILE]... du --help\n"
+            expected = "| du [-sh] CRATE... du --help\n"
             offline = grounding.evidence("du summarize", store=st)
             live = grounding.evidence("du summarize", store=gs)
             local_root = os.path.join(tmp, "persisted")
@@ -2562,7 +2651,7 @@ def cmd_selftest(_args):
                     json.dump(dict(fields, stamp=[]), f)
             local = grounding.evidence("du summarize", store=_IN.LocalStore(local_root))
             check(offline == live == local and expected in live.text
-                  and "|   -s, --summarize display only a total\n" in live.text,
+                  and "|   -s, --summarize count the blue crates\n" in live.text,
                   "SnapshotStore: offline, saved live and LocalStore evidence have identical plain text",
                   (offline.text, live.text, local.text))
             check(doc["entries"]["du"]["synopsis"] == e.synopsis

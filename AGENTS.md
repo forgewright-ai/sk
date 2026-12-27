@@ -325,9 +325,9 @@ come from a set made for #166, its items with no private data alone.
 The report gives them two lines of their own, and the bar never
 reads them.
 
-`run --os OS --model NAME` sends each case through the real `spark
-line`. The OS comes from spark's own seams, so one Linux speaks as
-another family too. macOS runs on a Mac.
+`run --os OS --model NAME --snapshot FILE` sends each case through
+the real `spark line`. One Linux machine can speak as another
+family. macOS runs on a Mac.
 For `spark line`, `PATH` is one directory of stubs: one for every tool
 that OS's snapshot has, and nothing else. So the prompt names that OS's
 tools, never the tools of the machine the audition runs on. `run`
@@ -343,15 +343,27 @@ a new rule judges an old run with no model. The rules come in a fixed
 order, and a new one goes last: `must`, then `answered`. So an old
 answer keeps the first rule it failed. `collect` writes a snapshot
 on the OS it describes, and `line-audition-help.yml` runs it in the CI
-images. A snapshot also keeps what a store indexes: each tool's one
-line, its synopsis and its option lines. `serve-candidate` starts a
-second engine for a model on trial. `selftest` needs no model:
+images. These files keep availability, option and command facts
+and a fingerprint of the search evidence. Keep external help text
+out of the tree, CI artifacts and releases.
+
+For local search and model runs, use an empty private directory
+outside the checkout. On each target OS with its packages installed,
+run `collect --os OS --references DIR`. Keep the resulting
+`DIR/help-OS.json` local. Give that file to `run --snapshot FILE`.
+If the tools or indexed text differ, the comparison stops. To
+refresh both together, add `--out FILE` to collect, review the facts
+and replace only the tracked facts for that OS. Recheck all arms
+against one reference. Never tune on held cases.
+`serve-candidate` starts a second engine for a model on trial.
+`selftest` needs no model:
 `python3 tests/line_audition.py selftest`.
 
-`recall --os OS|all [--k 3]` needs no model either. It builds that OS's
-snapshot into a store (`SnapshotStore`, spark's own verbs included). It
-asks `grounding.search` for each case's words and counts a case whose
-head is in the top 3. It prints the share per topic and the search's
+`recall --os OS|all --references DIR [--k 3]` needs no model.
+It builds that OS's private reference into a store (`SnapshotStore`,
+spark's own verbs included). For each case it asks `grounding.search`
+and checks for the head in the top 3. It prints each topic's share,
+along with the search's
 p50 and p95. A stub search exits 2. The search is tuned on recall, so
 it leaves the held-out cases out unless `--split held` or `--split
 all` asks for them.
