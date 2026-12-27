@@ -1,0 +1,31 @@
+spark
+Copyright (c) 2026 forgewright-ai
+
+SPDX-License-Identifier: AGPL-3.0-only
+
+This distribution of the spark program, including its command line,
+installer, services and browser code, is offered under the GNU Affero
+General Public License version 3 only. See LICENSE for the full terms.
+It comes without warranty. Commercial use is permitted under those terms.
+
+This distribution includes material previously released under the MIT
+License. Its copyright and permission notice is in LICENSES/MIT.txt.
+Earlier grants remain in force for the material they cover. This is
+not a choice of licenses for the combined program.
+
+Separate works
+
+- home/.config/spark/tale is the maintainer's text, licensed separately
+  under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
+  International (CC BY-NC-ND-4.0). See
+  https://creativecommons.org/licenses/by-nc-nd/4.0/
+- The existing banner, icons and illustrations retain their MIT notice.
+- The web fonts retain their SIL Open Font License 1.1 terms. See
+  lib/spark/forge/fonts/OFL-Atkinson.txt and OFL-Monaspace.txt.
+- Third-party software and model files have their own terms. See
+  CREDITS.md for sources. A download does not change those terms.
+
+If you modify spark and let users interact with it remotely, offer
+those users the Corresponding Source of your version as required by
+section 13 of LICENSE. Include the build and installation scripts.
+Do not include private conversations, credentials or personal settings.

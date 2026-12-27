@@ -10221,7 +10221,7 @@ def main():
         rc, out, _ = spark("line", stdin="x?", extra={"SPARK_BASE_URL": "http://127.0.0.1:9"})
         t.ok(rc == 1 and "no answer from SPARK_BASE_URL" in out, "down -> hint names the URL", out)
 
-        # spark ver (v1.112): the logo, `spark X.Y · MIT` and the repo, then
+        # spark ver (v1.112): the logo, `spark X.Y · AGPL-3.0-only` and the repo, then
         # one blank line; --credits adds the engine, its repo and the
         # notice with CREDITS.md before its last line, and spark help ends
         # with the same lines
@@ -10230,10 +10230,10 @@ def main():
         rc2, out2, _ = spark("ver")
         from spark import engine as _veng, setup as _nsu
         _tail = out2.split("\n")[-4:]
-        t.ok(rc2 == 0 and re.match(r"^spark %s [·|] MIT$" % _ver, _tail[0]) is not None
+        t.ok(rc2 == 0 and re.match(r"^spark %s [·|] AGPL-3\.0-only$" % _ver, _tail[0]) is not None
              and re.match(r"^github\.com/\S+/\S+$", _tail[1]) is not None and _tail[2:] == ["", ""]
              and "CREDITS.md" not in out2 and "llama.cpp" not in out2 and "no warranty" not in out2,
-             "spark ver: the logo, spark X.Y with MIT, the repo, one blank line; no credits", out2)
+             "spark ver: the logo, spark X.Y with AGPL-3.0-only, the repo, one blank line; no credits", out2)
         # out ends "...NOTICE[-1]\n\n": the details are its last 9 lines
         _det = out.split("\n")[-11:-2]
         t.ok(rc == 0 and out.endswith("\n\n") and not out.endswith("\n\n\n")
@@ -12451,7 +12451,7 @@ def main():
         rc, out, _ = spark("bar")       # a status bar runs it without a tty
         t.ok(rc == 0 and "load " in out and "spark bar" not in out,
              "bare spark bar without a tty draws the line (a status-right cannot toggle itself off)", out)
-        # ver: the logo and `spark X.Y · MIT`. The version comes from git describe
+        # ver: the logo and `spark X.Y · AGPL-3.0-only`. The version comes from git describe
         # (lib/spark/version.py); recomputed here as its own subprocess
         # against REPO, never by importing spark.version into this process
         # -- the real cache file (state/version), if any, must stay
@@ -12467,7 +12467,7 @@ def main():
             sha = rp.stdout.strip()
             version = ("0+" + sha) if rp.returncode == 0 and sha else "dev"   # dev: a branch with no commit yet
         rc, out, err = spark("ver")
-        t.ok(rc == 0 and err == "" and re.search(r"^spark %s [·|] MIT$" % re.escape(version), out, re.M),
+        t.ok(rc == 0 and err == "" and re.search(r"^spark %s [·|] AGPL-3\.0-only$" % re.escape(version), out, re.M),
              "ver: the version line matches git describe", out + err)
         t.ok("\u2588" in out and "\033" not in out and "\\033" not in out, "ver: the logo is drawn, without escapes, when piped", out)
         t.ok("CREDITS.md" in spark("ver", "--credits")[1], "ver --credits: names CREDITS.md for the rest of the licenses", out)
@@ -12486,14 +12486,14 @@ def main():
                 subprocess.run(["git", "-C", tree] + args, check=True, capture_output=True, env=genv)
             p = subprocess.run([sys.executable, os.path.join(tree, "bin", "spark"), "ver"],
                                capture_output=True, text=True, env=env, timeout=30)
-            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1 [·|] MIT$", p.stdout, re.M) is not None,
+            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1 [·|] AGPL-3\.0-only$", p.stdout, re.M) is not None,
                  "ver: a patch tag v9.9.1 reads as spark 9.9.1", p.stdout + p.stderr)
             open(os.path.join(tree, "two"), "w").write("two\n")
             for args in (["add", "-A"], ["commit", "-q", "-m", "two"]):
                 subprocess.run(["git", "-C", tree] + args, check=True, capture_output=True, env=genv)
             p = subprocess.run([sys.executable, os.path.join(tree, "bin", "spark"), "ver"],
                                capture_output=True, text=True, env=env, timeout=30)
-            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1\+1 [·|] MIT$", p.stdout, re.M) is not None,
+            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1\+1 [·|] AGPL-3\.0-only$", p.stdout, re.M) is not None,
                  "ver: one commit past a patch tag reads as spark 9.9.1+1", p.stdout + p.stderr)
         rc, out, _ = spark("memory", "add", "-h")
         t.ok(rc == 0 and out.startswith("spark memory -- "), "remember -h is help, not a fact", out)

@@ -80,6 +80,8 @@ STATIC = {"index.html": "text/html; charset=utf-8", "spark.css": "text/css; char
           # the look spark.forgewright.ai shares: the tokens, the theme script
           # before first paint, and the three fonts (SIL OFL 1.1, CREDITS.md)
           "tokens.css": "text/css; charset=utf-8", "theme.js": "text/javascript; charset=utf-8",
+          "fonts/OFL-Atkinson.txt": "text/plain; charset=utf-8",
+          "fonts/OFL-Monaspace.txt": "text/plain; charset=utf-8",
           "fonts/atkinson-hyperlegible-next-latin.woff2": "font/woff2",
           "fonts/atkinson-hyperlegible-next-latin-ext.woff2": "font/woff2",
           "fonts/monaspace-neon-400.woff2": "font/woff2", "fonts/monaspace-neon-700.woff2": "font/woff2",

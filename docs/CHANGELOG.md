@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.131
+
+- spark code moves to AGPL-3.0-only. Previous MIT grants stand. The
+  tale and fonts keep their own terms. The page links to the source
+  for each release.
+
 ## v1.130
 
 - `spark steps` checks that the local model has room for the whole

@@ -338,8 +338,11 @@ and file hashes [offline](docs/INSTALL.md#check-a-release-offline).
 
 ## License
 
-spark's code is free and open source under the [MIT license](LICENSE).
-What spark downloads, and each license, is in [Credits](CREDITS.md).
-It also names the one file here under another license. spark comes
-with no warranty. A model can be wrong, so check what you run or
-accept. Built with Claude.
+spark's code is free and open source under the [GNU Affero General
+Public License version 3 only](LICENSE) (AGPL-3.0-only). You can use
+it commercially under those terms. Earlier MIT grants remain in force.
+
+The tale, artwork and fonts have [separate terms](NOTICE). See
+[Credits](CREDITS.md) for the software and models spark downloads.
+spark comes with no warranty. A model can be wrong, so check what
+you run or accept. Built with Claude.

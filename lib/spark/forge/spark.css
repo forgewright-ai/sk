@@ -140,6 +140,8 @@ input:focus, select:focus, textarea:focus { border-color: var(--spark-text); out
 ::placeholder { color: var(--soft); opacity: 1; }
 
 /* login: the first impression */
+.signin-source { display: none; }
+.logged-out .signin-source { display: block; text-align: center; }
 .login { display: flex; justify-content: center; padding: 8vh 0 2rem; }
 .login-card {
   background: var(--raised); border: 1px solid var(--line);

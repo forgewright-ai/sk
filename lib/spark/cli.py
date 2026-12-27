@@ -2175,10 +2175,10 @@ def credits():
 
 
 def details(more=False):
-    """The lines under the logo: `spark X.Y · MIT` and the repo. With more
+    """The lines under the logo: `spark X.Y · AGPL-3.0-only` and the repo. With more
     (`spark ver --credits` and the end of `spark help`), the engine and its
     repo, then the notice with CREDITS.md before its last line."""
-    lines = ["%s %s%sMIT" % (MARK, version.version(), glyph("sep")), credits()]
+    lines = ["%s %s%sAGPL-3.0-only" % (MARK, version.version(), glyph("sep")), credits()]
     if more:
         from . import setup
         lines += ["", "llama.cpp %s%sMIT" % (engine.pinned_version(), glyph("sep")),

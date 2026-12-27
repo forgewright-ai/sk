@@ -6,8 +6,9 @@ each of the others, pinned by version and sha256, from its own
 upstream to your machine at install time. `spark voice` downloads the
 voice the same way, only when you turn it on. apt, pacman, xbps, dnf
 and zypper install the rest from their own repositories. spark's own
-code is MIT (`LICENSE`). The banner in `home/.config/spark/banner` is
-spark's own artwork.
+code is AGPL-3.0-only (`LICENSE`). Earlier MIT grants remain in
+force. See `NOTICE` and `LICENSES/MIT.txt`.
+The banner in `home/.config/spark/banner` is spark's own artwork.
 
 ## The engine
 
@@ -43,8 +44,8 @@ carries onnxruntime -- https://github.com/microsoft/onnxruntime -- MIT.
 
 ## The tale
 
-The text in `home/.config/spark/tale` is the maintainer's own, CC
-BY-NC-ND 4.0.
+The text in `home/.config/spark/tale` is the maintainer's own,
+CC BY-NC-ND 4.0. See https://creativecommons.org/licenses/by-nc-nd/4.0/
 
 ## The packages
 
@@ -132,9 +133,12 @@ their whole coverage. Atkinson Hyperlegible Next is the Latin subset
 as Fontsource packages it.
 
 - Atkinson Hyperlegible Next -- https://www.brailleinstitute.org/freefont
-  -- SIL OFL 1.1 (c) Braille Institute of America. The prose.
+  -- SIL OFL 1.1, the Atkinson Hyperlegible Next Project Authors.
+  See `lib/spark/forge/fonts/OFL-Atkinson.txt`. The files match
+  Fontsource Variable 5.2.2 and 5.3.1, Latin and Latin Extended.
 - Monaspace Neon and Monaspace Xenon --
   https://github.com/githubnext/monaspace -- SIL OFL 1.1 (c) GitHub.
+  See `lib/spark/forge/fonts/OFL-Monaspace.txt`.
   The code and the headings.
 
 ## The site's glyphs

@@ -117,11 +117,11 @@ def scratch_env(home):
     return env
 
 
-VERSION_LINE = re.compile(r"^spark \S+(?= [·|] MIT$)", re.M)
+VERSION_LINE = re.compile(r"^spark \S+(?= [·|] AGPL-3\.0-only$)", re.M)
 
 
 def help_at(tree, env):
-    """`spark help` at `tree`, its `spark X · MIT` line normalised: the
+    """`spark help` at `tree`, its `spark X · AGPL-3.0-only` line normalised: the
     tag's tree is an archive without git, so its version reads `dev`."""
     p = subprocess.run([sys.executable, os.path.join(tree, "bin", "spark"), "help"],
                        capture_output=True, text=True, env=env, timeout=120)

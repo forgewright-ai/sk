@@ -631,7 +631,9 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 dependabot.yml: the workflows' action sha pins, kept current weekly
                 PULL_REQUEST_TEMPLATE.md; ISSUE_TEMPLATE/bug.yml (the bug form,
                 its fields required), config.yml (no blank issue) and model-row.md
-LICENSE         MIT, verbatim, ASCII (the hook checks it with the docs)
+LICENSE         GNU Affero General Public License version 3, verbatim
+NOTICE          AGPL-3.0-only scope, separate works and earlier MIT terms
+LICENSES/       the retained MIT copyright and permission notice
 assets/         banner.svg -- the banner as rectangles, for the README and the project site
                 (banner-light.svg is the site's light-theme variant; the site reads
                 both from this tree at the newest release tag);
@@ -3757,6 +3759,14 @@ row answers through a zypper stub. `check.ARCH_ROWS`, `check.VOID_ROWS`,
 there says it cannot serve.
 
 ## Releasing
+
+The page links to the source of its running release from login, the
+menu and help. If you modify or repackage the server, provide remote
+users with the complete corresponding source of your actual build.
+Set the page's source links to that copy, including build and install
+scripts. Do not publish user data or point a modified build at an
+unmodified upstream release. A local build's help asks for the
+operator's source when the version is not a release number.
 
 The git tag is the release: one control, not two. There is no `VERSION`
 constant. `spark ver` derives it from git (`lib/spark/version.py`,

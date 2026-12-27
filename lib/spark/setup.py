@@ -377,7 +377,7 @@ def door(once=False, line=DOOR):
 # (tests/smoke.py holds the two equal, byte for byte), `spark setup`
 # shows them and asks once at a terminal, `spark update` shows them once
 # on a machine installed before them, `spark ver --credits` any time
-NOTICE = ("* spark is MIT licensed and comes with no warranty -- see LICENSE",
+NOTICE = ("* spark code is AGPL-3.0-only with no warranty -- see LICENSE",
           "* a model can be wrong -- read a command before you run it")
 NOTICE_QUESTION = "go on"
 NOTICED = os.path.join(STATE_DIR, "notice-shown")

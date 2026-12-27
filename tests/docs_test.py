@@ -71,7 +71,7 @@ CAPS_OK = {
     "PID", "EOF", "UTF", "POSIX", "GRUB", "EFI", "DRM", "AMD", "NVIDIA", "CUDA", "OK", "FAIL",
     "WARN", "NA", "TTY", "VT", "QR", "PR", "CI", "ID", "OS", "LICENSE", "README", "CREDITS",
     "CLAUDE", "AGENTS", "REFERENCE", "INSTALL", "CHEATSHEET", "CHANGELOG", "CONTRIBUTING", "TOUR",
-    "APPS", "IDEAS", "TROUBLESHOOTING", "DOCUMENTS", "MIT", "ISC", "BSD", "CC", "GPL", "LGPL",
+    "APPS", "IDEAS", "TROUBLESHOOTING", "DOCUMENTS", "AGPL", "MIT", "ISC", "BSD", "CC", "GPL", "LGPL",
     "MPL", "RFC", "ChaCha20", "AEAD", "HMAC", "CSRF", "SSE", "MB", "GB", "KB", "TB", "DNS", "IP",
     "IPV4", "IPV6", "RSA", "ED25519", "SHA256", "ROUTES", "SENDS", "MODES", "PREFERRED", "VERBS",
     "USAGE", "KNOWN", "GONE", "ALPM", "WIFI",
@@ -423,6 +423,24 @@ def page_words():
     # (Monaspace v1.400's webfont release, Fontsource's Atkinson
     # Hyperlegible Next 5.2.2), and a swap is a finding here
     import hashlib
+    # Published verbatim texts, including the previous grant. The font
+    # bytes also match Fontsource 5.3.1, whose notice names the authors.
+    notices = {
+        "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
+        "LICENSES/MIT.txt": "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d",
+        "lib/spark/forge/fonts/OFL-Atkinson.txt": "474a034e99845062f661855caaa505880d0e9009deddc2727a92795eab374955",
+        "lib/spark/forge/fonts/OFL-Monaspace.txt": "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9",
+    }
+    for path, digest in notices.items():
+        check(hashlib.sha256(read(path).encode()).hexdigest() == digest, path + " matches its upstream text")
+    get = read("get")
+    check("SPDX-License-Identifier: AGPL-3.0-only" in get and
+          all("# " + line in get for line in read("LICENSES/MIT.txt").splitlines() if line),
+          "the standalone installer carries its terms and the prior MIT grant")
+    markup = read("lib/spark/forge/index.html")
+    check("CC BY-NC-ND-4.0" in read("NOTICE") and 'class="source"' in markup and
+          all("/static/" + path.split("/forge/")[1] in markup for path in notices if "/forge/" in path),
+          "separate tale terms, source offer and links to both font notices")
     for name, digest in FONTS.items():
         with open(os.path.join(ROOT, "lib", "spark", "forge", "fonts", name), "rb") as f:
             got = hashlib.sha256(f.read()).hexdigest()
@@ -655,9 +673,9 @@ def quiet():
     ver = subprocess.run(spark + ["ver"], capture_output=True, text=True).stdout
     cred = subprocess.run(spark + ["ver", "--credits"], capture_output=True, text=True).stdout
     last = [l for l in ver.split("\n") if l.strip()][-2:]
-    check(len(last) == 2 and re.match(r"^spark \S+ [·|] MIT$", last[0]) is not None
+    check(len(last) == 2 and re.match(r"^spark \S+ [·|] AGPL-3\.0-only$", last[0]) is not None
           and urlsplit("https://" + last[1]).netloc == "github.com" and "CREDITS.md" not in ver,
-          "spark ver ends with spark X.Y · MIT and the repo, and prints no credits line")
+          "spark ver ends with spark X.Y · AGPL-3.0-only and the repo, and prints no credits line")
     check("CREDITS.md" in cred, "spark ver --credits names CREDITS.md")
     from spark import check as checkmod
     check(re.search(r"(?m)^  spark check --all\b", checkmod.USAGE) is not None,

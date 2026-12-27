@@ -180,7 +180,7 @@ printf '%s\n' "$out" | head -1 | grep -q '^spark get -- installs spark in ~/.spa
     && ok "the first line says what it does" || bad "first line: $(printf '%s\n' "$out" | head -1)"
 # the notice: two lines right after the first, before the clone's row
 # (tests/smoke.py holds them equal to setup.NOTICE, byte for byte)
-[ "$(printf '%s\n' "$out" | sed -n '2,3p')" = "* spark is MIT licensed and comes with no warranty -- see LICENSE
+[ "$(printf '%s\n' "$out" | sed -n '2,3p')" = "* spark code is AGPL-3.0-only with no warranty -- see LICENSE
 * a model can be wrong -- read a command before you run it" ] \
     && [ "$(printf '%s\n' "$out" | grep -n '^ok     clone' | head -1 | cut -d: -f1)" -gt 3 ] \
     && ok "the notice comes next, before the clone" || bad "notice: $(printf '%s\n' "$out" | sed -n '2,6p')"
@@ -381,7 +381,7 @@ site="$HOME/.config/spark/site.env"
 grep -q 'SITE_SHELL' "$site" 2>/dev/null && bad "setup wrote a shell key (there is none)" || ok "setup writes no shell key"
 printf '%s\n' "$out" | grep -q 'GB for models' && ok "setup printed the table header" || bad "no table header"
 printf '%s\n' "$out" | grep -q 'open a new shell' && ok "setup printed the closing block" || bad "no closing block"
-[ "$(printf '%s\n' "$out" | grep -c '^\* spark is MIT licensed and comes with no warranty -- see LICENSE$')" -eq 1 ] \
+[ "$(printf '%s\n' "$out" | grep -c '^\* spark code is AGPL-3.0-only with no warranty -- see LICENSE$')" -eq 1 ] \
     && [ "$(printf '%s\n' "$out" | grep -c '^\* a model can be wrong -- read a command before you run it$')" -eq 1 ] \
     && ok "get -> setup: the notice's two lines print exactly once" || bad "the notice, get -> setup: $(printf '%s\n' "$out" | grep -n '^\* ' | head -8)"
 [ -e "$HOME/.local/state/spark/notice-shown" ] && ok "get -> setup: the notice is marked shown" || bad "no notice-shown marker after get -> setup"
