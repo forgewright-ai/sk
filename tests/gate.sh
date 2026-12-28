@@ -138,17 +138,28 @@ tree_privacy() {
     [ -z "${SPARK_PRIVACY_TERMS_SECRET:-}" ] || rm -f "$list"
     if [ -z "$terms" ]; then
         notice "no privacy word list -- generic patterns only"
-    elif git grep -I -q -i -w -E "$terms" -- . ':(exclude).privacy-terms'; then
+    elif git grep -I -q -i -w -E -e "$terms" -- . ':(exclude).privacy-terms' 2>/dev/null; then
         bad "privacy: a listed word is in the tree"
+    elif [ "$?" -ne 1 ]; then
+        bad "privacy: word scan failed"
     fi
     # -I: text alone. A binary (a compressed font under lib/spark/forge/fonts)
     # is not read by anyone, and its bytes matched the e-mail shape once (v1.96)
-    if git grep -I -n -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' -- . | grep -v 'you@example.com' >/dev/null; then
-        bad "privacy: an e-mail address is in the tree"
+    # Only the example address is exempt. Another address on its line still counts.
+    if addresses=$(git grep -I -h -o -E -e '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' -- . 2>/dev/null); then
+        for address in $addresses; do
+            [ "$address" = 'you@example.com' ] && continue
+            bad "privacy: an e-mail address is in the tree"
+            break
+        done
+    elif [ "$?" -ne 1 ]; then
+        bad "privacy: e-mail scan failed"
     fi
     # Use Git word boundaries across platforms. Some grep engines read \b literally.
-    if git grep -q -w -E '(10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)' -- .; then
+    if git grep -q -w -E '(10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)' -- . 2>/dev/null; then
         bad "privacy: a private IPv4 is in the tree"
+    elif [ "$?" -ne 1 ]; then
+        bad "privacy: IPv4 scan failed"
     fi
 }
 
