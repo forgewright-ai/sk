@@ -219,6 +219,10 @@ when asked. Open Ubuntu and run Debian's step 3.
 
 `get` checks the tools above, clones spark to `~/.spark`, moves to the
 newest signed release and runs `spark setup`. It never runs `sudo`.
+For a fresh release install, Git requests file contents only for the
+selected version. Reading older files later may need a connection.
+A mirror without Git filtering can send full history. Existing clones
+keep their history.
 
 `get` shows the installer's terms first. It names the program's terms
 after it selects a release. Older MIT releases keep their terms.

@@ -440,7 +440,7 @@ def page_words():
     markup = read("lib/spark/forge/index.html")
     check("CC BY-NC-ND-4.0" in read("NOTICE") and 'class="source"' in markup and
           all("/static/" + path.split("/forge/")[1] in markup for path in notices if "/forge/" in path),
-          "separate tale terms, source offer and links to both font notices")
+          "historical tale notice, source offer and links to both font notices")
     for name, digest in FONTS.items():
         with open(os.path.join(ROOT, "lib", "spark", "forge", "fonts", name), "rb") as f:
             got = hashlib.sha256(f.read()).hexdigest()
@@ -631,6 +631,7 @@ def inventory(doc):
     index = json.loads(read("lib/spark/rights.json"))
     paths = [p for group in index["groups"].values() for p in group["paths"]] + list(index["bundled"])
     check(len(paths) == len(set(paths)), "one rights entry per path")
+    check("home/.config/spark/tale" not in paths, "personal story stays outside the shipped tree")
     if os.path.exists(os.path.join(ROOT, ".git")):
         tracked = subprocess.check_output(["git", "-C", ROOT, "ls-files", "-z"]).decode().split("\0")[:-1]
         check(sorted(paths) == sorted(tracked), "rights.json covers the tracked tree exactly")

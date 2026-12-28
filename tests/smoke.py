@@ -15737,7 +15737,7 @@ site.cmd_headless([])
         t.ok(bool(wins), "lua: the pilot wins at least one seed in 1..20", "no win")
         if wins:
             seed, out = wins[0]
-            t.ok("Eight stars, the forest crossed." in out and "Ele lembrou" not in out,
+            t.ok("Eight stars, the forest crossed." in out and "Fixture opening" not in out,
                  "lua: a win says so in English, under the banner (seed %d)" % seed, out)
             t.ok("Top runs" in out and out.count("+--") == 0
                  and "Cobra" not in out and "the moon, in Portuguese" not in out,
@@ -15776,8 +15776,18 @@ site.cmd_headless([])
         rc, out, _ = spark("lua", "--sim", "2", "auto", extra={"SPARK_ASCII": "1", "XDG_STATE_HOME": home + "/.local/state-c"})
         t.ok(rc == 0 and all(ord(c) < 128 for c in out), "lua on the console: every character ASCII, the text folded", out)
         rc, out, _ = spark("lua")
-        t.ok(rc == 2 and "a terminal, please" in out and "Karaj" in out and "\x1b" not in out,
-             "lua without a tty: one line and the tale's opening, never a frame", out)
+        t.ok(rc == 2 and "a terminal, please" in out and len(out.splitlines()) == 1 and "\x1b" not in out,
+             "lua without a tty or local opening prints one plain line", out)
+        local = os.path.join(home, "local-story", "spark")
+        os.makedirs(local)
+        with open(os.path.join(local, "tale"), "w") as source:
+            source.write("[abertura]\nFixture opening\nInicio\n")
+        rc, out, _ = spark("lua", extra={"XDG_CONFIG_HOME": os.path.dirname(local)})
+        t.ok(rc == 2 and "Fixture opening" in out, "local opening still works", out)
+        t.ok(_lua.memory({"1": ("First", "Primeiro")}, {"1", "7"}, 1).startswith("Primeiro .....")
+             and _lua.memory({"1": ("First", "Primeiro")}, {"1", "7"}, 1).count("*") == 1,
+             "a partial local story shows text and progress")
+        t.ok(_lua.memory({}, {"1", "7"}, 0).count("*") == 2, "stars mark progress without a local story")
         rc, out, _ = spark("lua", "--moon", "2026-09-26")
         t.ok(rc == 0 and out.startswith("Moon: full"), "lua --moon: 2026-09-26 is a full moon", out)
         # the nights: faster, more points; the win opens the next; the board keeps five
@@ -15888,7 +15898,7 @@ site.cmd_headless([])
              "lua on a pty: the status, the hero, the zone and the hint in a nine-line band redrawn in place", repr(data[:600]))
         t.ok(sent == 2 and len(data) > mark_len + 400, "lua on a pty: the arrow keys run the hero (the forest scrolls)", str(len(data) - mark_len))
         t.ok(b"\x1b[38;5" not in data and b"spark lua -- left in zone" in data, "lua on a pty: eight colours only, and q leaves with one line", repr(data[-200:]))
-        t.ok(b"....." in data and b"Ele lembrou" not in data, "lua on a pty: the memory panel is on screen from the start, English only", repr(data[:900]))
+        t.ok(b"....." in data and b"Fixture opening" not in data, "lua on a pty: progress is on screen from the start", repr(data[:900]))
 
         # ---- v1.41: colour and the pulse at the prompt ----------------------
         # sgr()/paint(): three env vars, console-safe SGR only, a tty only

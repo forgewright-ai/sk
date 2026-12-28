@@ -15,10 +15,8 @@ not a choice of licenses for the combined program.
 
 Separate works
 
-- home/.config/spark/tale is the maintainer's text, licensed separately
-  under Creative Commons Attribution-NonCommercial-NoDerivatives 4.0
-  International (CC BY-NC-ND-4.0). See
-  https://creativecommons.org/licenses/by-nc-nd/4.0/
+- Earlier releases included a separate tale under CC BY-NC-ND-4.0.
+  It is absent from this source tree. Its existing terms stand.
 - The existing banner, icons, illustrations, project documentation and
   project test fixtures retain their MIT notice. The grading tables
   contain command facts. Local manual text stays outside the release.

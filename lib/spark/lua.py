@@ -1,15 +1,5 @@
 # lua.py -- the egg. `spark lua` is a micro side-scroller drawn right at the
-# prompt: nine lines, one sprite high each, redrawn in place. The hero of
-# O Urubu-Rei e a Lua runs the forest of the tale through eight short
-# zones -- the river, the forest, the hunt, the wind, the rain, the
-# thunder, the lightning, the strength -- and the star at the end of each
-# is one of the eight memories of the line he remembers himself by:
-# "Ele lembrou do rio, da mata, da cacada, do vento, da chuva, do trovao e
-# do raio, e seu corpo foi se enchendo de uma forca que ele havia
-# esquecido." The line assembles under the band, in English, as he collects
-# it; each zone's gate opens with its star. Eight stars open the Great Palm; the king vulture
-# carries him up, SUCCESS in the flag's colours, and a card that explains
-# the word you typed.
+# prompt. Each star opens a gate and advances the progress row.
 #
 # This is the ONE feature deliberately outside the landing rule: no help
 # line, no cheatsheet row, no check row, no page, no AGENTS.md mention.
@@ -19,8 +9,8 @@
 # to be found, not read about.
 #
 # Text-first holds: no curses, no alternate screen -- the band stays in the
-# scrollback when you leave; without a tty it prints one line and the
-# tale's opening, never a frame; every glyph has an ASCII face for the
+# scrollback when you leave. Without a tty it prints one line and any
+# local opening, never a frame. Every glyph has an ASCII face for the
 # console (spark.ASCII); the text folds to ASCII there; eight colours plus
 # bold, nothing else. The moon is real: tonight's phase comes from the date
 # (no network) and sits in the status line. The forest is seeded by the
@@ -41,13 +31,12 @@ import unicodedata
 import wave
 from datetime import date
 
-from . import ASCII, CONFIG_DIR, IS_MAC, MARK, REPO, STATE_DIR, say
+from . import ASCII, CONFIG_DIR, IS_MAC, MARK, STATE_DIR, say
 from . import vault
 
 STATE_FILE = os.path.join(STATE_DIR, "lua")
 SOUND_DIR = os.path.join(STATE_DIR, "cache", "lua")
-TALE_FILES = (os.path.join(CONFIG_DIR, "tale"), os.path.join(REPO, "home", ".config", "spark", "tale"))
-# the one line that keeps the joke: the rest is in CREDITS.md
+TALE_FILE = os.path.join(CONFIG_DIR, "tale")
 
 # glyphs: (terminal, console) -- every one drawable on the Linux console
 _G = {"canopy": ("♣", "Y"), "log": ("■", "="), "hp_on": ("█", "#"), "hp_off": ("░", "."),
@@ -114,25 +103,23 @@ def fold(s):
 
 
 def tale():
-    """{tag: (en, pt)} from the first tale file that exists."""
-    for path in TALE_FILES:
-        try:
-            with open(path, encoding="utf-8") as f:
-                lines = [ln.rstrip("\n") for ln in f]
-        except OSError:
+    """Read optional local text by tag, in English and Portuguese."""
+    try:
+        with open(TALE_FILE, encoding="utf-8") as f:
+            lines = [ln.rstrip("\n") for ln in f]
+    except OSError:
+        return {}
+    out, tag, body = {}, None, []
+    for ln in lines + ["[end]"]:
+        if not ln.strip() or ln.startswith("#"):
             continue
-        out, tag, body = {}, None, []
-        for ln in lines + ["[end]"]:
-            if not ln.strip() or ln.startswith("#"):
-                continue
-            if ln.startswith("[") and ln.endswith("]"):
-                if tag and len(body) >= 2:
-                    out[tag] = (body[0], body[1])
-                tag, body = ln[1:-1], []
-            else:
-                body.append(ln)
-        return out
-    return {}
+        if ln.startswith("[") and ln.endswith("]"):
+            if tag and len(body) >= 2:
+                out[tag] = (body[0], body[1])
+            tag, body = ln[1:-1], []
+        else:
+            body.append(ln)
+    return out
 
 
 GAP = "....."
@@ -141,7 +128,7 @@ GAP = "....."
 def memory(tl, taken, lang):
     """The remembered line assembled from the pieces taken (a set of "1".."8"),
     a gap for each one missing; lang 0 = English, 1 = Portuguese."""
-    return fold(" ".join(tl.get(str(n), ("", ""))[lang] if str(n) in taken else GAP for n in range(1, 9)))
+    return fold(" ".join(tl.get(str(n), ("*", "*"))[lang] if str(n) in taken else GAP for n in range(1, 9)))
 
 
 # the eight zones: (English, Portuguese) names, the memory each holds
@@ -842,7 +829,7 @@ class Game:
         if self.callout and self.ending is None:
             centre(AIR2, "-- %s --" % fold(ZONE_NAMES[self.callout[1] - 1][0]), (WHITE, "b"))
         if self.first_key is None and self.ending is None:
-            centre(AIR2, "the forest of O Urubu-Rei e a Lua", (WHITE, "b"))
+            centre(AIR2, "Eight stars", (WHITE, "b"))
             centre(AIR1, "d runs   w jumps   Space fires   v the vulture   m mute   q leaves", (CYAN, ""))
         # the memory, in English; the newest piece bold for a moment
         taken = set(self.taken)
@@ -1266,7 +1253,7 @@ def splash(lines, rows, width):
 
 def finish(g, st, tl):
     """After a run, at the shell: one box -- the outcome, the memory as it
-    stands, the tale's line; a win adds the ending and the one line that
+    stands, the score; a win adds the ending and the one line that
     keeps the joke."""
     # the WHOLE forest is the last night won; a crossing before it names
     # the night still to come
@@ -1345,6 +1332,7 @@ def cmd_lua(args):
         return 0
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         say("%s lua: a terminal, please -- this one runs in the dark" % MARK)
-        say("  %s" % fold(tl.get("abertura", ("", ""))[0]))
+        if "abertura" in tl:
+            say("  %s" % fold(tl["abertura"][0]))
         return 2
     return play(st, tl)

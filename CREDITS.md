@@ -44,7 +44,7 @@ carries onnxruntime -- https://github.com/microsoft/onnxruntime -- MIT.
 
 ## The tale
 
-The text in `home/.config/spark/tale` is the maintainer's own,
+Earlier releases included separate text credited to the maintainer under
 CC BY-NC-ND 4.0. See https://creativecommons.org/licenses/by-nc-nd/4.0/
 
 ## The packages

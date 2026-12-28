@@ -476,8 +476,7 @@ home/           the shared $HOME mirror, linked. .config/spark/ holds the two
                 hook.zsh: PATH, the widget, the blank row, completion), the
                 two completion files
                 (completion.bash completion.zsh: TAB completes the verbs and
-                their names, offline), the banner, spark.env.example, tale
-                (a text of the maintainer's own, credited in CREDITS.md),
+                their names, offline), the banner, spark.env.example,
                 words.d/ (the shipped personality, one file per temperament:
                 plain, warm, playful, terse) and faces.kit (the parts a face
                 is made of: eyes, mouth, body)
@@ -3787,8 +3786,8 @@ terms cover the program. Each separate work has its own entry.
 
 Before release, review each `spark:review` and `NOASSERTION` entry.
 Stop if distribution rights, required notices or source for a shipped
-work are unresolved. Check the separate tale terms before commercial
-distribution. A declared upstream license does not clear a download.
+work are unresolved. A declared upstream license does not clear a
+download.
 The index records no permission to redistribute third-party binaries.
 
 When changing the index, run `python3 tests/docs_test.py` after staging.

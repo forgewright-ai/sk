@@ -222,7 +222,11 @@ main() {
         trap 'exit 1' HUP INT TERM
         checkout=$stage/clone
         mkdir -m 700 -- "$checkout" || refuse "cannot stage the clone beside $show"
-        git clone -q --no-checkout -- "$url" "$checkout" || refuse "git clone failed -- is $url reachable?"
+        # Fetch history for signature and ancestry checks, but leave old
+        # file contents upstream. Checkout fetches the selected release.
+        set --
+        [ -n "$ref" ] || set -- --filter=blob:none
+        git clone -q --no-checkout "$@" -- "$url" "$checkout" || refuse "git clone failed -- is $url reachable?"
         if [ -n "$ref" ]; then
             notice "SPARK_REF=$ref -- the developer checkout is not verified"
             git -C "$checkout" checkout -q "$ref" || refuse "git checkout $ref failed in $show"

@@ -71,6 +71,23 @@ esac
 out=$(run)
 [ "$(printf '%s\n' "$out" | tail -1)" = "Nothing to do" ] && ok "AI layer, second run: Nothing to do" || bad "not idempotent: $(printf '%s\n' "$out" | grep -v '^ok' | head -3)"
 
+# Fresh installs leave the local story path empty. Reinstalling must
+# leave personal files and links alone, including an old dangling link.
+story=$HOME/.config/spark/tale
+if [ -e "$story" ] || [ -L "$story" ]; then
+    bad "installed a bundled story"
+else
+    printf 'personal fixture\n' > "$story"
+    run >/dev/null
+    [ ! -L "$story" ] && [ "$(cat "$story")" = "personal fixture" ] && [ ! -e "$story.bak" ] \
+        && ok "personal story preserved" || bad "personal story changed"
+    mv "$story" "$T/personal"
+    ln -s "$T/old-checkout/tale" "$story"
+    run >/dev/null
+    [ "$(readlink "$story")" = "$T/old-checkout/tale" ] \
+        && ok "old story link left alone" || bad "old story link changed"
+fi
+
 # 2c. a client (SITE_AI_MODEL=none + SITE_PEER_AI_URL): the widgets and the
 #     hooks as before, no unit and no plist, on either OS
 C=$T/client; mkdir -p "$C/.config/spark"

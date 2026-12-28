@@ -370,12 +370,6 @@
       "license": "MIT",
       "notice": "LICENSES/MIT.txt"
     },
-    "home/.config/spark/tale": {
-      "sha256": "4c10580792229fd05d170ec629799c7d373ac17cf1c08e7d8a2c842a1cd8a36e",
-      "license": "CC-BY-NC-ND-4.0",
-      "source": "https://creativecommons.org/licenses/by-nc-nd/4.0/",
-      "notice": "NOTICE"
-    },
     "lib/spark/forge/favicon.svg": {
       "sha256": "7f181b8e8672fd03df567a299d6bbf4027182a3b44e7d6ba8aa689d9fb162f79",
       "license": "MIT",

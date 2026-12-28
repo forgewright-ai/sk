@@ -179,6 +179,8 @@ rc=0; out=$(SPARK_URL="$tagless_url" SPARK_HOME="$T/empty/" sh "$REPO/get" 2>&1 
 # Exercise the default signed hand-off with harmless setup. It observes
 # the checkout only via its published path, and fails once on purpose.
 git clone -q "$tagless_url" "$T/verified"
+git -C "$T/verified" config uploadpack.allowFilter true
+retired=$(git -C "$T/verified" rev-parse HEAD:bin/spark)
 cp "$SPARK_SIGNERS" "$T/verified/allowed-signers"
 cat > "$T/verified/bin/spark" <<'EOF'
 #!/bin/sh
@@ -204,6 +206,11 @@ touch "$HOME/allow-verified-setup"
 rc=0; out=$(EXPECTED_COMMIT="$vc" SPARK_URL="$verified_url" SPARK_HOME="$T/verified-home" sh "$REPO/get" 2>&1 < /dev/null) || rc=$?; note "$out"
 [ "$rc" -eq 0 ] && [ "$(grep -c '^called$' "$HOME/verified-setup")" -eq 2 ] \
     && ok "retry reuses the verified checkout and completes setup" || bad "setup retry: rc $rc: $out"
+
+# The earlier file stays in history. Inspect the local object set without
+# triggering a lazy fetch of the very blob under test.
+git -C "$T/verified-home" rev-list --objects --all --missing=print | grep -Fxq "?$retired" \
+    && ok "signed install and retry leave retired contents upstream" || bad "retired blob downloaded"
 
 # Model someone populating the destination after the initial check. The
 # staged release is not nested under their directory or allowed to run.

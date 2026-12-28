@@ -3,8 +3,8 @@
 ## v1.131
 
 - spark code moves to AGPL-3.0-only. Previous MIT grants stand. The
-  tale and fonts keep their own terms. The page links to the source
-  for each release.
+  fonts keep their own terms. The page links to each release's source.
+- The story is no longer bundled. Personal files stay in place.
 - The release inventory covers every file, the font notices and
   optional downloads. It flags missing or unverified terms.
 - `spark model list` flags three files with unverified terms.

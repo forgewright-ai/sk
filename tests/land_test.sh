@@ -313,7 +313,7 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     A="$T/asset-tree"
     mkdir -p "$A" "$T/ambient/spark"
     git -C "$REPO" archive HEAD get bin lib engine.env models.env voice.env distro .github/workflows \
-        LICENSE NOTICE LICENSES CREDITS.md assets home/.config/spark/banner home/.config/spark/tale \
+        LICENSE NOTICE LICENSES CREDITS.md assets home/.config/spark/banner \
         | tar -xf - -C "$A"
     # Outside the SBOM inputs, including binary data and a link. Hash the
     # stored link text, never the file it happens to name on disk.
@@ -378,7 +378,7 @@ files = [c for c in bom["components"] if c["type"] == "file"]
 assert len(files) == len(hashes) and {c["name"]: c["hashes"][0]["content"] for c in files} == hashes
 terms = {c["name"]: c["licenses"][0]["license"] for c in files}
 assert terms["get"] == {"id": "AGPL-3.0-only"}
-assert terms["home/.config/spark/tale"] == {"id": "CC-BY-NC-ND-4.0"}
+assert "home/.config/spark/tale" not in terms and "home/.config/spark/tale" not in manifest["tree_sha256"]
 assert terms["notes"] == terms["docs/with spaces"] == {"name": "NOASSERTION"}
 PY
     then ok "release assets: manifest covers the signed tree, links, installer and declared SBOM"
