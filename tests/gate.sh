@@ -125,10 +125,8 @@ print(", ".join(w for w, p in SOURCE_SHAPES if w not in paste_only + source_only
 # --- the privacy gate over the whole tree (full) --------------------------
 # In CI the personal word list is a repository secret, one word per line,
 # handed over as SPARK_PRIVACY_TERMS_SECRET; on a workstation it is the
-# local list. Each word is escaped for grep -E, and -l: a hit names the
-# file, never the line -- the CI log is public. Without a list: a NOTICE
-# and the generic patterns only. Each check is an if: a negated pipeline
-# is exempt from errexit, and would fail in silence.
+# local list. Escape each term for grep -E. Only fixed categories may
+# reach the public log. A file name can carry private text too.
 tree_privacy() {
     list=${SPARK_PRIVACY_TERMS:-${XDG_CONFIG_HOME:-$HOME/.config}/spark/privacy-terms}
     if [ -n "${SPARK_PRIVACY_TERMS_SECRET:-}" ]; then
@@ -140,17 +138,16 @@ tree_privacy() {
     [ -z "${SPARK_PRIVACY_TERMS_SECRET:-}" ] || rm -f "$list"
     if [ -z "$terms" ]; then
         notice "no privacy word list -- generic patterns only"
-    elif git grep -I -l -i -w -E "$terms" -- . ':(exclude).privacy-terms'; then
+    elif git grep -I -q -i -w -E "$terms" -- . ':(exclude).privacy-terms'; then
         bad "privacy: a listed word is in the tree"
     fi
     # -I: text alone. A binary (a compressed font under lib/spark/forge/fonts)
     # is not read by anyone, and its bytes matched the e-mail shape once (v1.96)
-    hits=$(git grep -I -n -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' -- . | grep -v 'you@example.com' || true)
-    if [ -n "$hits" ]; then
-        printf '%s\n' "$hits"
+    if git grep -I -n -E '[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}' -- . | grep -v 'you@example.com' >/dev/null; then
         bad "privacy: an e-mail address is in the tree"
     fi
-    if git grep -n -E '\b(10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)\b' -- .; then
+    # Use Git word boundaries across platforms. Some grep engines read \b literally.
+    if git grep -q -w -E '(10\.[0-9]+\.[0-9]+\.[0-9]+|192\.168\.[0-9]+\.[0-9]+|172\.(1[6-9]|2[0-9]|3[01])\.[0-9]+\.[0-9]+)' -- .; then
         bad "privacy: a private IPv4 is in the tree"
     fi
 }
