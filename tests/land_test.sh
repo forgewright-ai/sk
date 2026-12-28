@@ -313,11 +313,11 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     A="$T/asset-tree"
     mkdir -p "$A" "$T/ambient/spark"
     git -C "$REPO" archive HEAD get bin lib engine.env models.env voice.env distro .github/workflows \
-        LICENSE NOTICE LICENSES CREDITS.md assets home/.config/spark/banner \
+        LICENSE NOTICE LICENSES CREDITS.md docs/INSTALL.md assets home/.config/spark/banner \
         | tar -xf - -C "$A"
     # Outside the SBOM inputs, including binary data and a link. Hash the
     # stored link text, never the file it happens to name on disk.
-    mkdir "$A/docs"
+    mkdir -p "$A/docs"
     printf 'release\000notes\n' > "$A/docs/with spaces"
     ln -s 'docs/with spaces' "$A/notes"
     git -C "$A" init -q -b main
@@ -334,6 +334,13 @@ if command -v ssh-keygen >/dev/null 2>&1; then
     tag_object=$(git -C "$A" rev-parse 'refs/tags/v9.9^{tag}')
     asset() { (cd "$A" && python3 "$REPO/.github/release-assets.py" "$@"); }
     asset build v9.9 "$T/bundle" --allowed-signers "$T/asset-signers" >/dev/null
+    # The extra binary and link have no records in the rights index.
+    # An inventory can describe them, but this tree cannot be published.
+    if asset build v9.9 "$T/no-index" --require-index --allowed-signers "$T/asset-signers" 2>"$T/index-error"; then
+        bad "release assets: accepted unclassified files"
+    elif grep -q "rights index and signed tree differ" "$T/index-error" && [ ! -e "$T/no-index" ]; then
+        ok "release assets: publication refuses a signed tree with unclassified files"
+    else bad "release assets: wrong failure on an incomplete rights index"; fi
     git -C "$A" show "$base:get" > "$T/tree-get"
     cmp -s "$T/tree-get" "$T/bundle/get" \
         && ok "release assets: get uses the exact signed tree's bytes" || bad "release assets: get bytes"
@@ -371,15 +378,19 @@ app = bom["metadata"]["component"]
 assert app["licenses"] == [{"license": {"id": "AGPL-3.0-only"}}]
 assert app["externalReferences"] == [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
 texts = {p["name"]: p["value"] for p in app["properties"]}
-for name in ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "CREDITS.md",
+for name in ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "LICENSES/CC-BY-SA-4.0.txt", "CREDITS.md",
              "lib/spark/forge/fonts/OFL-Atkinson.txt", "lib/spark/forge/fonts/OFL-Monaspace.txt"):
     assert hashlib.sha256(texts["spark:text:" + name].encode()).hexdigest() == hashes[name]
 files = [c for c in bom["components"] if c["type"] == "file"]
 assert len(files) == len(hashes) and {c["name"]: c["hashes"][0]["content"] for c in files} == hashes
-terms = {c["name"]: c["licenses"][0]["license"] for c in files}
-assert terms["get"] == {"id": "AGPL-3.0-only"}
+terms = {c["name"]: c["licenses"][0] for c in files}
+assert terms["get"] == {"license": {"id": "AGPL-3.0-only"}}
+assert terms["CREDITS.md"] == {"expression": "MIT AND CC-BY-SA-4.0"}
+assert terms["docs/INSTALL.md"] == {"expression": "MIT AND CC-BY-SA-4.0 AND AGPL-3.0-only"}
+assert all(any(p["name"] == "spark:scope" and "v1.130" in p["value"] for p in c["properties"])
+           for c in files if "expression" in terms[c["name"]])
 assert "home/.config/spark/tale" not in terms and "home/.config/spark/tale" not in manifest["tree_sha256"]
-assert terms["notes"] == terms["docs/with spaces"] == {"name": "NOASSERTION"}
+assert terms["notes"] == terms["docs/with spaces"] == {"license": {"name": "NOASSERTION"}}
 PY
     then ok "release assets: manifest covers the signed tree, links, installer and declared SBOM"
     else bad "release assets: manifest metadata"; fi
@@ -407,10 +418,11 @@ PY
     # Reproduce the original manifest format independently of the builder.
     mkdir "$T/legacy"
     cp "$T/bundle/get" "$T/bundle/sbom.cdx.json" "$T/legacy/"
-    python3 - "$T/legacy" "$base" "$tag_object" <<'PY'
+    python3 - "$T/legacy" "$base" "$tag_object" "$REPO/.github/release-assets.py" "$T/bundle" <<'PY'
 import hashlib
 import json
 from pathlib import Path
+import runpy
 import sys
 
 root = Path(sys.argv[1])
@@ -418,7 +430,15 @@ source = {"tag": "v9.9", "tag_object": sys.argv[3], "commit": sys.argv[2]}
 digests = {name: hashlib.sha256((root / name).read_bytes()).hexdigest()
            for name in ("get", "sbom.cdx.json")}
 legacy = {"schema": 1, "source": source, "inventory": "declared", "sha256": digests}
-(root / "release-manifest.json").write_text(json.dumps(legacy, indent=2) + "\n")
+path = root / "release-manifest.json"
+path.write_text(json.dumps(legacy, indent=2) + "\n")
+# Isolate the manifest check. This fixture has unclassified paths, so
+# strict verification of the whole tree would stop before comparison.
+same = runpy.run_path(sys.argv[4])["same_bytes"]
+current = Path(sys.argv[5]) / path.name
+expected = current.read_bytes()
+assert same(current, expected, require_index=True)
+assert same(path, expected) and not same(path, expected, require_index=True)
 PY
     asset verify v9.9 "$T/legacy" --allowed-signers "$T/asset-signers" >/dev/null \
         && ok "release assets: offline verification accepts a signed schema 1 bundle" || bad "release assets: schema 1"

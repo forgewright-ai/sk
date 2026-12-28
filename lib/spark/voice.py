@@ -318,6 +318,30 @@ def missing(p=None):
     return [x for x in parts(p) if not installed(x)]
 
 
+def _download_records():
+    with open(os.path.join(os.path.dirname(__file__), "rights.json"), encoding="utf-8") as f:
+        return json.load(f)["downloads"]
+
+
+def download_hold(gone):
+    """Check every missing part before writing or fetching even the first."""
+    if not gone:
+        return ""
+    try:
+        records = _download_records()
+        held = []
+        for part in gone:
+            row = records.get(part["sha"], {})
+            if (row.get("acquisition", "download") != "download" or row.get("url") != part["url"]
+                    or row.get("bytes") != part["size"] or row.get("license") in (None, "", "NOASSERTION")):
+                held.append(part["name"])
+    except (OSError, ValueError, KeyError, AttributeError, TypeError):
+        return "voice downloads unavailable (cannot read the rights index)"
+    if held:
+        return "voice downloads unavailable (unverified files: %s)" % ", ".join(held)
+    return ""
+
+
 def _mb(n):
     return int(round(n / 1e6))
 
@@ -498,6 +522,9 @@ def fetch(cfg=None, p=None, out=say, *, again):
     for part in todo:
         if not part["url"]:
             raise VoiceError("the voice is not available for %s %s" % (platform.system(), platform.machine()))
+    hold = download_hold(todo)
+    if hold:
+        raise VoiceError(hold)
     d = voice_dir()
     os.makedirs(d, mode=0o755, exist_ok=True)
     done = []
@@ -2384,7 +2411,7 @@ def show(cfg=None):
     if not s["pinned"]:
         say("%-7s %s" % ("engine", "not available for %s %s" % (platform.system(), platform.machine())))
     elif s["missing"]:
-        say("%-7s %s" % ("engine", "not downloaded yet (%d MB)" % s["missing_mb"]))
+        say("%-7s %s" % ("engine", download_hold(missing()) or "not downloaded yet (%d MB)" % s["missing_mb"]))
     else:
         say("%-7s %s" % ("engine", "downloaded"))
     r = s["recipe"]
@@ -2575,6 +2602,10 @@ def audition(cfg, temper, seed, ask, out=say):
     from . import question
     gone = missing()
     if gone:
+        hold = download_hold(gone)
+        if hold:
+            out("* " + hold)
+            return None
         size = _mb(sum(x["size"] for x in gone))
         a = question("download a voice of its own (%d MB)" % size, "no", ask).lower()
         if a not in ("y", "yes"):

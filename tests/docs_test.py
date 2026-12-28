@@ -192,6 +192,17 @@ def tests_gated():
           "ci.yml: the green job needs every other job (%s)" % ", ".join(sorted(jobs - {"green"})))
     check("sh tests/land.sh --passed" in read(".github/workflows/release.yml"),
           "release.yml asks tests/land.sh --passed before it releases")
+    release = read(".github/workflows/release.yml")
+    check('"spark $v · AGPL-3.0-only"|"spark $v | AGPL-3.0-only")' in release
+          and 'build "$GITHUB_REF_NAME" "$RUNNER_TEMP/spark-release" --require-index' in release,
+          "release checks both signed version lines and requires the current rights index")
+    for guide in ("docs/INSTALL.md", "docs/REFERENCE.md"):
+        text = re.sub(r"\\\n[ \t]*", "", read(guide))
+        commands = list(re.finditer(r"(?m)^ *python3 \.github/release-assets\.py verify (.+)$", text))
+        check([c[1] for c in commands] == ["vX.Y DIR --require-index --allowed-signers TRUSTED_FILE",
+                                          "vX.Y DIR --allowed-signers TRUSTED_FILE"]
+              and "historical release" in text[commands[0].end():commands[1].start()],
+              guide + " verifies current releases strictly and reserves legacy mode for historical releases")
 
 
 FENCE = re.compile(r"(?ms)^[ \t]*```.*?^[ \t]*```[ \t]*$")
@@ -423,16 +434,24 @@ def page_words():
     # (Monaspace v1.400's webfont release, Fontsource's Atkinson
     # Hyperlegible Next 5.2.2), and a swap is a finding here
     import hashlib
-    # Published verbatim texts, including the previous grant. The font
+    # Published texts, including the previous grant. The font
     # bytes also match Fontsource 5.3.1, whose notice names the authors.
     notices = {
         "LICENSE": "0d96a4ff68ad6d4b6f1f30f713b18d5184912ba8dd389f86aa7710db079abcb0",
         "LICENSES/MIT.txt": "e6b7a3679efbc0203c6797f50a39a1f4e2d52fbeb5a68e7b2961c4a66aed987d",
+        "LICENSES/CC-BY-SA-4.0.txt": "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2",
         "lib/spark/forge/fonts/OFL-Atkinson.txt": "474a034e99845062f661855caaa505880d0e9009deddc2727a92795eab374955",
         "lib/spark/forge/fonts/OFL-Monaspace.txt": "0e84e5f7dd6f05e74a00f2fb828ca43e489d954f5509ff0fa439ea18c0d35fe9",
     }
     for path, digest in notices.items():
-        check(hashlib.sha256(read(path).encode()).hexdigest() == digest, path + " matches its upstream text")
+        check(hashlib.sha256(read(path).encode()).hexdigest() == digest, path + " matches its pinned text")
+    # https://creativecommons.org/licenses/by-sa/4.0/legalcode.txt has
+    # one extra trailing blank line. Restore that byte for comparison.
+    with open(os.path.join(ROOT, "LICENSES/CC-BY-SA-4.0.txt"), "rb") as f:
+        cc = f.read()
+    check(cc.endswith(b".\n") and hashlib.sha256(cc + b"\n").hexdigest() ==
+          "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+          "CC BY-SA text matches the official bytes except the trailing blank line")
     get = read("get")
     check("SPDX-License-Identifier: AGPL-3.0-only" in get and
           all("# " + line in get for line in read("LICENSES/MIT.txt").splitlines() if line),
@@ -558,7 +577,7 @@ WIDGETS = ("home/.config/spark/widget.zsh", "home/.config/spark/widget.bash")
 
 
 def model_parity(rows):
-    """The v1.130 rankings survive a reporting-only license change."""
+    """Local-only distribution keeps the v1.130 rankings."""
     from itertools import product
     from tempfile import TemporaryDirectory
     from types import SimpleNamespace
@@ -596,9 +615,30 @@ def model_parity(rows):
         cfg = SimpleNamespace(ai_budget=60, ai_build="cpu", model_choice="auto",
                               ember_model="none", model="", models_dir=folder)
         paths = {r[0]: os.path.join(folder, r[1]) for r in rows}
-        with open(paths[four], "wb"):
-            pass
+        from spark import setup
+        cfg.site_file = {}
+        with patch.dict(os.environ, SPARK_NO_APPLY=""), patch.object(setup, "say") as show:
+            os.environ.pop("SITE_AI_MODEL", None)
+            check(setup._model(cfg, {"model": None}, four, True) == "none"
+                  and "download unavailable" in show.call_args[0][0],
+                  "first setup installs without a replacement when the default file is unavailable")
+            check(setup._model(cfg, {"model": None}, small, True) == small,
+                  "first setup keeps an available default")
+            with open(paths[four], "wb"):
+                pass
+            check(setup._model(cfg, {"model": None}, four, True) == four,
+                  "first setup keeps the cached default")
         check(not model._downloads_pending(cfg), "an upgrade schedules no replacement model")
+        for name in config.UNVERIFIED_GGUF.values():
+            if name == four:
+                continue
+            cfg.model_choice = name
+            with patch.object(model, "set_keys") as save, patch.object(model, "say") as show, \
+                    patch.dict(os.environ, SPARK_NO_APPLY=""):
+                rc = model._choose(cfg, "SITE_AI_MODEL", name, [r for r in rows if r[0] == name], [])
+            check(rc == 1 and not save.called and "download unavailable" in show.call_args[0][0]
+                  and not model._downloads_pending(cfg), name + " is refused before changing settings")
+        cfg.model_choice = "auto"
         for row in rows:
             if row[4] in config.UNVERIFIED_GGUF:
                 for field, value in ((0, "alias"), (4, "0" * 64), (6, "user")):
@@ -624,11 +664,61 @@ def model_parity(rows):
         check(not engine.model_file(cfg), "none stays off despite installed files")
 
 
+def documentation_terms(groups):
+    """Exercise the strict release check without building assets or signing."""
+    from copy import deepcopy
+    import hashlib
+    import runpy
+    release = runpy.run_path(os.path.join(ROOT, ".github", "release-assets.py"))
+    check_terms = release["check_documentation"]
+    cc = release["CC_TEXT"]
+    digest = hashlib.sha256(read(cc).encode()).hexdigest()
+    check_terms(groups, {cc: digest})
+    for label, role, field, value in (
+            ("missing terms", None, None, None),
+            ("changed terms", None, None, "0" * 64),
+            ("lost prior grant", "documentation-prose", "license", "CC-BY-SA-4.0"),
+            ("blanket MIT", "documentation-prose", "license", "MIT"),
+            ("missing scope", "documentation-examples", "scope", None),
+            ("empty scope", "documentation-examples", "scope", ""),
+            ("boolean scope", "documentation-prose", "scope", True),
+            ("changed wording", "documentation-examples", "scope", "v1.130 only, no prior rights."),
+            ("swapped scope", "documentation-prose", "scope", groups["documentation-examples"]["scope"]),
+            ("swapped terms", "documentation-prose", "license", groups["documentation-examples"]["license"]),
+            ("swapped paths", "documentation-examples", "paths", groups["documentation-prose"]["paths"]),
+            ("unexpected MIT scope", "documentation", "scope", groups["documentation-prose"]["scope"]),
+            ("unexpected fixture scope", "fixtures", "scope", True),
+            ("lost code terms", "documentation-examples", "license", "MIT AND CC-BY-SA-4.0"),
+            ("broadened grant", "fixtures", "license", "CC-BY-SA-4.0")):
+        changed = deepcopy(groups)
+        if role:
+            if value is None:
+                del changed[role][field]
+            else:
+                changed[role][field] = value
+        try:
+            check_terms(changed, {cc: digest} if role else ({cc: value} if value else {}))
+        except release["Refused"]:
+            rejected = True
+        else:
+            rejected = False
+        check(rejected, "documentation rejects " + label)
+    notice = read("NOTICE")
+    check("v1.130" in notice and "LICENSES/MIT.txt" in notice and cc in notice and
+          all(p in notice for key in ("documentation-prose", "documentation-examples")
+              for p in groups[key]["paths"]), "the notice identifies the baseline and all six mixed documents")
+    notes = read("docs/CHANGELOG.md").split("## v1.131\n", 1)[1].split("\n## ", 1)[0]
+    check("Release notes by forgewright-ai" in notes and
+          "https://creativecommons.org/licenses/by-sa/4.0/" in notes,
+          "the extracted v1.131 notes carry attribution and terms")
+
+
 def inventory(doc):
     """Cross-check the reviewed data with independent tree and pin lists."""
     import json
     import subprocess
     index = json.loads(read("lib/spark/rights.json"))
+    documentation_terms(index["groups"])
     paths = [p for group in index["groups"].values() for p in group["paths"]] + list(index["bundled"])
     check(len(paths) == len(set(paths)), "one rights entry per path")
     check("home/.config/spark/tale" not in paths, "personal story stays outside the shipped tree")
@@ -664,6 +754,13 @@ def inventory(doc):
     check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
     check({sha: r[0] for sha, r in rows.items() if index["downloads"][sha]["license"] == "NOASSERTION"}
           == config.UNVERIFIED_GGUF, "catalog names and the reviewed inventory agree by digest")
+    held = set(config.UNVERIFIED_GGUF)
+    held.update(config.parse_env(os.path.join(ROOT, "voice.env"))[k].split()[2]
+                for k in ("VOICE_MOUTH", "VOICE_EARS", "VOICE_VAD"))
+    check({sha for sha, c in downloads.items() if {"name": "spark:delivery", "value": "local-only"}
+           in c["properties"]} == held, "only the six unavailable files are local-only")
+    check(all({"name": "spark:delivery", "value": "download"} in c["properties"]
+              for sha, c in downloads.items() if sha not in held), "other files remain publisher downloads")
     model_parity(list(rows.values()))
     for sha, c in downloads.items():
         row = index["downloads"][sha]

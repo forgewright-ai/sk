@@ -481,7 +481,7 @@ spark awaken --answer temperament=warm --answer pace=auto --answer voice=off
 ```
 
 The pace is `auto`, `off` or 5 to 200 characters a second. Choose
-`voice=on` to download a voice without playing a sample.
+`voice=on` to use an installed voice without playing a sample.
 
 After awaken, spark has a face and uses a few colours. The face waits
 while a reply is on its way, and what moves beside it says what spark
@@ -519,8 +519,9 @@ yes never confirms a step.
 While a screen reader runs, clear mode stays silent. `spark voice
 clear --anyway` speaks beside it.
 
-The voice engine downloads only when you turn the voice on, and its
-size is said first:
+An installed voice keeps working. Downloads of the three voice models
+are unavailable while the file terms are unverified. The runtime can
+still download if you have all three models. These are the sizes.
 
 | part | what | size |
 |---|---|---|
@@ -556,7 +557,10 @@ The others are `qwen3-5-4b`, `qwen3-8b`, `granite-4-2-8b`,
 `qwen3-14b`, `qwen3-30b-a3b`, `gemma4-e2b` and `qwen3-coder-30b-a3b`.
 The base models are under Apache-2.0. Three quantized files have
 unverified terms, `qwen3-4b`, `qwen3-14b` and `qwen3-30b-a3b`.
-The file warning does not change which models `auto` can pick.
+These three files work locally but cannot be downloaded by spark.
+The order used by `auto` stays the same. When the default file is
+unavailable and there is no local model, first setup still installs
+the shell. Choose a model with `spark setup --model NAME`.
 Check the file terms before you redistribute a model.
 
 `auto` takes the first eligible tested model that fits the budget,
@@ -1086,13 +1090,23 @@ and its full tree. Use an `allowed-signers` file you already trust
 from a prior release. Replace the tag, directory and file below.
 
 ```sh
-python3 .github/release-assets.py verify vX.Y DIR --allowed-signers FILE
+python3 .github/release-assets.py verify vX.Y DIR \
+  --require-index --allowed-signers TRUSTED_FILE
 ```
 
 The command checks the tag signature and compares all three downloads
 with the files it rebuilds. It never runs the downloaded installer.
-Earlier manifests (schema 1) cover the installer and software inventory.
-Schema 2 adds a SHA-256 hash for each file in the signed tree.
+Current releases require a rights index and a schema 2 manifest with
+a SHA-256 hash for every path in the signed tree.
+
+Only for a historical release from before the rights index, omit
+`--require-index`. This also accepts schema 1, which covers the
+installer and software inventory.
+
+```sh
+python3 .github/release-assets.py verify vX.Y DIR \
+  --allowed-signers TRUSTED_FILE
+```
 
 ### Server upgrades
 

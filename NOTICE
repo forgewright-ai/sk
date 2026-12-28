@@ -13,13 +13,34 @@ License. Its copyright and permission notice is in LICENSES/MIT.txt.
 Earlier grants remain in force for the material they cover. This is
 not a choice of licenses for the combined program.
 
+Documentation and examples
+
+Project text and command examples carried over from spark v1.130
+keep their MIT terms. The reference tree is commit
+1707db79cad845d55cfb742ebe639c2827de565c.
+
+In AGENTS.md, CREDITS.md, README.md, docs/CHANGELOG.md, docs/INSTALL.md
+and docs/REFERENCE.md, new project prose since v1.130 is offered under
+Creative Commons Attribution-ShareAlike 4.0 International
+(CC BY-SA 4.0). Credit forgewright-ai, identify the release, indicate
+changes and keep the license link. See LICENSES/CC-BY-SA-4.0.txt and
+https://creativecommons.org/licenses/by-sa/4.0/
+
+New executable code and configuration use AGPL-3.0-only. This includes
+the additions to the verification examples in docs/INSTALL.md and
+docs/REFERENCE.md. Inherited code in those examples keeps its MIT
+grant. Command names, options and facts are listed for reference.
+
+These grants cover only material the project controls. They grant no
+trademark rights. Other contributors' and third-party notices stand.
+
 Separate works
 
 - Earlier releases included a separate tale under CC BY-NC-ND-4.0.
   It is absent from this source tree. Its existing terms stand.
-- The existing banner, icons, illustrations, project documentation and
-  project test fixtures retain their MIT notice. The grading tables
-  contain command facts. Local manual text stays outside the release.
+- The existing banner, icons, illustrations and project test fixtures
+  retain their MIT notice. The grading tables contain command facts.
+  Local manual text stays outside the release.
   See lib/spark/rights.json.
 - The web fonts retain their SIL Open Font License 1.1 terms. See
   lib/spark/forge/fonts/OFL-Atkinson.txt and OFL-Monaspace.txt.

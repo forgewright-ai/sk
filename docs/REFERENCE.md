@@ -632,7 +632,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 its fields required), config.yml (no blank issue) and model-row.md
 LICENSE         GNU Affero General Public License version 3, verbatim
 NOTICE          AGPL-3.0-only scope, separate works and earlier MIT terms
-LICENSES/       the retained MIT copyright and permission notice
+LICENSES/       the retained MIT notice and the CC BY-SA 4.0 terms
 assets/         banner.svg -- the banner as rectangles, for the README and the project site
                 (banner-light.svg is the site's light-theme variant; the site reads
                 both from this tree at the newest release tag);
@@ -3784,10 +3784,18 @@ inventory adds every signed tree path and its digest, the exact source
 commit and the full notices to `spark ver --sbom`. The application
 terms cover the program. Each separate work has its own entry.
 
+For a mixed document, the license expression lists the terms for
+its parts. See `NOTICE` for the scope of each grant. Material from
+v1.130 retains its MIT notice. New project prose uses CC BY-SA 4.0.
+New executable examples use AGPL-3.0-only.
+
 Before release, review each `spark:review` and `NOASSERTION` entry.
 Stop if distribution rights, required notices or source for a shipped
 work are unresolved. A declared upstream license does not clear a
-download.
+download. A `spark:delivery` value of `local-only` identifies a file
+that spark can use from an existing installation but cannot fetch.
+The release job uses `--require-index` to compare every signed path
+with the rights index. Earlier signed inventories remain verifiable.
 The index records no permission to redistribute third-party binaries.
 
 When changing the index, run `python3 tests/docs_test.py` after staging.
@@ -3917,14 +3925,22 @@ ssh-keygen (openssh). `get` asks for both before it clones.
 
    ```sh
    python3 .github/release-assets.py verify vX.Y DIR \
-     --allowed-signers TRUSTED_FILE
+     --require-index --allowed-signers TRUSTED_FILE
    ```
 
    The verifier checks the signature and tag name first. It rebuilds
    all three files from the signed tree, then compares the exact bytes.
-   For a schema 1 download it rebuilds the earlier manifest with just
-   the installer and SBOM hashes. A missing object or any difference
-   fails the check.
+   Current releases require a rights index and a schema 2 manifest
+   with a hash for every signed path. Any difference fails the check.
+
+   Only for a historical release from before the rights index, omit
+   `--require-index`. This also accepts the original schema 1 manifest
+   with just the installer and SBOM hashes.
+
+   ```sh
+   python3 .github/release-assets.py verify vX.Y DIR \
+     --allowed-signers TRUSTED_FILE
+   ```
 3. The project site (spark.forgewright.ai) is rendered outside this
    tree, at the newest signed tag. Run its render by hand now (`gh
    workflow run` in the repository that renders it), or let its

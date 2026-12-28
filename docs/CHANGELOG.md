@@ -7,10 +7,13 @@
 - The story is no longer bundled. Personal files stay in place.
 - The release inventory covers every file, the font notices and
   optional downloads. It flags missing or unverified terms.
-- `spark model list` flags three files with unverified terms.
-  Model choices and download rules stay the same.
+- Three GGUF files and the three voice models are local-only.
+  Existing files stay in place. The order of model choices is unchanged.
 - Set `SPARK_SOURCE_URL` to offer source for a modified server.
   The installer distinguishes its terms from the chosen release.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
 
 ## v1.130
 

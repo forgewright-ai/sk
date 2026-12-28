@@ -75,7 +75,11 @@ def blobs(commit):
         yield mode, name, data
 
 
-NOTICES = ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "CREDITS.md",
+CC_TEXT = "LICENSES/CC-BY-SA-4.0.txt"
+CC_SHA256 = "23ee78c8bae49cf08ea2f0c84945c66b987ebe4520881fb51b3dad4fb43d07c2"
+PROSE = "MIT AND CC-BY-SA-4.0"
+EXAMPLES = PROSE + " AND AGPL-3.0-only"
+NOTICES = ("LICENSE", "NOTICE", "LICENSES/MIT.txt", CC_TEXT, "CREDITS.md",
            "lib/spark/forge/fonts/OFL-Atkinson.txt", "lib/spark/forge/fonts/OFL-Monaspace.txt")
 
 
@@ -106,17 +110,46 @@ def json_bytes(obj):
     return (json.dumps(obj, indent=2) + "\n").encode("utf-8")
 
 
-def attach_source(bom, tree, hashes, commit):
+def check_documentation(groups, hashes):
+    # Older text and examples keep their grant. Only these guides also
+    # contain new executable examples. The file expressions cover parts.
+    expected = {
+        "documentation": ("MIT", {"CLAUDE.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
+        "documentation-prose": (PROSE, {"AGENTS.md", "CREDITS.md", "README.md", "docs/CHANGELOG.md"}),
+        "documentation-examples": (EXAMPLES, {"docs/INSTALL.md", "docs/REFERENCE.md"}),
+    }
+    scopes = {
+        "documentation-prose": "MIT for inherited v1.130 material and CC BY-SA 4.0 for new project prose. See NOTICE.",
+        "documentation-examples": ("MIT for inherited v1.130 material, CC BY-SA 4.0 for new project prose "
+                                   "and AGPL-3.0-only for new executable examples. See NOTICE."),
+    }
+    if {k: row["scope"] for k, row in groups.items() if "scope" in row} != scopes:
+        raise Refused("review documentation scopes")
+    if hashes.get(CC_TEXT) != CC_SHA256 or CC_TEXT not in groups["notices"]["paths"]:
+        raise Refused("missing or changed CC BY-SA terms")
+    for role, (term, paths) in expected.items():
+        row = groups.get(role, {})
+        if row.get("license") != term or set(row.get("paths", ())) != paths:
+            raise Refused("review documentation terms: " + role)
+    for role, row in groups.items():
+        if role not in expected and ("CC-BY-SA" in row["license"] or role.startswith("documentation")):
+            raise Refused("unexpected documentation terms: " + role)
+
+
+def attach_source(bom, tree, hashes, commit, require_index=False):
     # Older signed trees produced a dependency-only SBOM. Rebuild those
     # unchanged, even if this checkout has since acquired a rights index.
     index = tree / "lib/spark/rights.json"
     if not index.exists():
+        if require_index:
+            raise Refused("the release needs a rights index")
         return
     rights = json.loads(index.read_bytes())
     app = bom["metadata"]["component"]
     app["externalReferences"] = [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
-    app["properties"].extend({"name": "spark:text:" + name, "value": (tree / name).read_text(encoding="utf-8")}
-                             for name in NOTICES)
+    # An older index may predate the separate documentation terms.
+    app["properties"].extend({"name": "spark:text:" + name, "value": (tree / name).read_bytes().decode("utf-8")}
+                             for name in NOTICES if name != CC_TEXT or name in hashes)
     roles = {}
     for role, row in rights["groups"].items():
         for name in row["paths"]:
@@ -126,6 +159,17 @@ def attach_source(bom, tree, hashes, commit):
     bundled = {c["name"]: c["hashes"][0]["content"] for c in bom["components"] if c["type"] == "file"}
     if bundled != {n: r["sha256"] for n, r in rights["bundled"].items()}:
         raise Refused("bundled files differ from the rights index")
+    if require_index:
+        if set(roles) | set(bundled) != hashes.keys():
+            raise Refused("rights index and signed tree differ")
+        if app["licenses"] != [{"license": {"id": "AGPL-3.0-only"}}]:
+            raise Refused("check the release terms")
+        if "home/.config/spark/tale" in hashes:
+            raise Refused("personal story in the signed tree")
+        check_documentation(rights["groups"], hashes)
+        for name, (_, row) in roles.items():
+            if not row["license"] or (row["license"] == "NOASSERTION" and not row.get("review")):
+                raise Refused("missing source terms or review for " + name)
     for name, digest in hashes.items():
         if name in bundled:
             if bundled[name] != digest:
@@ -136,13 +180,18 @@ def attach_source(bom, tree, hashes, commit):
         properties = [{"name": "spark:delivery", "value": "source"}, {"name": "spark:role", "value": role}]
         if "review" in row:
             properties.append({"name": "spark:review", "value": row["review"]})
+        if term in (PROSE, EXAMPLES):
+            properties.append({"name": "spark:scope", "value": row["scope"]})
+            terms = {"expression": term}
+        else:
+            terms = {"license": {"name" if term == "NOASSERTION" else "id": term}}
         bom["components"].append({"type": "file", "name": name,
                                   "hashes": [{"alg": "SHA-256", "content": digest}],
-                                  "licenses": [{"license": {"name" if term == "NOASSERTION" else "id": term}}],
+                                  "licenses": [terms],
                                   "properties": properties})
 
 
-def artifacts(src):
+def artifacts(src, require_index=False):
     commit = src["commit"]
     with tempfile.TemporaryDirectory(prefix="spark-release-assets-") as tmp:
         root = Path(tmp)
@@ -154,7 +203,7 @@ def artifacts(src):
         p = subprocess.run([sys.executable, "-I", "-S", "-B", "-X", "utf8", str(tree / "bin/spark"),
                             "ver", "--sbom"], cwd=tree, env=env, capture_output=True, check=True, timeout=30)
         bom = json.loads(p.stdout)
-        attach_source(bom, tree, hashes, commit)
+        attach_source(bom, tree, hashes, commit, require_index)
         installer = (tree / "get").read_bytes()
     timestamp = int(git("show", "-s", "--format=%ct", "--no-show-signature", commit))
     utc = datetime.fromtimestamp(timestamp, timezone.utc).isoformat(timespec="seconds")
@@ -169,7 +218,7 @@ def artifacts(src):
     return files
 
 
-def same_bytes(path, expected):
+def same_bytes(path, expected, *, require_index=False):
     # Schema 1 is shorter, so the current size bounds either format.
     fd = os.open(path, os.O_RDONLY | os.O_NOFOLLOW | os.O_NONBLOCK)
     with os.fdopen(fd, "rb") as f:
@@ -178,7 +227,7 @@ def same_bytes(path, expected):
         data = f.read(len(expected) + 1)
     # Read only the canonical schema prefix from the download. Rebuild the
     # earlier format from trusted bytes and still compare every byte.
-    if path.name == MANIFEST and data.startswith(b'{\n  "schema": 1,\n'):
+    if not require_index and path.name == MANIFEST and data.startswith(b'{\n  "schema": 1,\n'):
         legacy = json.loads(expected)
         legacy["schema"] = 1
         del legacy["tree_sha256"]
@@ -191,6 +240,7 @@ def main():
     modes = parser.add_subparsers(dest="mode", required=True)
     for mode in ("build", "verify"):
         sub = modes.add_parser(mode)
+        sub.add_argument("--require-index", action="store_true", help="check the current release inventory")
         sub.add_argument("tag")
         sub.add_argument("directory", type=Path)
         sub.add_argument("--allowed-signers", required=True, type=Path)
@@ -199,7 +249,7 @@ def main():
         src = source(args.tag, args.allowed_signers)
         if args.mode == "build" and git("rev-parse", "HEAD^{commit}").decode().strip() != src["commit"]:
             raise Refused("the signed tag is not at the checked-out commit")
-        files = artifacts(src)
+        files = artifacts(src, args.require_index)
         if args.mode == "build":
             args.directory.mkdir(parents=True)
             for name, data in files.items():
@@ -207,7 +257,7 @@ def main():
             (args.directory / "get").chmod(0o755)
         else:
             for name, expected in files.items():
-                if not same_bytes(args.directory / name, expected):
+                if not same_bytes(args.directory / name, expected, require_index=args.require_index):
                     raise Refused(name + " does not match the trusted signed source")
         print("release assets: %s %s (%s)" % ("built" if args.mode == "build" else "verified",
                                               src["tag"], src["commit"]))

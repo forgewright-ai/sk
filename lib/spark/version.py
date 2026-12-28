@@ -177,9 +177,12 @@ def source_url(v, configured="", repo=REPO):
                        env=dict(os.environ, GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL=""))
         return text.rstrip("\n") if rc == 0 else None
 
-    upstream = "github.com/forgewright-ai/spark"
-    if git("config", "--get", "remote.origin.url") not in (
-            "https://" + upstream, "https://" + upstream + ".git", "git@" + upstream.replace("/", ":", 1) + ".git"):
+    origin = git("config", "--get", "remote.origin.url")
+    for upstream in ("github.com/forgewright-ai/spark", "github.com/forgewright-ai/sk"):
+        if origin in ("https://" + upstream, "https://" + upstream + ".git",
+                      "git@" + upstream.replace("/", ":", 1) + ".git"):
+            break
+    else:
         return ""
     tag = "v" + v
     sha = git("rev-parse", "--verify", "refs/tags/" + tag + "^{commit}")

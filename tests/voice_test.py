@@ -389,10 +389,19 @@ def fake_download(url, dest):
 voice._download = fake_download
 
 
+# Fixture pins need matching records too. Never treat a missing row as
+# permission to download a new or altered file.
+fixture_records = {}
+read_records = voice._download_records
+voice._download_records = lambda: dict(read_records(), **fixture_records)
+
+
 def fetch_pins(**over):
     p = {voice.runtime_key(): row(GOOD_RT), "VOICE_MOUTH": row(GOOD_MOUTH), "VOICE_EARS": row(GOOD_EARS),
          "VOICE_VAD": row(VADF)}
     p.update(over)
+    for part in voice.parts(p):
+        fixture_records[part["sha"]] = {"url": part["url"], "bytes": part["size"], "license": "MIT"}
     return p
 
 
@@ -611,6 +620,27 @@ with mock.patch.object(voice, "_fetch_said", autospec=True, side_effect=lambda c
     update._voice_pins(Cfg(SPARK_VOICE="clear"))
 check("spark update: the voice on or clear fetches a part whose pin changed (said first); off, nothing",
       asked == ["clear"], asked)
+voice._download_records = read_records
+with mock.patch.object(voice, "_download_records", return_value={}):
+    check("fetch: missing rights record blocks runtime download", "runtime" in voice.download_hold(ps[:1]))
+# An unverified missing part blocks the entire transfer, even if an
+# eligible runtime would otherwise be the first download.
+with mock.patch.object(voice, "_download", side_effect=AssertionError("unexpected transfer")):
+    for part in ps[1:]:
+        stub_engine()
+        os.remove(os.path.join(VDIR, part["name"] + ".sha"))
+        os.remove(os.path.join(VDIR, "runtime.sha"))
+        try:
+            voice.fetch(again="spark voice clear")
+        except voice.VoiceError as exc:
+            refused = str(exc)
+        else:
+            refused = ""
+        check("fetch: missing " + part["name"] + " blocks transfer before the runtime",
+              "downloads unavailable" in refused and part["name"] in refused, refused)
+    stub_engine()
+    check("fetch: complete local voice remains installed", voice.fetch(again="spark voice on") == [])
+    os.remove(os.path.join(VDIR, "runtime.sha"))
 # the real one, nothing stood in for but the download: _voice_pins drops
 # every exception, so only what is tried and printed proves the call
 for sets, beside, again in (("clear", False, "spark voice clear"), ("clear", True, "spark voice clear --anyway"),
@@ -1091,8 +1121,14 @@ rc, out = awaken("terse\n", extra={"SPARK_NO_APPLY": "1"})
 check("awaken under SPARK_NO_APPLY: no voice offered", rc == 0 and "keep it (" not in out, out[-600:])
 shutil.rmtree(VDIR)
 rc, out = awaken("plain\n\n")
-check("awaken with no engine: the size asked first (yes/NO), Enter is no, nothing fetched",
-      rc == 0 and "MB)? [no]" in out and not os.path.exists(VDIR) and voice.read_recipe() is None,
+check("awaken: missing local-only voice parts decline without offering a download",
+      rc == 0 and "voice downloads unavailable" in out and "MB)? [no]" not in out
+      and not os.path.exists(VDIR) and voice.read_recipe() is None, out[-600:])
+stub_engine()
+os.remove(os.path.join(VDIR, "runtime.sha"))
+rc, out = awaken("plain\n\n")
+check("awaken with missing runtime: the size asked first (yes/NO), Enter is no, nothing fetched",
+      rc == 0 and "MB)? [no]" in out and not os.path.exists(os.path.join(VDIR, "runtime.sha")) and voice.read_recipe() is None,
       out[-600:])
 
 # a download that fails, or lands damaged, from every caller: the command

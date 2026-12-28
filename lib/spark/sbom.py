@@ -231,7 +231,7 @@ def _inventory(repo, components):
             if row is unknown and "licenses" in item and not any(
                     p["name"] == "spark:declared" for p in item.get("properties", [])):
                 item.setdefault("properties", []).append(_prop("spark:declared", item["licenses"][0]["license"]["name"]))
-            _terms(item, "download", row)
+            _terms(item, row.get("acquisition", "download"), row)
             _contents(item, row, rights["onnxruntime"])
     for tool in rights["ciArtifacts"]:
         item = {"type": "application", "name": tool["name"], "version": tool["version"],

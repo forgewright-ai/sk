@@ -103,7 +103,8 @@ spark chat                      talk with the model
 - `spark ask`, `spark read`, `spark drill`, `spark watch`: work with a
   text.
 - `spark model` lists models and licenses.
-  `spark model NAME` selects one.
+  `spark model NAME` selects one. Models with unverified file terms
+  work from an existing local copy only.
 - `spark client` shows the server. `spark client URL` changes it.
 - `spark mcp`: the tools of the MCP servers you put on its list, such
   as the parts of a desktop. A tool that can destroy asks you first.
@@ -118,7 +119,8 @@ spark chat                      talk with the model
   Other servers may only check the size when answering.
 - `spark serve on`: use this machine's model from a browser or another
   machine. [Read about network access](#on-this-machine) before sharing.
-- `spark voice on`: spark reads aloud.
+- `spark voice on` reads aloud with an installed voice. New voice
+  model downloads are unavailable.
 - `spark setup --yes --no-demo` sets up spark without asking you
   questions or sending the first example to the model.
 - `spark awaken` gives spark a personality and a look. To give the
@@ -345,7 +347,8 @@ it commercially under those terms. Earlier MIT grants remain in force.
 The page links to the source of a verified release. For a modified
 server, set `SPARK_SOURCE_URL` to the matching public source.
 
-The artwork and fonts have [separate terms](NOTICE). See
+New project prose in this guide uses CC BY-SA 4.0.
+See [NOTICE](NOTICE) for earlier text, examples, artwork and fonts. See
 [Credits](CREDITS.md) for the software and models spark downloads.
 spark comes with no warranty. A model can be wrong, so check what
 you run or accept. Built with Claude.

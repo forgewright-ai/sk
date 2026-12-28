@@ -352,6 +352,38 @@ case $(uname -s) in
     *) printf '%s\n' "$out" | head -1 | grep -qE ', (cpu|vulkan)$' && ok "Linux: the header names cpu or vulkan" || bad "Linux header: $(printf '%s\n' "$out" | head -1)" ;;
 esac
 
+# Both roles keep their selection and any local copy. A missing weight
+# with unverified terms must not enter the download plan.
+held_models="$T/held-models"
+mkdir -p "$held_models"
+held_plan() {
+    env PATH="$T/bin:$PATH" SPARK_MODELS_DIR="$held_models" SITE_AI_MODEL=qwen3-4b \
+        SITE_EMBER_MODEL=qwen3-14b sh "$REPO/bootstrap.sh" --dry-run 2>&1
+}
+out=$(held_plan) || bad "local models dry run failed"
+printf '%s\n' "$out" | grep -qE '^todo +model +qwen3-4b download unavailable' &&
+    printf '%s\n' "$out" | grep -qE '^todo +ember +qwen3-14b download unavailable' &&
+    ! printf '%s\n' "$out" | grep -qE '^would +(model|ember) +download' &&
+    ok "missing local-only picks cannot trigger new downloads" || bad "missing local-only picks"
+held_auto() {
+    env PATH="$T/bin:$PATH" SPARK_MODELS_DIR="$held_models" SPARK_MEM_TOTAL_GB=10 SITE_AI_BUDGET=60 \
+        SITE_AI_MODEL=auto SITE_EMBER_MODEL=none sh "$REPO/bootstrap.sh" --dry-run 2>&1
+}
+out=$(held_auto) || bad "auto dry run failed"
+printf '%s\n' "$out" | grep -qE '^todo +model +qwen3-4b download unavailable' &&
+    ! printf '%s\n' "$out" | grep -qE '^would +model +download' &&
+    ok "auto reports an unavailable file without another download" || bad "auto tried another download"
+file=$(awk -F'"' '/^MODEL_QWEN3_4B=/{split($2,a," "); print a[1]}' "$REPO/models.env")
+printf 'kept\n' > "$held_models/$file"
+out=$(held_plan) || bad "installed local models dry run failed"
+printf '%s\n' "$out" | grep -qE '^ok +model +qwen3-4b$' &&
+    [ "$(cat "$held_models/$file")" = kept ] &&
+    ok "the installed model is kept" || bad "lost the installed model"
+out=$(held_auto) || bad "cached auto dry run failed"
+printf '%s\n' "$out" | grep -qE '^ok +model +qwen3-4b$' &&
+    [ "$(cat "$held_models/$file")" = kept ] &&
+    ok "auto keeps the installed model" || bad "auto lost the installed model"
+
 # 9. WSL 2 (Linux only: the rows are Linux's): a kernel line naming
 #    microsoft makes a hand-set SITE_HEADLESS=yes a todo -- never a
 #    systemctl mask, no sudo

@@ -100,8 +100,18 @@ def git(*args):
 def offer(v="1.0", url=""):
     return version.source_url(v, url, str(repo))
 assert not offer()
-git("remote", "set-url", "origin", "https://github.com/forgewright-ai/spark.git")
-assert offer() == "https://github.com/forgewright-ai/spark/tree/" + git("rev-parse", "HEAD")
+host = "github.com"
+transports = (("https://", "/", ""), ("https://", "/", ".git"), ("git@", ":", ".git"))
+for slug in ("spark", "sk"):
+    project = "forgewright-ai/" + slug
+    for transport, separator, suffix in transports:
+        address = transport + host + separator + project + suffix
+        git("remote", "set-url", "origin", address)
+        assert offer() == "https://github.com/forgewright-ai/" + slug + "/tree/" + git("rev-parse", "HEAD")
+for address in ("https://github.com/example/sk.git", "https://github.com/forgewright-ai/sk-fork.git"):
+    git("remote", "set-url", "origin", address)
+    assert not offer()
+git("remote", "set-url", "origin", "https://github.com/forgewright-ai/sk.git")
 git("tag", "v1.1")
 git("tag", "-a", "-m", "v1.2", "v1.2")
 assert not offer("1.1") and not offer("1.2") and not offer("1.0+2")
