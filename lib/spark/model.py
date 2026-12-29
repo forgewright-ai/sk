@@ -350,7 +350,7 @@ def _license_ok(row, verb):
     name = row[0]
     license_, note = display_terms(row)
     if config.is_open(row[8]):
-        if config.unverified_builtin(row):
+        if config.unverified_builtin(row) and not os.environ.get("SPARK_NO_APPLY"):
             say("%s: %s" % (name, note))
         return True
     say("%s licence: %s" % (name, license_ or "none on file"))
