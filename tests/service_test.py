@@ -620,6 +620,80 @@ case "$2" in is-enabled) echo enabled;; is-active) echo active;; esac
         self.assertIn("SPARK_SERVICE=none", settings)
         self.assertIn("SPARK_FORGE=off", settings)
 
+    def test_fedora_user_service_default(self):
+        import hashlib
+        import stat
+        from spark import engine, lifecycle
+
+        vendor = "/usr/lib/systemd/user/service.d/10-timeout-abort.conf"
+        content = b"#" * 592
+        directory = SimpleNamespace(st_uid=0, st_mode=stat.S_IFDIR | 0o755)
+        regular = SimpleNamespace(st_uid=0, st_mode=stat.S_IFREG | 0o644, st_size=len(content))
+
+        class VendorPath(type(self.home)):
+            def lstat(self):
+                return regular if str(self) == vendor else directory
+
+            def read_bytes(self):
+                return content
+
+        for unit in lifecycle.UNITS:
+            (self.units / unit).symlink_to(lifecycle.unit_source(unit))
+        fixture = dict(USER=self.units, FEDORA_TIMEOUT=VendorPath(vendor),
+                       FEDORA_TIMEOUT_SHA256=hashlib.sha256(content).hexdigest())
+        with patch.dict(vars(lifecycle), fixture), patch.object(engine, "sysctl") as ctl:
+            default = "DropInPaths=" + vendor
+            mode = "TimeoutStopFailureMode=abort"
+            for name in lifecycle.UNITS:
+                fragment = "FragmentPath=" + str(self.units / name)
+                ctl.return_value = 0, "\n".join((fragment, default, mode)), ""
+                self.assertEqual(lifecycle.conflict(name), name.endswith(".timer"))
+                self.assertIn("TimeoutStopFailureMode", ctl.call_args[0][0][2].split(","))
+
+            name = "spark-serve.service"
+            fragment = "FragmentPath=" + str(self.units / name)
+            reply = "\n".join((fragment, default, mode))
+            for invalid in (reply.replace(vendor, vendor + " /etc/other.conf"),
+                            reply.replace(vendor, "/etc/" + vendor.split("/")[-1]),
+                            reply.replace(fragment, "FragmentPath=/elsewhere"), default + "\n" + mode,
+                            reply + "\n" + default, reply + "\n" + mode, fragment + "\n" + default,
+                            reply.replace("=abort", "=terminate")):
+                with self.subTest(invalid=invalid):
+                    ctl.return_value = 0, invalid, ""
+                    self.assertTrue(lifecycle.conflict(name))
+            ctl.return_value = 1, reply, ""
+            self.assertTrue(lifecycle.conflict(name))
+            ctl.return_value = 0, reply, ""
+            for entry in (directory, regular):
+                for attr, value in (("st_uid", 1), ("st_mode", entry.st_mode | 0o020),
+                                    ("st_mode", stat.S_IFLNK | 0o777)):
+                    with patch.object(entry, attr, value):
+                        self.assertTrue(lifecycle.conflict(name))
+            with patch.object(VendorPath, "read_bytes", side_effect=PermissionError):
+                self.assertTrue(lifecycle.conflict(name))
+            content = b"!" * len(content)
+            self.assertTrue(lifecycle.conflict(name))
+
+    def test_repair_refuses_mixed_service_overrides(self):
+        from spark import lifecycle
+        name = "spark-serve.service"
+        link = self.units / name
+        link.symlink_to(lifecycle.unit_source(name))
+        override = self.units / "service.d/other.conf"
+        override.parent.mkdir()
+        override.write_text("[Service]\nRestart=no\n")
+        self.stub("systemctl", """
+echo "FragmentPath=$HOME/.config/systemd/user/spark-serve.service"
+echo "DropInPaths=/usr/lib/systemd/user/service.d/10-timeout-abort.conf $HOME/.config/systemd/user/service.d/other.conf"
+echo "TimeoutStopFailureMode=abort"
+""")
+        p = self.call("sh", "install.sh", SITE_AI_MODEL="none")
+        self.assertEqual(p.returncode, 1)
+        self.assertIn("unrecognized user unit " + name, p.stderr)
+        self.assertEqual(os.readlink(link), str(lifecycle.unit_source(name)))
+        self.assertEqual(override.read_text(), "[Service]\nRestart=no\n")
+        self.assertFalse(os.path.lexists(self.home / ".local/bin/spark"))
+
     def test_managed_link_foreign_manager_and_bus_loss(self):
         from spark import lifecycle
         name = "spark-serve.service"
