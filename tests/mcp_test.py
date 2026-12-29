@@ -96,11 +96,14 @@ TOOLS = [
 ]
 ROWS = {"title": "stub", "rows": [{"id": "1", "tool": {"name": "close", "arguments": {"name": "term"}}},
                                    {"id": "2", "tool": {"name": "join", "arguments": {"name": "cafe"}, "ask": ["password"]}}]}
-if MODE == "navigation":
+if MODE in ("navigation", "pageerror"):
     ROWS["rows"] += [
         {"id": "current", "text": "current", "tool": None, "children": None, "more": []},
         {"id": "more", "row_kind": "goes", "tool": None, "children": "stub://rows"},
+        {"id": "theme:settings:device", "row_kind": "choice", "sign": "opens", "children": "stub://rows/device"},
         {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "stub://rows/settings"},
+        {"id": "theme:picture", "sign": "blank", "children": "spark-shell://files/rows",
+         "tool": {"name": "theme_picture", "arguments": {"path": None}}, "pick": {"tool": "theme_picture", "types": ["png"]}},
         {"id": "level", "children": None, "tool": None, "more": [{"name": "level", "arguments": {"level": 5}}]}]
 if MODE == "child":
     import subprocess
@@ -136,7 +139,20 @@ for raw in sys.stdin:
     elif m == "resources/list":
         result(i, {"resources": [{"uri": "stub://rows", "name": "rows", "mimeType": "application/json"}]})
     elif m == "resources/read":
-        result(i, {"contents": [{"uri": "stub://rows", "mimeType": "application/json", "text": "not json" if MODE == "badrows" else json.dumps(ROWS)}]})
+        uri = p["uri"]
+        doc = ROWS
+        if uri == "stub://rows/device":
+            out({"jsonrpc": "2.0", "id": i, "error": {"code": -32001 if MODE == "pageerror" else -32002,
+                                                      "message": "system appearance unavailable"}})
+            continue
+        if uri == "stub://rows/settings":
+            doc = {"rows": [{"tool": {"name": "echo", "arguments": {"text": "listed"}}},
+                            {"sign": "blank", "children": "spark-shell://files/rows",
+                             "tool": {"name": "theme_wallpaper_picture", "arguments": {"path": ""}},
+                             "pick": {"tool": "theme_wallpaper_picture", "types": ["png", "mp4"]}},
+                            {"sign": "opens", "children": "spark-shell://files/rows",
+                             "pick": {"tool": "theme_reel", "types": ["webp"], "arguments": {"which": "open"}}}]}
+        result(i, {"contents": [{"uri": uri, "mimeType": "application/json", "text": "not json" if MODE == "badrows" else json.dumps(doc)}]})
     elif m == "tools/call":
         n, a = p.get("name"), p.get("arguments") or {}
         tok = (p.get("_meta") or {}).get("progressToken")
@@ -524,11 +540,30 @@ open(LOG, "w").close()
 rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
 reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
 check("H1: empty optional fields and navigation leave the listed call runnable",
-      rc == 0 and "level 5" in out and reads == ["stub://rows"], (rc, out, err, reads))
+      rc == 0 and "level 5" in out and reads == ["stub://rows", "stub://rows/device", "stub://rows/settings"],
+      (rc, out, err, reads))
 rc, out, err = spark("mcp", "call", "stub", "level", "level=6")
 check("H1: an extra call beside a null tool still restricts the target",
       rc == 1 and "names nothing" in out + err
       and sum(m.get("method") == "tools/call" for m in log_lines()) == 1, (rc, out, err))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "echo", "text=stale")
+check("H1: a page marked goes and opens still limits a tool listed only in its child",
+      rc == 1 and "names nothing" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+rc, out, err = spark("mcp", "call", "stub", "shout")
+check("H1: an unavailable page leaves an unlisted tool blocked and names the page",
+      rc == 1 and "stub://rows/device" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+rc, out, err = spark("mcp", "call", "stub", "echo", "text=listed")
+check("H1: a listed child after an unavailable page still runs", rc == 0 and "listed" in out, (rc, out, err))
+put_list('MCP_SERVER_STUB="%s pageerror"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes",
+         pin_line("STUB", STUB_PATH, "pageerror"))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
+check("H1: another error with the same words refuses even a listed action",
+      rc == 1 and "system appearance unavailable" in err
+      and not any(m.get("method") == "tools/call" for m in log_lines()), (rc, out, err))
 put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH)
 open(LOG, "w").close()
 rc, out, err = spark("mcp", "call", "stub", "level", "level=5", stdin="yes\n")
@@ -1146,6 +1181,20 @@ try:
 except mcp.Refused:
     check("rows: an unreadable child refuses dispatch", True, "")
 
+
+def row_refusal(server, name="pick", value="ok"):
+    server.tools = lambda: ([mcp.Tool("fake", name, name, rowtool.schema, False, False, True)], 0)
+    try:
+        mcp.prepare(server, name, {"name": value})
+    except mcp.Refused as e:
+        return e.hint
+    return ""
+
+
+for field in ("tool", "children"):
+    hint = row_refusal(_Srv([{field: None}]))
+    check("rows: bare null " + field + " refuses", "invalid target row" in hint, hint)
+
 # A page label cannot mask a broken call or turn a target into navigation.
 page = {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "fake://rows/more"}
 target = {"name": "pick", "arguments": {"name": "ok"}}
@@ -1159,6 +1208,35 @@ for fields, reason in (({"children": False}, "child target"), ({"children": "oth
         check("rows: a page with a bad target refuses", False, fields)
     except mcp.Refused as e:
         check("rows: a page with a bad target refuses: " + reason, reason in e.hint, (fields, e.hint))
+
+picker = {"sign": "blank", "children": "spark-shell://files/rows", "pick": {"tool": "pick", "types": ["png"]},
+          "tool": {"name": "pick", "arguments": {}}}
+for fields in ({}, {"children": "other://rows"}, {"sign": "does"}, {"pick": {}}, {"pick": {"tool": "pick", "types": []}},
+               {"tool": target}, {"more": [None]}):
+    hint = row_refusal(_Srv([dict(picker, **fields)]))
+    check("rows: a picker alone cannot authorize its tool",
+          ("incomplete targets" if not fields else "invalid") in hint, (fields, hint))
+extra = _Srv([dict(picker, more=[target])])
+check("rows: an extra action beside a picker still limits the value",
+      not row_refusal(extra) and "names nothing" in row_refusal(extra, value="stale"))
+
+# The desktop repeats choices in the interface section. Its gallery
+# opens further pages, including the selected theme marked with a dot.
+root = "fake://rows/"
+pages = {root + key: {"rows": []} for key in ("pointers", "animations", "gallery", "wallpapers",
+                                             "settings/type", "settings/interface", "colors", "yours")}
+links = [dict(page, children=uri) for uri in pages]
+pages[root + "settings/interface"]["rows"] = [{"sign": "blank", "children": root + "pointers"}]
+pages[root + "gallery"]["rows"] = [{"sign": "dot", "children": root + "gallery/nord"}]
+desktop = _Srv([{"tool": target}] + links + links[:1], pages)
+check("rows: eight pages and repeated choices fit and the gallery stops at one level",
+      not row_refusal(desktop))
+check("rows: an unread gallery page cannot authorize an unlisted call",
+      "gallery/nord" in row_refusal(desktop, "other"))
+ninth = _Srv(links + [dict(page, children=root + "device")], pages)
+check("rows: a ninth page refuses", "too many row resources" in row_refusal(ninth))
+pages[root + "gallery"]["rows"] = [{"sign": "opens", "children": "other://rows"}]
+check("rows: a nested link to another provider refuses", "child target" in row_refusal(desktop))
 
 REPLY = {}
 SEEN = {}
