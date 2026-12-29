@@ -107,6 +107,9 @@ if MODE in ("navigation", "pageerror", "unrelated"):
         {"sign": "opens", "children": "media+test://library/images/list",
          "pick": {"tool": "echo", "types": ["png"], "arguments": {"text": "stale"}}},
         {"id": "level", "children": None, "tool": None, "more": [{"name": "level", "arguments": {"level": 5}}]}]
+if MODE == "recorded":
+    with open(os.path.join(os.environ["HOME"], "rows.json")) as f:
+        TOOLS, pages = json.load(f)
 if MODE == "child":
     import subprocess
     c = subprocess.Popen(["sleep", "60"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -139,10 +142,10 @@ for raw in sys.stdin:
                 if t["name"] == "level": t["annotations"] = {"readOnlyHint": True}
         result(i, {"tools": tools})
     elif m == "resources/list":
-        result(i, {"resources": [{"uri": "stub://rows", "name": "rows", "mimeType": "application/json"}]})
+        result(i, {"resources": [{"uri": next(iter(pages)) if MODE == "recorded" else "stub://rows", "name": "rows", "mimeType": "application/json"}]})
     elif m == "resources/read":
         uri = p["uri"]
-        doc = ROWS
+        doc = {"rows": pages[uri]} if MODE == "recorded" else ROWS
         if uri == "stub://rows/device":
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32001 if MODE == "pageerror" else -32002,
                                                       "message": "not ready" if MODE == "unrelated" else "system appearance unavailable"}})
@@ -158,7 +161,8 @@ for raw in sys.stdin:
     elif m == "tools/call":
         n, a = p.get("name"), p.get("arguments") or {}
         tok = (p.get("_meta") or {}).get("progressToken")
-        if n == "echo": text(i, a.get("text", ""))
+        if MODE == "recorded": text(i, "simulated")
+        elif n == "echo": text(i, a.get("text", ""))
         elif n == "level": text(i, "level %s" % a.get("level"))
         elif n == "close": text(i, "closed %s" % a.get("name"))
         elif n == "join": text(i, "joined %s %s" % (a.get("name"), "with a password" if a.get("password") else "open"))
@@ -572,6 +576,148 @@ rc, out, err = spark("mcp", "call", "stub", "level", "level=5", stdin="yes\n")
 check("H2: a listed target on an untrusted server still needs a terminal",
       rc == 1 and "asks a typed yes" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
       (rc, out, err))
+
+# Reproduce the recorded page order and the software links on both
+# peers. Only the stub answers, including when given a terminal yes.
+system_root = "spark-shell://system/rows"
+sections = ("check", "updates", "running", "software", "details")
+
+
+def system_row(key, child=None, call=None, **fields):
+    return dict(id="system:" + key, sign="blank", text=key, tool=call, more=[], columns=[], group=None,
+                children=system_root + "/" + child if child else None, **fields)
+
+
+def offer(name, named=False):
+    props = {"name": {"type": "string", "minLength": 1}} if named else {}
+    return {"name": name, "inputSchema": {"type": "object", "properties": props, "required": list(props),
+                                          "additionalProperties": False},
+            "annotations": {"destructiveHint": name in ("system_end", "system_force")}}
+
+
+def replay_call(tool, *words, answer=b"yes\n"):
+    Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+    open(LOG, "w").close()
+    master, tty = pty.openpty()
+    try:
+        os.write(master, answer)
+        run = subprocess.run([sys.executable, os.path.join(REPO, "bin", "spark"), "mcp", "call", "stub", tool, *words],
+                             stdin=tty, stderr=tty, stdout=subprocess.PIPE, timeout=10)
+        os.set_blocking(master, False)
+        transcript = os.read(master, 8192)
+    finally:
+        os.close(tty)
+        os.close(master)
+    sent = [m["params"] for m in log_lines() if m.get("method") == "tools/call"]
+    reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
+    return run.returncode, transcript, [(c["name"], c["arguments"]) for c in sent], reads
+
+
+put_list('MCP_SERVER_STUB="%s recorded"' % STUB_PATH)
+offers = [offer("system_" + k, k in ("front", "end", "force"))
+          for k in ("check", "measure", "copy_details", "export", "front", "end", "force")]
+pages = {system_root: [system_row("about" if k == "details" else k, k) for k in sections]}
+software = [system_row("software:" + k, "software/" + k, line=k) for k in ("apps", "tools", "parts")]
+export = system_row("export", call={"name": "system_export", "arguments": {}})
+program = system_row("program:editor")
+program["text"] = "editor"
+program["more"] = [{"name": "system_end", "arguments": {"name": "editor"}}]
+pages.update({system_root + "/check": [system_row("checking")],
+              system_root + "/updates": [system_row("update", call={"name": "system_update", "arguments": {}})],
+              system_root + "/running": [program],
+              system_root + "/software": software + [system_row("gap:1"), export],
+              system_root + "/details": [system_row("copy-details", call={"name": "system_copy_details", "arguments": {}})]})
+for action in ("system_export", "system_copy_details"):
+    rc, prompt, sent, reads = replay_call(action)
+    check("rows: software links leave the listed call runnable: " + action,
+          rc == 0 and sent == [(action, {})] and reads == list(pages) and b"type yes" in prompt, (rc, prompt, sent, reads))
+for answer in (b"no\n", b"\n", b"\x04"):
+    rc, prompt, sent, reads = replay_call("system_export", answer=answer)
+    check("rows: declining the listed export sends nothing", rc != 0 and b"type yes" in prompt and not sent, prompt)
+for action in ("check", "measure", "front", "end", "force", "update"):
+    args = ["name=editor"] if action in ("front", "end", "force") else []
+    rc, prompt, sent, reads = replay_call("system_" + action, *args)
+    check("rows: absent or unsupported " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
+
+# Additional signed source shapes: completed checks, downloads and a
+# window in front. No real program, clipboard or disk is involved.
+pages[system_root + "/check"] = [system_row("passed", "check/passed", line="passed"),
+                                 system_row("check-again", call={"name": "system_check", "arguments": {}})]
+pages[system_root + "/software"].append(system_row("software:downloads", "software/downloads"))
+program["tool"] = {"name": "system_front", "arguments": {"name": "editor"}, "said": "put in front"}
+program["more"].append({"name": "system_force", "arguments": {"name": "editor"}})
+for action, args in (("system_check", {}), ("system_front", {"name": "editor"})):
+    rc, prompt, sent, reads = replay_call(action, *[k + "=" + v for k, v in args.items()])
+    check("rows: exactly one listed " + action,
+          rc == 0 and sent == [(action, args)] and reads == list(pages) and b"type yes" in prompt, (prompt, sent, reads))
+for action in ("front", "end", "force"):
+    rc, prompt, sent, reads = replay_call("system_" + action, "name=" + ("other" if action == "front" else "editor"))
+    check("rows: refuse stale or destructive " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
+
+# Reject contradictory, incomplete or unsupported evidence even beside
+# a good target. An invalid later page must undo an earlier match.
+def refuse_system(reason, action="system_export", *words):
+    rc, prompt, sent, reads = replay_call(action, *words)
+    check("rows: refuse " + reason, rc == 1 and not sent and b"type yes" not in prompt
+          and set(reads) <= set(pages), (rc, prompt, sent, reads))
+
+
+for change in ({"tool": export["tool"]}, {"more": [export["tool"]]}, {"ask": ["password"]}, {"sign": "ring"},
+               {"children": "other://rows/apps"}, {"children": system_root + "/software/../apps"},
+               {"children": system_root + "/software/other"}, {"children": system_root + "/software/apps/detail"}):
+    with patch.dict(software[0], change):
+        refuse_system("unexpected software link " + str(change))
+for change in ({"tool": None}, {"muted": True}, {"id": "system:other"},
+               {"tool": dict(export["tool"], ask=["password"])}, {"tool": {"name": "system_export"}},
+               {"tool": dict(export["tool"], arguments={"extra": 1})}):
+    with patch.dict(export, change):
+        refuse_system("unsupported export " + str(change))
+with patch.dict(pages, {system_root + "/details": [export]}):
+    refuse_system("conflicting action on a later page")
+with patch.dict(pages, {system_root + "/software": [export, export]}):
+    refuse_system("duplicate target without deep links")
+with patch.dict(pages, {system_root: pages[system_root][:-1]}):
+    refuse_system("incomplete menu")
+with patch.dict(pages[system_root][0], id="system:other"):
+    refuse_system("mismatched section")
+with patch.dict(pages, {system_root + "/details": None}):
+    refuse_system("incomplete page")
+with patch.dict(program["tool"], arguments={}):
+    refuse_system("missing program name", "system_front", "name=editor")
+long_target = "x" * 81
+with patch.dict(program, id="system:program:" + long_target, text=long_target), \
+        patch.dict(program["tool"], arguments={"name": long_target}):
+    refuse_system("truncated program name", "system_front", "name=" + long_target)
+with patch.dict(offers[3], annotations={"destructiveHint": True}):
+    refuse_system("changed destructive hint")
+with patch.dict(offers[3], _meta={"spark-shell/person": True}):
+    refuse_system("person-only action")
+offers.append(offer("system_export"))
+refuse_system("ambiguous tool list")
+offers.pop()
+Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "system_export", stdin="yes\n")
+check("rows: a pipe cannot authorize export", rc == 1 and "typed yes" in err
+      and not any(m.get("method") == "tools/call" for m in log_lines()), err)
+
+# Protected plain and encrypted volume shapes. Only the primary plain
+# action and the extra eject are offered. The dialog alone can approve.
+volume, locked, drive = "fs:" + "1" * 64, "fs:" + "2" * 64, "drive:" + "3" * 64
+eject = {"name": "storage_eject", "arguments": {"name": drive}, "said": "eject"}
+pages = {"spark-shell://storage/rows": [
+    {"id": "storage:mount " + volume, "sign": "blank", "text": "plain", "row_kind": "goes",
+     "tool": {"name": "storage_mount", "arguments": {"name": volume}}, "more": [eject], "children": None},
+    {"id": "storage:unlock " + locked, "sign": "ring", "text": "locked", "row_kind": "does",
+     "tool": {"name": "storage_unlock", "arguments": {"name": locked}, "ask": ["password"]},
+     "more": [eject], "children": None},
+    {"id": "storage:row:system-disk", "sign": "blank", "tool": None, "more": [], "children": system_root + "/space"}]}
+offers = [dict(offer(k, True), _meta={"spark-shell/approval": True}) for k in ("storage_mount", "storage_eject")]
+for action, value in (("storage_mount", volume), ("storage_eject", drive), ("storage_unlock", locked)):
+    rc, prompt, sent, reads = replay_call(action, "name=" + value)
+    reason = b"not a tool" if action == "storage_unlock" else b"native"
+    check("rows: no native approval for " + action,
+          rc != 0 and reason in prompt and not reads and not sent and b"type yes" not in prompt, prompt)
 
 put_list('MCP_SERVER_STUB="%s badrows"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes", pin_line("STUB", STUB_PATH, "badrows"), 'MCP_SERVER_KID="%s child"' % STUB_PATH)
 rc, text = mcp.call_line("stub", "close", args={"name": "term"}, sure=True, tty=False)

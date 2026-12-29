@@ -418,11 +418,12 @@ class Tool:
     title, the input schema, and what its annotations mean here (`hints`,
     as said; `read_only` and `destructive`, the spec's defaults where it
     says nothing)."""
-    __slots__ = ("server", "name", "title", "schema", "read_only", "destructive", "trusted", "weak", "purpose")
+    __slots__ = ("server", "name", "title", "schema", "read_only", "destructive", "trusted", "weak", "purpose", "native")
 
     def __init__(self, server, name, title, schema, read_only, destructive, trusted, purpose=""):
         self.server, self.name, self.title, self.schema = server, name, title, schema
         self.read_only, self.destructive, self.trusted = read_only, destructive, trusted
+        self.native = False
         self.weak = ""      # why its flags are not believed, when the pin says they weakened
         self.purpose = purpose      # its description's first words (purpose()), never the description
 
@@ -554,7 +555,11 @@ def tool_of(server, d, trusted):
         return None
     read_only = ann.get("readOnlyHint") is True                 # the spec's default: false
     destructive = not read_only and ann.get("destructiveHint") is not False   # the spec's default: true
-    return Tool(server, name, title, schema, read_only, destructive, trusted, purpose(d.get("description")))
+    tool = Tool(server, name, title, schema, read_only, destructive, trusted, purpose(d.get("description")))
+    meta = d.get("_meta")
+    if isinstance(meta, dict) and (name.startswith("storage_") or name in _SYSTEM_TARGETS):
+        tool.native = any(k.endswith(("/approval", "/person")) and v is True for k, v in meta.items())
+    return tool
 
 
 def purpose(desc):
@@ -801,7 +806,10 @@ class Server:
             if left <= 0:
                 raise Refused("%s: tools/list took longer than %d s" % (self.name, LIST_TIMEOUT))
             res = self.request("tools/list", {"cursor": cursor} if cursor else {}, left)
-            page_ = res.get("tools") if isinstance(res.get("tools"), list) else []
+            page_ = res.get("tools")
+            if not isinstance(page_, list):
+                dropped += 1
+                break
             for d in page_:
                 t = tool_of(self.name, d, self.trusted)
                 if t is None or len(out) >= TOOLS_MAX or any(o.name == t.name for o in out):
@@ -809,8 +817,13 @@ class Server:
                 else:
                     out.append(t)
             cursor = res.get("nextCursor")
-            if not isinstance(cursor, str) or not cursor:
+            if "nextCursor" not in res:
                 break
+            if not isinstance(cursor, str) or not cursor:
+                dropped += 1
+                break
+        else:
+            dropped += 1  # another page remains beyond the list limit
         if self.spec.pin is not None:
             # a trust by hand believes the flags the pin saw: a tool whose
             # flag asks less now, or one the pin never saw, asks the yes
@@ -1106,7 +1119,48 @@ _PAGE_ERRORS = {"/device": "system appearance unavailable",
                 "/colors": "nothing at that uri: no theme in use"}
 
 
-def row_documents(srv, missing=None):
+# The system menu exposes five sections. Its software lists and passed
+# checks are display-only descendants, never sources of action evidence.
+_SYSTEM_SECTIONS = ("check", "updates", "running", "software", "details")
+_SYSTEM_TARGETS = {"system_check": ("check", "check-again"), "system_export": ("software", "export"),
+                   "system_copy_details": ("details", "copy-details"), "system_front": ("running", "program")}
+
+
+def _system_link(row, root, uri):
+    leaf = row["children"].rsplit("/", 1)[-1]
+    if uri == root + "/check" and leaf == "passed":
+        key = "system:passed"
+    elif uri == root + "/software" and leaf in ("apps", "tools", "parts", "downloads"):
+        key = "system:software:" + leaf
+    else:
+        return False
+    return (row["children"] == uri + "/" + leaf and row.get("id") == key
+            and row.get("sign") == "blank" and isinstance(row.get("text"), str) and row["text"].strip()
+            and "tool" in row and row["tool"] is None and row.get("more") == []
+            and row.keys() <= {"id", "sign", "text", "tool", "more", "children", "columns", "line", "group"})
+
+
+def _system_target(root, uri, row, call):
+    """Only an explicit primary action on its own page. Extra program
+    actions cannot be confirmed here. Space is outside this menu."""
+    page, key = _SYSTEM_TARGETS[call["name"]]
+    args = call["arguments"]
+    if call["name"] == "system_front":
+        name = args.get("name")
+        if (not isinstance(name, str) or not name or name != _word(name) or row.get("text") != name
+                or set(args) != {"name"}):
+            return False
+        key += ":" + name
+    elif args:
+        return False
+    return (uri == root + "/" + page and row.get("id") == "system:" + key
+            and row.get("sign") == "blank" and call is row.get("tool") and not call.get("ask")
+            and call.keys() <= {"name", "arguments", "said", "ask"} and isinstance(call.get("said", ""), str)
+            and row.keys() <= {"id", "sign", "text", "tool", "more", "children", "columns", "line", "group",
+                               "wide", "object", "page"} and isinstance(row.get("text"), str) and row["text"].strip())
+
+
+def row_documents(srv, missing=None, tool_name=None):
     """Read fresh roots and one level of children. Record unavailable
     pages for dispatch, which then requires an explicit listed match."""
     bases = [uri for uri, name, _title in srv.resources() if name == "rows"]
@@ -1115,6 +1169,12 @@ def row_documents(srv, missing=None):
     child_bytes = 0
     if missing is None:
         missing = []
+    system = any(re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://system/rows", base) for base in bases)
+    if system:
+        if len(bases) != 1 or (tool_name and tool_name not in _SYSTEM_TARGETS):
+            raise Refused("%s: unsupported system action -- not run" % srv.name)
+    elif tool_name in _SYSTEM_TARGETS or tool_name in ("system_measure", "system_end", "system_force"):
+        raise Refused("%s: missing system menu -- not run" % srv.name)
     while todo:
         uri, root = todo.pop(0)
         depth = uri != root
@@ -1146,6 +1206,10 @@ def row_documents(srv, missing=None):
             doc = None
         if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
             raise Refused("%s: its rows do not read, so no step of it is checked -- not run" % srv.name)
+        if system and not depth:
+            links = [row.get("children") for row in doc["rows"] if isinstance(row, dict)]
+            if len(links) != len(_SYSTEM_SECTIONS) or any(root + "/" + k not in links for k in _SYSTEM_SECTIONS):
+                raise Refused("%s: incomplete system menu -- not run" % srv.name)
         for row in doc["rows"]:
             if not isinstance(row, dict) or not isinstance(row.get("more", []), list):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
@@ -1156,6 +1220,12 @@ def row_documents(srv, missing=None):
             if (child is None and not calls and ("children" in row or "tool" in row)
                     and not any(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "text"))):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
+            if system and not depth:
+                key = child.rsplit("/", 1)[-1]
+                if row.get("sign") != "blank" or row.get("id") != "system:" + ("about" if key == "details" else key):
+                    raise Refused("%s: invalid system section -- not run" % srv.name)
+            if system and ("pick" in row or (child is not None and (calls or child == uri))):
+                raise Refused("%s: invalid system navigation -- not run" % srv.name)
             if "pick" in row:
                 if not _file_picker(row, root):
                     raise Refused("%s: invalid file picker -- not run" % srv.name)
@@ -1169,7 +1239,11 @@ def row_documents(srv, missing=None):
                 # A second page is beyond the read limit. A gallery marks
                 # the selected page with a dot instead of an opener.
                 page = not calls and row.get("sign") in ("opens", "dot")
-                if depth:
+                if depth and system:
+                    if not _system_link(row, root, uri):
+                        raise Refused("%s: invalid system navigation -- not run" % srv.name)
+                    missing.append(child)
+                elif depth:
                     # A settings section can repeat its root's choices.
                     if not calls and child != uri and (child in seen or (child, root) in todo):
                         continue
@@ -1186,6 +1260,8 @@ def row_documents(srv, missing=None):
                         or not isinstance(call.get("ask", []), list)
                         or not all(isinstance(a, str) and a for a in call.get("ask", []))):
                     raise Refused("%s: invalid target call -- not run" % srv.name)
+                if system and call["name"] == tool_name and not _system_target(root, uri, row, call):
+                    raise Refused("%s: invalid system target -- not run" % srv.name)
         yield doc
 
 
@@ -1193,7 +1269,7 @@ def rows_of(srv, tool_name=None):
     """Collect listed calls and credential asks. A missing page cannot
     give an unlisted tool the usual freedom to run by schema alone."""
     out, listed, missing, picker = [], False, [], None
-    for doc in row_documents(srv, missing):
+    for doc in row_documents(srv, missing, tool_name):
         listed = True
         for row in doc["rows"]:
             if "pick" in row:
@@ -1216,6 +1292,8 @@ def rows_gate(tool, args, rows):
     naming = [(a, ask) for n, a, ask in rows if n == tool.name]
     if any(not all(k in a or k in ask for k in req) for a, ask in naming):
         return "%s has incomplete target rows" % tool.name, []
+    if tool.name in _SYSTEM_TARGETS and sum(a == args for a, _ in naming) != 1:
+        return "%s needs one exact listed target" % tool.name, []
     if not naming:
         return "", []
     mine = plain(tool.schema, args)
@@ -1411,10 +1489,18 @@ def prepare(srv, tool_name, args=None, words=None):
     the tool in the list now, the arguments (`words` typed by its schema
     when no `args`) by its schema, the rows. Refused, or ValueError for a
     word that is not KEY=VALUE of this tool."""
-    tools, _dropped = srv.tools()
+    tools, dropped = srv.tools()
     tool = next((t for t in tools if t.name == tool_name), None)
     if tool is None:
         raise Refused("%s is not a tool of %s now -- spark mcp %s lists them" % (short(tool_name, 64), srv.name, srv.name))
+    if tool.native is True:
+        raise Refused("%s needs approval in the native dialog -- not run" % tool.name)
+    if tool.name in _SYSTEM_TARGETS:
+        expected = ["name"] if tool.name == "system_front" else []
+        props = tool.schema.get("properties") or {}
+        if (dropped or tool.destructive or required(tool.schema) != expected or list(props) != expected
+                or any(secret(k, p) for k, p in props.items())):
+            raise Refused("%s: incomplete or unsupported system offer -- not run" % srv.name)
     if args is None:
         args = words_args(tool, words or [])
     why = validate(tool.schema, args, later=asked_later(tool, args))

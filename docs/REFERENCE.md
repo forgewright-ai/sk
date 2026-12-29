@@ -2940,6 +2940,12 @@ and may change freely.
     pages count too. Only the navigation errors for a person-only
     device and no theme in use on colors (`-32002`) can be skipped.
     Neither reply authorizes a call.
+    The system menu requires all five sections. Links to passed checks
+    and software lists below those sections are display only. Check,
+    export, copy details and front require one exact primary action on
+    the expected page. A program name must display unchanged. Measure
+    has no target in this menu. End and force stay unavailable here.
+    Protected storage actions need approval in the native dialog.
     Incomplete discovery requires an explicit listed match. Other read
     failures refuse dispatch. A person saw the step on the command line
     they entered, then the typed `yes` where `needs_yes` asks it. With
