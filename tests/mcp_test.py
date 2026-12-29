@@ -104,6 +104,8 @@ if MODE in ("navigation", "pageerror", "unrelated"):
         {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "stub://rows/settings"},
         {"id": "theme:picture", "sign": "blank", "children": "spark-shell://files/rows",
          "tool": {"name": "theme_picture", "arguments": {"path": None}}, "pick": {"tool": "theme_picture", "types": ["png"]}},
+        {"sign": "opens", "children": "media+test://library/images/list",
+         "pick": {"tool": "echo", "types": ["png"], "arguments": {"text": "stale"}}},
         {"id": "level", "children": None, "tool": None, "more": [{"name": "level", "arguments": {"level": 5}}]}]
 if MODE == "child":
     import subprocess
@@ -1218,6 +1220,18 @@ for fields in ({}, {"children": "other://rows"}, {"sign": "does"}, {"pick": {}},
     hint = row_refusal(_Srv([dict(picker, **fields)]))
     check("rows: a picker alone cannot authorize its tool",
           ("incomplete targets" if not fields else "invalid") in hint, (fields, hint))
+for sign in ("blank", "opens"):
+    foreign = dict(picker, sign=sign, children="media+test://library/images/list",
+                   pick=dict(picker["pick"], arguments={"name": "stale"}))
+    choices = _Srv([foreign, {"tool": target}])
+    check("rows: only a listed call beside a foreign picker can run: " + sign,
+          not row_refusal(choices) and "names nothing" in row_refusal(choices, value="stale")
+          and "incomplete targets" in row_refusal(_Srv([foreign]), value="stale")
+          and "incomplete targets" in row_refusal(choices, "other"))
+for child in (None, False, "relative/list", "other:///rows", "other://files/a b", "other://files/../rows",
+              "other://files//rows", "fake://rows", "fake://rows/more"):
+    check("rows: a picker cannot hide a malformed or in-root link",
+          "invalid file picker" in row_refusal(_Srv([dict(picker, id="browse", children=child), {"tool": target}])), child)
 extra = _Srv([dict(picker, more=[target])])
 check("rows: an extra action beside a picker still limits the value",
       not row_refusal(extra) and "names nothing" in row_refusal(extra, value="stale"))

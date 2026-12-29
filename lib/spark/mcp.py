@@ -1078,9 +1078,17 @@ def _row_calls(row):
     return ([tool] if tool is not None and "pick" not in row else []) + row.get("more", [])
 
 
-def _file_picker(row):
+def _file_picker(row, root):
+    # A picker points to an outside list. Never read it or let a picker
+    # mask an in-root page that could contain targets or credential asks.
+    child = row.get("children")
+    if (not isinstance(child, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~:-]+)+", child)
+            or any(part in (".", "..") for part in child.split("/"))
+            or child.lower() == root.lower() or child.lower().startswith(root.lower() + "/")):
+        return False
     pick, tool = row["pick"], row.get("tool")
-    return (row.get("children") == "spark-shell://files/rows" and row.get("sign") in ("blank", "opens")
+    return (row.get("sign") in ("blank", "opens")
             and isinstance(pick, dict) and isinstance(pick.get("tool"), str) and TOOL_NAME.fullmatch(pick["tool"])
             and isinstance(pick.get("types"), list) and pick["types"]
             and all(isinstance(t, str) and t.strip() for t in pick["types"])
@@ -1141,7 +1149,7 @@ def row_documents(srv, missing=None):
                     and not any(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "text"))):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
             if "pick" in row:
-                if not _file_picker(row):
+                if not _file_picker(row, root):
                     raise Refused("%s: invalid file picker -- not run" % srv.name)
             elif child is not None:
                 if child == uri and row.get("row_kind") == "goes" and not calls:
@@ -1176,16 +1184,17 @@ def row_documents(srv, missing=None):
 def rows_of(srv, tool_name=None):
     """Collect listed calls and credential asks. A missing page cannot
     give an unlisted tool the usual freedom to run by schema alone."""
-    out, listed, missing = [], False, []
+    out, listed, missing, picker = [], False, [], None
     for doc in row_documents(srv, missing):
         listed = True
         for row in doc["rows"]:
-            if "pick" in row and row["pick"]["tool"] == tool_name:
-                missing.append(row["children"])
+            if "pick" in row:
+                picker = row["children"]
             for c in _row_calls(row):
                 out.append((c["name"], c["arguments"], c.get("ask", [])))
-    if missing and not any(name == tool_name for name, _, _ in out):
-        raise Refused("%s: incomplete targets at %s -- not run" % (srv.name, short(missing[0], 200)))
+    unread = missing[0] if missing else picker
+    if unread and not any(name == tool_name for name, _, _ in out):
+        raise Refused("%s: incomplete targets at %s -- not run" % (srv.name, short(unread, 200)))
     return out if listed else None
 
 
