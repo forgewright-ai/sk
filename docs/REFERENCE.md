@@ -2940,11 +2940,16 @@ and may change freely.
     pages count too. Only the navigation errors for a person-only
     device and no theme in use on colors (`-32002`) can be skipped.
     Neither reply authorizes a call.
-    The system menu requires all five sections. Links to passed checks
-    and software lists below those sections are display only. Check,
-    export, copy details and front require one exact primary action on
-    the expected page. A program name must display unchanged. Measure
-    has no target in this menu. End and force stay unavailable here.
+    Five section links identify the system menu. Their identities and
+    destinations must agree. Deeper lists are display only. Export,
+    front and check again each require one explicit primary action on
+    its own page. A program name must display unchanged. Reading the
+    check page can start a background check. If the action is not
+    ready, spark refuses without polling and names the provider's
+    check command when available. Copy details stays unavailable
+    because the clipboard can be lost when the provider closes.
+    In Home, use Storage > System disk to measure again and System >
+    Processes for end and force. Spark refuses those actions here.
     Protected storage actions need approval in the native dialog.
     Incomplete discovery requires an explicit listed match. Other read
     failures refuse dispatch. A person saw the step on the command line

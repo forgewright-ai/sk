@@ -11,12 +11,14 @@ answers to its own requests. The stub engine answers
 /v1/chat/completions with the reply a check sets, and keeps the request
 it was sent, so a check can read the grammar and the brief.
 """
-import json
+import errno
 import io
+import json
 import os
 import pty
 import random
 import re
+import select
 import shutil
 import stat
 import subprocess
@@ -68,6 +70,8 @@ for generated, expected in ((57, "below the 400-token allowance"), (400, "cut at
 STUB = r'''#!/usr/bin/env python3
 import json, os, sys, threading, time
 MODE = sys.argv[1] if len(sys.argv) > 1 else "ok"
+if sys.argv[1:] == ["provide", "system"]:
+    MODE = "recorded"
 LOG = os.path.join(os.environ.get("HOME", "/tmp"), "stub.log")
 def log(s):
     with open(LOG, "a") as f:
@@ -140,9 +144,13 @@ for raw in sys.stdin:
             for t in tools:
                 if t["name"] == "close": t["annotations"] = {"destructiveHint": False}
                 if t["name"] == "level": t["annotations"] = {"readOnlyHint": True}
-        result(i, {"tools": tools})
+        if MODE == "recorded" and tools and tools[0].pop("unfinished", False):
+            result(i, {"tools": tools, "nextCursor": ""})
+        else:
+            result(i, {"tools": tools})
     elif m == "resources/list":
-        result(i, {"resources": [{"uri": next(iter(pages)) if MODE == "recorded" else "stub://rows", "name": "rows", "mimeType": "application/json"}]})
+        roots = list(pages)[:1] if MODE == "recorded" else ["stub://rows"]
+        result(i, {"resources": [{"uri": uri, "name": "rows", "mimeType": "application/json"} for uri in roots]})
     elif m == "resources/read":
         uri = p["uri"]
         doc = {"rows": pages[uri]} if MODE == "recorded" else ROWS
@@ -599,21 +607,46 @@ def replay_call(tool, *words, answer=b"yes\n"):
     Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
     open(LOG, "w").close()
     master, tty = pty.openpty()
+    transcript = bytearray()
+    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "mcp", "call", "stub", tool, *words]
     try:
         os.write(master, answer)
-        run = subprocess.run([sys.executable, os.path.join(REPO, "bin", "spark"), "mcp", "call", "stub", tool, *words],
-                             stdin=tty, stderr=tty, stdout=subprocess.PIPE, timeout=10)
-        os.set_blocking(master, False)
-        transcript = os.read(master, 8192)
+        run = subprocess.Popen(cmd, stdin=tty, stderr=tty, stdout=subprocess.DEVNULL)
+    except BaseException:
+        os.close(master)
+        raise
     finally:
         os.close(tty)
+    try:
+        # Drain while the child runs. A diagnostic can fill a small pty
+        # before the child exits. Keep only the start, including the prompt.
+        deadline = time.monotonic() + 10
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([master], [], [], left)[0]:
+                raise subprocess.TimeoutExpired(cmd, 10)
+            try:
+                chunk = os.read(master, 8192)
+            except OSError as exc:
+                if exc.errno != errno.EIO:  # Linux signals a closed slave with EIO
+                    raise
+                break
+            if not chunk:
+                break
+            transcript.extend(chunk[:65536 - len(transcript)])
+        run.wait(timeout=max(0, deadline - time.monotonic()))
+    finally:
         os.close(master)
+        if run.poll() is None:
+            run.kill()
+            run.wait()
     sent = [m["params"] for m in log_lines() if m.get("method") == "tools/call"]
     reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
-    return run.returncode, transcript, [(c["name"], c["arguments"]) for c in sent], reads
+    return run.returncode, bytes(transcript), [(c["name"], c["arguments"]) for c in sent], reads
 
 
-put_list('MCP_SERVER_STUB="%s recorded"' % STUB_PATH)
+fixture = shutil.copy(STUB_PATH, os.path.join(BIN, "spark-shell"))
+put_list('MCP_SERVER_STUB="%s provide system"' % fixture)
 offers = [offer("system_" + k, k in ("front", "end", "force"))
           for k in ("check", "measure", "copy_details", "export", "front", "end", "force")]
 pages = {system_root: [system_row("about" if k == "details" else k, k) for k in sections]}
@@ -622,22 +655,33 @@ export = system_row("export", call={"name": "system_export", "arguments": {}})
 program = system_row("program:editor")
 program["text"] = "editor"
 program["more"] = [{"name": "system_end", "arguments": {"name": "editor"}}]
-pages.update({system_root + "/check": [system_row("checking")],
+pages.update({system_root + "/check": [system_row("row:checking", muted=True)],
               system_root + "/updates": [system_row("update", call={"name": "system_update", "arguments": {}})],
               system_root + "/running": [program],
               system_root + "/software": software + [system_row("gap:1"), export],
               system_root + "/details": [system_row("copy-details", call={"name": "system_copy_details", "arguments": {}})]})
-for action in ("system_export", "system_copy_details"):
-    rc, prompt, sent, reads = replay_call(action)
-    check("rows: software links leave the listed call runnable: " + action,
-          rc == 0 and sent == [(action, {})] and reads == list(pages) and b"type yes" in prompt, (rc, prompt, sent, reads))
+rc, prompt, sent, reads = replay_call("system_export")
+check("rows: software links leave the listed export runnable",
+      rc == 0 and sent == [("system_export", {})] and reads == list(pages) and b"type yes" in prompt, (rc, prompt, sent, reads))
+rc, prompt, sent, reads = replay_call("system_copy_details")
+check("rows: refuse a copy that would be lost before touching the clipboard",
+      rc == 1 and b"clipboard" in prompt and b"type yes" not in prompt and not sent and reads == [system_root], prompt)
+for pending in (pages[system_root + "/check"], []):
+    with patch.dict(pages, {system_root + "/check": pending}):
+        rc, prompt, sent, reads = replay_call("system_check")
+        check("rows: unavailable check names the direct command without polling",
+              rc == 1 and not sent and b"type yes" not in prompt and b"spark-shell check" in prompt
+              and reads == [system_root, system_root + "/check"], (prompt, reads))
 for answer in (b"no\n", b"\n", b"\x04"):
     rc, prompt, sent, reads = replay_call("system_export", answer=answer)
     check("rows: declining the listed export sends nothing", rc != 0 and b"type yes" in prompt and not sent, prompt)
-for action in ("check", "measure", "front", "end", "force", "update"):
+for action in ("measure", "front", "end", "force", "update"):
     args = ["name=editor"] if action in ("front", "end", "force") else []
     rc, prompt, sent, reads = replay_call("system_" + action, *args)
     check("rows: absent or unsupported " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
+    if action in ("measure", "end", "force"):
+        route = b"Storage" if action == "measure" else b"System"
+        check("rows: native guidance for " + action, b"Home" in prompt and route in prompt and reads == [system_root], prompt)
 
 # Additional signed source shapes: completed checks, downloads and a
 # window in front. No real program, clipboard or disk is involved.
@@ -650,6 +694,8 @@ for action, args in (("system_check", {}), ("system_front", {"name": "editor"}))
     rc, prompt, sent, reads = replay_call(action, *[k + "=" + v for k, v in args.items()])
     check("rows: exactly one listed " + action,
           rc == 0 and sent == [(action, args)] and reads == list(pages) and b"type yes" in prompt, (prompt, sent, reads))
+rc, prompt, sent, reads = replay_call("system_check", answer=b"no\n")
+check("rows: decline a ready check", rc == 1 and not sent and b"type yes" in prompt and reads == list(pages), prompt)
 for action in ("front", "end", "force"):
     rc, prompt, sent, reads = replay_call("system_" + action, "name=" + ("other" if action == "front" else "editor"))
     check("rows: refuse stale or destructive " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
@@ -672,6 +718,44 @@ for change in ({"tool": None}, {"muted": True}, {"id": "system:other"},
                {"tool": dict(export["tool"], arguments={"extra": 1})}):
     with patch.dict(export, change):
         refuse_system("unsupported export " + str(change))
+with patch.dict(pages, {system_root + "/software": software, system_root + "/details": [export]}):
+    refuse_system("only target on the wrong page")
+with patch.dict(export, more=[export["tool"]], tool=None):
+    refuse_system("only target in extra actions")
+with patch.dict(program, text="another"):
+    refuse_system("program label mismatch", "system_front", "name=editor")
+with patch.dict(program, id="system:program:another"):
+    refuse_system("program identity mismatch", "system_front", "name=editor")
+with patch.dict(program["tool"], said=1):
+    refuse_system("malformed action label", "system_front", "name=editor")
+with patch.dict(program["tool"], unrecognized=True):
+    refuse_system("unknown action field", "system_front", "name=editor")
+with patch.dict(pages, {system_root + "/running": [program, program]}):
+    refuse_system("duplicate program", "system_front", "name=editor")
+with patch.dict(pages[system_root + "/check"][1]["tool"], ask=["password"]):
+    refuse_system("unexpected check credential", "system_check")
+with patch.dict(pages, {system_root + "/check": [system_row("row:checking", muted=True)] + pages[system_root + "/check"]}):
+    refuse_system("loading and ready together", "system_check")
+with patch.dict(pages, clear=True):
+    refuse_system("missing configured menu", "system_copy_details")
+with patch.dict(pages, {"other://system/rows": []}, clear=True):
+    refuse_system("unexpected configured menu address", "system_end", "name=editor")
+with patch.dict(pages, {system_root: []}):
+    refuse_system("empty configured menu")
+with patch.dict(offers[0], unfinished=True):
+    refuse_system("incomplete tool list")
+with patch.dict(pages[system_root][1], sign="opens"):
+    refuse_system("unexpected section sign")
+with patch.dict(software[0], id="system:software:other"):
+    refuse_system("mismatched software link")
+with patch.dict(software[0], children=system_root + "/software/tools"):
+    refuse_system("mismatched software destination")
+with patch.dict(export, sign="ring"):
+    refuse_system("changed action sign")
+with patch.dict(export, text=" "):
+    refuse_system("blank action label")
+with patch.dict(export, children=system_root + "/software/apps"):
+    refuse_system("action with navigation")
 with patch.dict(pages, {system_root + "/details": [export]}):
     refuse_system("conflicting action on a later page")
 with patch.dict(pages, {system_root + "/software": [export, export]}):
@@ -700,6 +784,29 @@ open(LOG, "w").close()
 rc, out, err = spark("mcp", "call", "stub", "system_export", stdin="yes\n")
 check("rows: a pipe cannot authorize export", rc == 1 and "typed yes" in err
       and not any(m.get("method") == "tools/call" for m in log_lines()), err)
+
+# Neither a tool spelling nor a root address identifies a menu.
+put_list('MCP_SERVER_STUB="%s recorded"' % STUB_PATH)
+for action, argument in (("system_check", "note"), ("system_export", "name"), ("system_copy_details", "note"),
+                         ("system_front", "name"), ("system_measure", "name"), ("system_end", "name"),
+                         ("system_force", "name"), ("other", "name")):
+    declaration = offer(action)
+    declaration["inputSchema"].update(properties={argument: {"type": "string"}}, required=[argument])
+    offers = [declaration]
+    unrelated = {"id": "unrelated", "tool": {"name": action, "arguments": {argument: "listed"}}}
+    for pages in ({}, {"other://system/rows": [unrelated]}):
+        rc, prompt, sent, reads = replay_call(action, argument + "=listed")
+        check("rows: unrelated provider keeps " + action, rc == 0 and b"type yes" in prompt
+              and sent == [(action, {argument: "listed"})] and reads == list(pages), (prompt, sent))
+    rc, prompt, sent, reads = replay_call(action, argument + "=stale")
+    check("rows: unrelated provider still restricts " + action,
+          rc == 1 and not sent and b"type yes" not in prompt and b"names nothing" in prompt, prompt)
+
+with patch.dict(offers[0], unfinished=True):
+    Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+    with mcp.start("stub") as srv:
+        offered, dropped = srv.tools()
+        check("rows: an empty cursor is not a dropped tool", len(offered) == 1 and dropped == 0)
 
 # Protected plain and encrypted volume shapes. Only the primary plain
 # action and the extra eject are offered. The dialog alone can approve.
