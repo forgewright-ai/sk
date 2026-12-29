@@ -149,7 +149,9 @@ PURPOSE_WORDS = 10          # words of a description's first sentence a purpose 
 VALUE_MAX = 80              # characters of one value, or of its label, the values file keeps
 VALUES_MAX = 48             # values one argument keeps: past it, none (the person's words name one)
 ENUM_INLINE = 4             # a choice list this long rides inline, KEY=a|b; a longer one rides as values
-CHILDREN_MAX = 8            # rows resources read below a server's own, at most, for its values
+CHILDREN_MAX = 12           # distinct child reads per traversal, including unavailable pages
+CHILDREN_TIMEOUT = 80       # seconds across child reads, independent of the page count
+CHILDREN_BYTES = 2 * 1024 * 1024    # combined child text before parsing
 SHOW_MAX = 300              # characters of a server's error or refusal shown
 
 USAGE = """spark mcp -- the MCP servers spark may start, and their tools
@@ -184,6 +186,14 @@ class Refused(Exception):
     def __init__(self, hint):
         super().__init__(hint)
         self.hint = hint
+
+
+class _ResourceUnavailable(Refused):
+    """The provider answered a resource read with -32002."""
+
+    def __init__(self, hint, message):
+        super().__init__(hint)
+        self.message = message
 
 
 def scrub(s, keep=""):
@@ -704,7 +714,11 @@ class Server:
                     continue                        # an answer to nothing spark asked
                 if "error" in msg:
                     err = msg.get("error") if isinstance(msg.get("error"), dict) else {}
-                    raise Refused("%s: %s" % (self.name, short(err.get("message") or "an error")))
+                    hint = "%s: %s" % (self.name, short(err.get("message") or "an error"))
+                    if (method == "resources/read" and "result" not in msg and type(err.get("code")) is int
+                            and err["code"] == -32002 and isinstance(err.get("message"), str) and err["message"].strip()):
+                        raise _ResourceUnavailable(hint, err["message"])
+                    raise Refused(hint)
                 res = msg.get("result")
                 if not isinstance(res, dict):
                     raise Refused("%s: %s answered no result" % (self.name, method))
@@ -1060,23 +1074,74 @@ def digest(schema, args):
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
-def row_documents(srv):
-    """Fresh root rows and their bounded children, shared by discovery
-    and dispatch. Only one level below each root URI is read, once.
-    A listed resource that cannot be checked refuses dispatch; discovery
-    may keep the earlier documents by catching Refused itself."""
+def _row_calls(row):
+    tool = row.get("tool")
+    # The primary tool of a file picker is a template, not a listed call.
+    return ([tool] if tool is not None and "pick" not in row else []) + row.get("more", [])
+
+
+def _file_picker(row, root):
+    # A picker points to an outside list. Never read it or let a picker
+    # mask an in-root page that could contain targets or credential asks.
+    child = row.get("children")
+    if (not isinstance(child, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~:-]+)+", child)
+            or any(part in (".", "..") for part in child.split("/"))
+            or child.lower() == root.lower() or child.lower().startswith(root.lower() + "/")):
+        return False
+    pick, tool = row["pick"], row.get("tool")
+    return (row.get("sign") in ("blank", "opens")
+            and isinstance(pick, dict) and isinstance(pick.get("tool"), str) and TOOL_NAME.fullmatch(pick["tool"])
+            and isinstance(pick.get("types"), list) and pick["types"]
+            and all(isinstance(t, str) and t.strip() for t in pick["types"])
+            and isinstance(pick.get("arguments", {}), dict)
+            and (tool is None or (isinstance(tool, dict) and tool.get("name") == pick["tool"]
+                                  and tool.get("arguments") in ({}, {"path": None}, {"path": ""})
+                                  and tool.get("ask", []) == [])))
+
+
+# The same error code also reports unrelated failures, including a
+# provider that is not initialized. Only these page answers are optional.
+_PAGE_ERRORS = {"/device": "system appearance unavailable",
+                "/colors": "nothing at that uri: no theme in use"}
+
+
+def row_documents(srv, missing=None):
+    """Read fresh roots and one level of children. Record unavailable
+    pages for dispatch, which then requires an explicit listed match."""
     bases = [uri for uri, name, _title in srv.resources() if name == "rows"]
-    todo, seen, kids = [(uri, 0) for uri in bases], set(), 0
+    todo, seen, kids = [(uri, uri) for uri in bases], set(), 0
+    required_pages = set(bases)
+    child_bytes = 0
+    if missing is None:
+        missing = []
     while todo:
-        uri, depth = todo.pop(0)
+        uri, root = todo.pop(0)
+        depth = uri != root
         if uri in seen:
             continue
-        if depth and kids >= CHILDREN_MAX:
-            raise Refused("%s: too many row resources -- not run" % srv.name)
+        if depth:
+            if kids >= CHILDREN_MAX:
+                raise Refused("%s: too many row resources -- not run" % srv.name)
+            # Leave room for a full read inside the shared wait budget.
+            if not kids:
+                last_start = time.monotonic() + CHILDREN_TIMEOUT - READ_TIMEOUT
+            elif time.monotonic() > last_start:
+                raise Refused("%s: row read deadline reached -- not run" % srv.name)
         seen.add(uri)
         kids += depth
         try:
-            doc = json.loads(srv.read(uri))
+            raw = srv.read(uri)
+            if depth:
+                child_bytes += len(raw.encode("utf-8"))
+                if child_bytes > CHILDREN_BYTES:
+                    raise Refused("%s: too much row data -- not run" % srv.name)
+            doc = json.loads(raw)
+        except _ResourceUnavailable as e:
+            if uri in required_pages or _PAGE_ERRORS.get(uri[len(root):]) != e.message:
+                raise
+            missing.append(uri)
+            continue
         except (ValueError, RecursionError):
             doc = None
         if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
@@ -1084,33 +1149,60 @@ def row_documents(srv):
         for row in doc["rows"]:
             if not isinstance(row, dict) or not isinstance(row.get("more", []), list):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
-            if "children" in row:
-                child = row["children"]
-                if (depth or not isinstance(child, str) or not child.startswith(uri + "/")
-                        or not child[len(uri) + 1:] or any(c.isspace() or not c.isprintable() for c in child)):
+            calls = _row_calls(row)
+            child = row.get("children")
+            # A displayed row can leave either field null. A bare null
+            # target with no row or other action is still malformed.
+            if (child is None and not calls and ("children" in row or "tool" in row)
+                    and not any(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "text"))):
+                raise Refused("%s: invalid target row -- not run" % srv.name)
+            if "pick" in row:
+                if not _file_picker(row, root):
+                    raise Refused("%s: invalid file picker -- not run" % srv.name)
+            elif child is not None:
+                if child == uri and row.get("row_kind") == "goes" and not calls:
+                    continue
+                if (not isinstance(child, str) or not child.startswith(root + "/")
+                        or any(part in ("", ".", "..") for part in child[len(root) + 1:].split("/"))
+                        or any(c.isspace() or not c.isprintable() for c in child)):
                     raise Refused("%s: invalid or unsupported child target -- not run" % srv.name)
-            for call in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+                # A second page is beyond the read limit. A gallery marks
+                # the selected page with a dot instead of an opener.
+                page = not calls and row.get("sign") in ("opens", "dot")
+                if depth:
+                    # A settings section can repeat its root's choices.
+                    if not calls and child != uri and (child in seen or (child, root) in todo):
+                        continue
+                    if not page:
+                        raise Refused("%s: invalid or unsupported child target -- not run" % srv.name)
+                    missing.append(child)
+                else:
+                    if not page:
+                        required_pages.add(child)
+                    todo.append((child, root))
+            for call in calls:
                 if (not isinstance(call, dict) or not isinstance(call.get("name"), str)
                         or not call["name"].strip() or not isinstance(call.get("arguments"), dict)
                         or not isinstance(call.get("ask", []), list)
                         or not all(isinstance(a, str) and a for a in call.get("ask", []))):
                     raise Refused("%s: invalid target call -- not run" % srv.name)
         yield doc
-        if not depth:
-            for row in doc["rows"]:
-                if "children" in row:
-                    todo.append((row["children"], 1))
 
 
-def rows_of(srv):
-    """The calls from fresh roots and children, with their credential asks.
-    No resource means no row restriction. An unreadable one refuses."""
-    out, listed = [], False
-    for doc in row_documents(srv):
+def rows_of(srv, tool_name=None):
+    """Collect listed calls and credential asks. A missing page cannot
+    give an unlisted tool the usual freedom to run by schema alone."""
+    out, listed, missing, picker = [], False, [], None
+    for doc in row_documents(srv, missing):
         listed = True
         for row in doc["rows"]:
-            for c in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+            if "pick" in row:
+                picker = row["children"]
+            for c in _row_calls(row):
                 out.append((c["name"], c["arguments"], c.get("ask", [])))
+    unread = missing[0] if missing else picker
+    if unread and not any(name == tool_name for name, _, _ in out):
+        raise Refused("%s: incomplete targets at %s -- not run" % (srv.name, short(unread, 200)))
     return out if listed else None
 
 
@@ -1203,8 +1295,7 @@ def server_values(srv, tools):
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            more = row.get("more") if isinstance(row.get("more"), list) else []
-            for c in [row.get("tool")] + more:
+            for c in _row_calls(row):
                 if not (isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("arguments"), dict)):
                     continue
                 ask = c.get("ask") if isinstance(c.get("ask"), list) else []
@@ -1329,7 +1420,7 @@ def prepare(srv, tool_name, args=None, words=None):
     why = validate(tool.schema, args, later=asked_later(tool, args))
     if why:
         raise Refused("%s %s: %s" % (srv.name, tool.name, why))
-    why, ask = rows_gate(tool, args, rows_of(srv))
+    why, ask = rows_gate(tool, args, rows_of(srv, tool.name))
     if why:
         raise Refused(why)
     return tool, args, ask
