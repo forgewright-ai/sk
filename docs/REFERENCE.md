@@ -2934,10 +2934,13 @@ and may change freely.
     schema of the desktop's providers. Where it names the tool with its
     required arguments, the call names one of those rows exactly,
     credentials aside (`mcp.rows_gate`). Discovery and dispatch share
-    `mcp.row_documents`: fresh roots and at most eight children, one
-    level below their root URI. A child that cannot be read refuses
-    dispatch too. A rows resource that does not
-    read refuses the call. And a person saw the step: the command line
+    `mcp.row_documents`, which reads fresh roots and up to eight child
+    documents one level below them. It tries at most nine child reads.
+    The ninth requires time left in the same budget and a prior
+    `-32002` reply on a navigation page for a person-only device or
+    no theme in use on colors. Neither reply authorizes a call.
+    Incomplete discovery requires an explicit listed match. Other read
+    failures refuse dispatch. A person saw the step on the command line
     they entered, then the typed `yes` where `needs_yes` asks it. With
     nobody at a terminal, a tool that asks the yes is refused. A
     credential (`mcp.CREDENTIAL_WORDS`, or `format: password`) is never

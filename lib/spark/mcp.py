@@ -149,7 +149,7 @@ PURPOSE_WORDS = 10          # words of a description's first sentence a purpose 
 VALUE_MAX = 80              # characters of one value, or of its label, the values file keeps
 VALUES_MAX = 48             # values one argument keeps: past it, none (the person's words name one)
 ENUM_INLINE = 4             # a choice list this long rides inline, KEY=a|b; a longer one rides as values
-CHILDREN_MAX = 8            # rows resources read below a server's own, at most, for its values
+CHILDREN_MAX = 8            # child documents at most, plus one unavailable response
 SHOW_MAX = 300              # characters of a server's error or refusal shown
 
 USAGE = """spark mcp -- the MCP servers spark may start, and their tools
@@ -188,6 +188,10 @@ class Refused(Exception):
 
 class _ResourceUnavailable(Refused):
     """The provider answered a resource read with -32002."""
+
+    def __init__(self, hint, message):
+        super().__init__(hint)
+        self.message = message
 
 
 def scrub(s, keep=""):
@@ -711,7 +715,7 @@ class Server:
                     hint = "%s: %s" % (self.name, short(err.get("message") or "an error"))
                     if (method == "resources/read" and "result" not in msg and type(err.get("code")) is int
                             and err["code"] == -32002 and isinstance(err.get("message"), str) and err["message"].strip()):
-                        raise _ResourceUnavailable(hint)
+                        raise _ResourceUnavailable(hint, err["message"])
                     raise Refused(hint)
                 res = msg.get("result")
                 if not isinstance(res, dict):
@@ -1086,12 +1090,19 @@ def _file_picker(row):
                                   and tool.get("ask", []) == [])))
 
 
+# The same error code also reports unrelated failures, including a
+# provider that is not initialized. Only these page answers are optional.
+_PAGE_ERRORS = {"/device": "system appearance unavailable",
+                "/colors": "nothing at that uri: no theme in use"}
+
+
 def row_documents(srv, missing=None):
     """Read fresh roots and one level of children. Record unavailable
     pages for dispatch, which then requires an explicit listed match."""
     bases = [uri for uri, name, _title in srv.resources() if name == "rows"]
     todo, seen, kids = [(uri, uri) for uri in bases], set(), 0
     required_pages = set(bases)
+    unavailable = False
     if missing is None:
         missing = []
     while todo:
@@ -1099,15 +1110,20 @@ def row_documents(srv, missing=None):
         depth = uri != root
         if uri in seen:
             continue
+        if depth and not kids:
+            # Reserve a full read within the original child wait budget.
+            last_start = time.monotonic() + (CHILDREN_MAX - 1) * READ_TIMEOUT
         if depth and kids >= CHILDREN_MAX:
-            raise Refused("%s: too many row resources -- not run" % srv.name)
+            if kids > CHILDREN_MAX or not unavailable or time.monotonic() > last_start:
+                raise Refused("%s: too many row resources -- not run" % srv.name)
         seen.add(uri)
         kids += depth
         try:
             doc = json.loads(srv.read(uri))
-        except _ResourceUnavailable:
-            if uri in required_pages:
+        except _ResourceUnavailable as e:
+            if uri in required_pages or _PAGE_ERRORS.get(uri[len(root):]) != e.message:
                 raise
+            unavailable = True
             missing.append(uri)
             continue
         except (ValueError, RecursionError):

@@ -96,7 +96,7 @@ TOOLS = [
 ]
 ROWS = {"title": "stub", "rows": [{"id": "1", "tool": {"name": "close", "arguments": {"name": "term"}}},
                                    {"id": "2", "tool": {"name": "join", "arguments": {"name": "cafe"}, "ask": ["password"]}}]}
-if MODE in ("navigation", "pageerror"):
+if MODE in ("navigation", "pageerror", "unrelated"):
     ROWS["rows"] += [
         {"id": "current", "text": "current", "tool": None, "children": None, "more": []},
         {"id": "more", "row_kind": "goes", "tool": None, "children": "stub://rows"},
@@ -143,7 +143,7 @@ for raw in sys.stdin:
         doc = ROWS
         if uri == "stub://rows/device":
             out({"jsonrpc": "2.0", "id": i, "error": {"code": -32001 if MODE == "pageerror" else -32002,
-                                                      "message": "system appearance unavailable"}})
+                                                      "message": "not ready" if MODE == "unrelated" else "system appearance unavailable"}})
             continue
         if uri == "stub://rows/settings":
             doc = {"rows": [{"tool": {"name": "echo", "arguments": {"text": "listed"}}},
@@ -557,13 +557,13 @@ check("H1: an unavailable page leaves an unlisted tool blocked and names the pag
       (rc, out, err))
 rc, out, err = spark("mcp", "call", "stub", "echo", "text=listed")
 check("H1: a listed child after an unavailable page still runs", rc == 0 and "listed" in out, (rc, out, err))
-put_list('MCP_SERVER_STUB="%s pageerror"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes",
-         pin_line("STUB", STUB_PATH, "pageerror"))
-open(LOG, "w").close()
-rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
-check("H1: another error with the same words refuses even a listed action",
-      rc == 1 and "system appearance unavailable" in err
-      and not any(m.get("method") == "tools/call" for m in log_lines()), (rc, out, err))
+for mode, reason in (("pageerror", "system appearance unavailable"), ("unrelated", "not ready")):
+    put_list('MCP_SERVER_STUB="%s %s"' % (STUB_PATH, mode), "MCP_SERVER_STUB_TRUST=yes",
+             pin_line("STUB", STUB_PATH, mode))
+    open(LOG, "w").close()
+    rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
+    check("H1: matching just the error code or message refuses even a listed action: " + mode,
+          rc == 1 and reason in err and not any(m.get("method") == "tools/call" for m in log_lines()), (rc, out, err))
 put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH)
 open(LOG, "w").close()
 rc, out, err = spark("mcp", "call", "stub", "level", "level=5", stdin="yes\n")
@@ -654,6 +654,8 @@ class _Srv:
     def read(self, uri):
         if uri not in self.docs:
             raise mcp.Refused("fake: no resource")
+        if isinstance(self.docs[uri], mcp.Refused):
+            raise self.docs[uri]
         return json.dumps(self.docs[uri])
 
 
@@ -1235,6 +1237,26 @@ check("rows: an unread gallery page cannot authorize an unlisted call",
       "gallery/nord" in row_refusal(desktop, "other"))
 ninth = _Srv(links + [dict(page, children=root + "device")], pages)
 check("rows: a ninth page refuses", "too many row resources" in row_refusal(ninth))
+# An administrator's desktop adds a person-only device page. Only the
+# final child lists this choice. A second unavailable page buys no read.
+admin_links = links[:4] + [dict(page, children=root + "device")] + links[4:]
+admin_pages = dict(pages)
+admin_pages[root + "device"] = mcp._ResourceUnavailable("person only", "system appearance unavailable")
+admin_pages[root + "colors"] = mcp._ResourceUnavailable("no theme", "nothing at that uri: no theme in use")
+admin_pages[root + "yours"] = {"rows": [{"tool": target}]}
+admin = _Srv(admin_links, admin_pages)
+check("rows: a ninth attempt can find an explicit choice after an unavailable page",
+      not row_refusal(admin) and "names nothing" in row_refusal(admin, value="stale"))
+check("rows: an unavailable page cannot authorize an unknown tool", "incomplete targets" in row_refusal(admin, "other"))
+active_pages = dict(admin_pages)
+active_pages[root + "colors"] = {"rows": []}
+check("rows: eight documents fit alongside one person-only answer", not row_refusal(_Srv(admin_links, active_pages)))
+active_pages[root + "colors"] = admin_pages[root + "device"]
+check("rows: an unavailable answer on the wrong page refuses", "person only" in row_refusal(_Srv(admin_links, active_pages)))
+with patch.object(mcp.time, "monotonic", side_effect=[0, mcp.CHILDREN_MAX * mcp.READ_TIMEOUT]):
+    check("rows: no extra attempt outside the original time budget", "too many row resources" in row_refusal(admin))
+tenth = _Srv(admin_links + [dict(page, children=root + "settings/gallery")], admin_pages)
+check("rows: a tenth attempt refuses even with a listed match", "too many row resources" in row_refusal(tenth))
 pages[root + "gallery"]["rows"] = [{"sign": "opens", "children": "other://rows"}]
 check("rows: a nested link to another provider refuses", "child target" in row_refusal(desktop))
 
