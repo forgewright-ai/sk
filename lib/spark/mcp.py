@@ -149,7 +149,9 @@ PURPOSE_WORDS = 10          # words of a description's first sentence a purpose 
 VALUE_MAX = 80              # characters of one value, or of its label, the values file keeps
 VALUES_MAX = 48             # values one argument keeps: past it, none (the person's words name one)
 ENUM_INLINE = 4             # a choice list this long rides inline, KEY=a|b; a longer one rides as values
-CHILDREN_MAX = 8            # child documents at most, plus one unavailable response
+CHILDREN_MAX = 12           # distinct child reads per traversal, including unavailable pages
+CHILDREN_TIMEOUT = 80       # seconds across child reads, independent of the page count
+CHILDREN_BYTES = 2 * 1024 * 1024    # combined child text before parsing
 SHOW_MAX = 300              # characters of a server's error or refusal shown
 
 USAGE = """spark mcp -- the MCP servers spark may start, and their tools
@@ -1110,7 +1112,7 @@ def row_documents(srv, missing=None):
     bases = [uri for uri, name, _title in srv.resources() if name == "rows"]
     todo, seen, kids = [(uri, uri) for uri in bases], set(), 0
     required_pages = set(bases)
-    unavailable = False
+    child_bytes = 0
     if missing is None:
         missing = []
     while todo:
@@ -1118,20 +1120,26 @@ def row_documents(srv, missing=None):
         depth = uri != root
         if uri in seen:
             continue
-        if depth and not kids:
-            # Reserve a full read within the original child wait budget.
-            last_start = time.monotonic() + (CHILDREN_MAX - 1) * READ_TIMEOUT
-        if depth and kids >= CHILDREN_MAX:
-            if kids > CHILDREN_MAX or not unavailable or time.monotonic() > last_start:
+        if depth:
+            if kids >= CHILDREN_MAX:
                 raise Refused("%s: too many row resources -- not run" % srv.name)
+            # Leave room for a full read inside the shared wait budget.
+            if not kids:
+                last_start = time.monotonic() + CHILDREN_TIMEOUT - READ_TIMEOUT
+            elif time.monotonic() > last_start:
+                raise Refused("%s: row read deadline reached -- not run" % srv.name)
         seen.add(uri)
         kids += depth
         try:
-            doc = json.loads(srv.read(uri))
+            raw = srv.read(uri)
+            if depth:
+                child_bytes += len(raw.encode("utf-8"))
+                if child_bytes > CHILDREN_BYTES:
+                    raise Refused("%s: too much row data -- not run" % srv.name)
+            doc = json.loads(raw)
         except _ResourceUnavailable as e:
             if uri in required_pages or _PAGE_ERRORS.get(uri[len(root):]) != e.message:
                 raise
-            unavailable = True
             missing.append(uri)
             continue
         except (ValueError, RecursionError):

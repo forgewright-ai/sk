@@ -1249,28 +1249,52 @@ check("rows: eight pages and repeated choices fit and the gallery stops at one l
       not row_refusal(desktop))
 check("rows: an unread gallery page cannot authorize an unlisted call",
       "gallery/nord" in row_refusal(desktop, "other"))
-ninth = _Srv(links + [dict(page, children=root + "device")], pages)
-check("rows: a ninth page refuses", "too many row resources" in row_refusal(ninth))
-# An administrator's desktop adds a person-only device page. Only the
-# final child lists this choice. A second unavailable page buys no read.
-admin_links = links[:4] + [dict(page, children=root + "device")] + links[4:]
-admin_pages = dict(pages)
-admin_pages[root + "device"] = mcp._ResourceUnavailable("person only", "system appearance unavailable")
-admin_pages[root + "colors"] = mcp._ResourceUnavailable("no theme", "nothing at that uri: no theme in use")
-admin_pages[root + "yours"] = {"rows": [{"tool": target}]}
-admin = _Srv(admin_links, admin_pages)
-check("rows: a ninth attempt can find an explicit choice after an unavailable page",
-      not row_refusal(admin) and "names nothing" in row_refusal(admin, value="stale"))
-check("rows: an unavailable page cannot authorize an unknown tool", "incomplete targets" in row_refusal(admin, "other"))
-active_pages = dict(admin_pages)
-active_pages[root + "colors"] = {"rows": []}
-check("rows: eight documents fit alongside one person-only answer", not row_refusal(_Srv(admin_links, active_pages)))
-active_pages[root + "colors"] = admin_pages[root + "device"]
-check("rows: an unavailable answer on the wrong page refuses", "person only" in row_refusal(_Srv(admin_links, active_pages)))
-with patch.object(mcp.time, "monotonic", side_effect=[0, mcp.CHILDREN_MAX * mcp.READ_TIMEOUT]):
-    check("rows: no extra attempt outside the original time budget", "too many row resources" in row_refusal(admin))
-tenth = _Srv(admin_links + [dict(page, children=root + "settings/gallery")], admin_pages)
-check("rows: a tenth attempt refuses even with a listed match", "too many row resources" in row_refusal(tenth))
+# The online gallery adds a settings page. Device and colors can be
+# unavailable independently. The last page alone lists the choice.
+gallery = root + "settings/gallery"
+device = root + "device"
+colors = root + "colors"
+online = links[:-1] + [dict(page, children=gallery)] + links[-1:]
+admin = online[:4] + [dict(page, children=device)] + online[4:]
+active = dict(pages)
+active[gallery] = {"rows": []}
+active[device] = mcp._ResourceUnavailable("person only", "system appearance unavailable")
+active[root + "yours"] = {"rows": [{"tool": target}]}
+inactive = dict(active)
+inactive[colors] = mcp._ResourceUnavailable("no theme", "nothing at that uri: no theme in use")
+for account, choices in (("standard", online), ("admin", admin)):
+    for theme, docs in (("active", active), ("none", inactive)):
+        server = _Srv(choices, docs)
+        check("rows: online gallery still requires a listed choice: " + account + " " + theme,
+              not row_refusal(server) and "names nothing" in row_refusal(server, value="stale")
+              and "incomplete targets" in row_refusal(server, "other"))
+# A readable login page is a real target list, not an exemption.
+readable = dict(active)
+readable[device] = {"rows": [{"tool": target}]}
+readable[root + "yours"] = {"rows": []}
+login = _Srv(admin, readable)
+check("rows: ten readable pages include the device choice",
+      not row_refusal(login) and "names nothing" in row_refusal(login, value="stale"))
+wrong = dict(active)
+wrong[colors] = active[device]
+check("rows: an unavailable answer on the wrong page refuses", "person only" in row_refusal(_Srv(admin, wrong)))
+
+# Count attempts, including errors, independently of elapsed time and size.
+limit = [dict(page, children=root + str(i)) for i in range(12)]
+full = {link["children"]: {"rows": []} for link in limit}
+full[root + "11"] = {"rows": [{"tool": target}]}
+check("rows: the twelfth child can supply the listed choice", not row_refusal(_Srv(limit, full)))
+past = limit + [dict(page, children=root + "12")]
+check("rows: a thirteenth child refuses before its read", "too many row resources" in row_refusal(_Srv(past, full)))
+past = admin + limit[:3]
+check("rows: unavailable replies count and a thirteenth read refuses even a listed choice",
+      "too many row resources" in row_refusal(_Srv(past, {**inactive, **full})))
+with patch.object(mcp.time, "monotonic", side_effect=[0, 71]):
+    check("rows: a full read must fit inside the original 80 seconds",
+          "deadline" in row_refusal(_Srv(limit, full)))
+large = {link["children"]: {"rows": [], "text": "x" * 240000} for link in limit[:9]}
+check("rows: nine individually valid children over 2 MiB refuse a listed action",
+      "too much row data" in row_refusal(_Srv([{"tool": target}] + limit[:9], large)))
 pages[root + "gallery"]["rows"] = [{"sign": "opens", "children": "other://rows"}]
 check("rows: a nested link to another provider refuses", "child target" in row_refusal(desktop))
 
