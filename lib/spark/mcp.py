@@ -1060,6 +1060,11 @@ def digest(schema, args):
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
+def _row_calls(row):
+    tool = row.get("tool")
+    return ([tool] if tool is not None else []) + row.get("more", [])
+
+
 def row_documents(srv):
     """Fresh root rows and their bounded children, shared by discovery
     and dispatch. Only one level below each root URI is read, once.
@@ -1084,22 +1089,31 @@ def row_documents(srv):
         for row in doc["rows"]:
             if not isinstance(row, dict) or not isinstance(row.get("more", []), list):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
-            if "children" in row:
-                child = row["children"]
+            calls = _row_calls(row)
+            child = row.get("children")
+            # A displayed row can leave either field null. A bare null
+            # target with no row or other action is still malformed.
+            if (child is None and not calls and ("children" in row or "tool" in row)
+                    and not any(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "text"))):
+                raise Refused("%s: invalid target row -- not run" % srv.name)
+            if child is not None:
+                # A page opener or a link back to this list is navigation,
+                # never a target list. A call beside the link still counts.
+                goes = row.get("row_kind") == "goes" and not calls
+                if goes and child == uri:
+                    continue
                 if (depth or not isinstance(child, str) or not child.startswith(uri + "/")
                         or not child[len(uri) + 1:] or any(c.isspace() or not c.isprintable() for c in child)):
                     raise Refused("%s: invalid or unsupported child target -- not run" % srv.name)
-            for call in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+                if not (goes and row.get("sign") == "opens"):
+                    todo.append((child, 1))
+            for call in calls:
                 if (not isinstance(call, dict) or not isinstance(call.get("name"), str)
                         or not call["name"].strip() or not isinstance(call.get("arguments"), dict)
                         or not isinstance(call.get("ask", []), list)
                         or not all(isinstance(a, str) and a for a in call.get("ask", []))):
                     raise Refused("%s: invalid target call -- not run" % srv.name)
         yield doc
-        if not depth:
-            for row in doc["rows"]:
-                if "children" in row:
-                    todo.append((row["children"], 1))
 
 
 def rows_of(srv):
@@ -1109,7 +1123,7 @@ def rows_of(srv):
     for doc in row_documents(srv):
         listed = True
         for row in doc["rows"]:
-            for c in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+            for c in _row_calls(row):
                 out.append((c["name"], c["arguments"], c.get("ask", [])))
     return out if listed else None
 
@@ -1203,8 +1217,7 @@ def server_values(srv, tools):
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            more = row.get("more") if isinstance(row.get("more"), list) else []
-            for c in [row.get("tool")] + more:
+            for c in _row_calls(row):
                 if not (isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("arguments"), dict)):
                     continue
                 ask = c.get("ask") if isinstance(c.get("ask"), list) else []

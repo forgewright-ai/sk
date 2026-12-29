@@ -96,6 +96,12 @@ TOOLS = [
 ]
 ROWS = {"title": "stub", "rows": [{"id": "1", "tool": {"name": "close", "arguments": {"name": "term"}}},
                                    {"id": "2", "tool": {"name": "join", "arguments": {"name": "cafe"}, "ask": ["password"]}}]}
+if MODE == "navigation":
+    ROWS["rows"] += [
+        {"id": "current", "text": "current", "tool": None, "children": None, "more": []},
+        {"id": "more", "row_kind": "goes", "tool": None, "children": "stub://rows"},
+        {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "stub://rows/settings"},
+        {"id": "level", "children": None, "tool": None, "more": [{"name": "level", "arguments": {"level": 5}}]}]
 if MODE == "child":
     import subprocess
     c = subprocess.Popen(["sleep", "60"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -512,6 +518,24 @@ rc, text = mcp.call_line("stub", "pings", args={}, tty=False)
 check("M9: a server that floods spark with its own requests is closed", rc == 1 and "more than 64 requests" in text, text)
 rc, text = mcp.call_line("stub", "tags", args={}, tty=False)
 check("M7: a result's tag characters never reach the person or the model", rc == 0 and text == "x", repr(text))
+put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes",
+         pin_line("STUB", STUB_PATH, "navigation"))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
+reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
+check("H1: empty optional fields and navigation leave the listed call runnable",
+      rc == 0 and "level 5" in out and reads == ["stub://rows"], (rc, out, err, reads))
+rc, out, err = spark("mcp", "call", "stub", "level", "level=6")
+check("H1: an extra call beside a null tool still restricts the target",
+      rc == 1 and "names nothing" in out + err
+      and sum(m.get("method") == "tools/call" for m in log_lines()) == 1, (rc, out, err))
+put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH)
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "level", "level=5", stdin="yes\n")
+check("H2: a listed target on an untrusted server still needs a terminal",
+      rc == 1 and "asks a typed yes" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+
 put_list('MCP_SERVER_STUB="%s badrows"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes", pin_line("STUB", STUB_PATH, "badrows"), 'MCP_SERVER_KID="%s child"' % STUB_PATH)
 rc, text = mcp.call_line("stub", "close", args={"name": "term"}, sure=True, tty=False)
 check("H1: a rows resource that does not read refuses the call, never skips the rule",
@@ -1121,6 +1145,20 @@ try:
     check("rows: an unreadable child refuses dispatch", False, "accepted")
 except mcp.Refused:
     check("rows: an unreadable child refuses dispatch", True, "")
+
+# A page label cannot mask a broken call or turn a target into navigation.
+page = {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "fake://rows/more"}
+target = {"name": "pick", "arguments": {"name": "ok"}}
+for fields, reason in (({"children": False}, "child target"), ({"children": "other://rows"}, "child target"),
+                       ({"tool": {}}, "invalid target call"), ({"tool": False}, "invalid target call"),
+                       ({"more": None}, "invalid target row"), ({"more": [None]}, "invalid target call"),
+                       ({"tool": target}, "rows do not read"), ({"more": [target]}, "rows do not read")):
+    rowserver.docs["fake://rows"] = {"rows": [dict(page, **fields)]}
+    try:
+        mcp.rows_of(rowserver)
+        check("rows: a page with a bad target refuses", False, fields)
+    except mcp.Refused as e:
+        check("rows: a page with a bad target refuses: " + reason, reason in e.hint, (fields, e.hint))
 
 REPLY = {}
 SEEN = {}
