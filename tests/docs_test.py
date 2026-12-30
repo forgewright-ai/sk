@@ -1086,7 +1086,7 @@ def patch_lane():
           "spark check --report" in readme and re.search(r"README\.md says\s+the same under Bugs", inst),
           "README and INSTALL lead reporters to the same public-report guidance")
     cfg = read(".github/ISSUE_TEMPLATE/config.yml")
-    check("blank_issues_enabled: false" in cfg and "github.com/forgewright-ai/spark/discussions" in cfg,
+    check("blank_issues_enabled: false" in cfg and "github.com/forgewright-ai/sk/discussions" in cfg,
           ".github/ISSUE_TEMPLATE/config.yml turns blank issues off and points questions to Discussions")
     check(not os.path.exists(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "bug.md")),
           "the markdown bug template is gone: the form requires its fields")
