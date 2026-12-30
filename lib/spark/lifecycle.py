@@ -41,6 +41,33 @@ def scheduled(name):
                for root in unit_trees())
 
 
+# Fedora 45 systemd-262-3.fc45, generic user services only.
+FEDORA_TIMEOUT = Path("/usr/lib/systemd/user/service.d/10-timeout-abort.conf")
+FEDORA_TIMEOUT_SHA256 = "65ada61f9dc2af8c0cf87c3c71fe0eea50a664c07d451cb478238aed64f1cf41"
+
+
+def _fedora_service_default(name, lines):
+    """Only the reviewed file on an installed service with the expected effect."""
+    if name not in UNITS or not name.endswith(".service") or not owned(name):
+        return False
+    required = {"DropInPaths=" + str(FEDORA_TIMEOUT), "TimeoutStopFailureMode=abort"}
+    fragments = {"FragmentPath=" + str(p) for p in (USER / name, unit_source(name))}
+    if len(lines) != 3 or not required.issubset(lines) or fragments.isdisjoint(lines):
+        return False
+    try:
+        for parent in reversed(FEDORA_TIMEOUT.parents):
+            st = parent.lstat()
+            if not stat.S_ISDIR(st.st_mode) or st.st_uid != 0 or st.st_mode & 0o022:
+                return False
+        st = FEDORA_TIMEOUT.lstat()
+        if (not stat.S_ISREG(st.st_mode) or st.st_uid != 0
+                or stat.S_IMODE(st.st_mode) != 0o644 or st.st_size != 592):
+            return False
+        return hashlib.sha256(FEDORA_TIMEOUT.read_bytes()).hexdigest() == FEDORA_TIMEOUT_SHA256
+    except OSError:
+        return False
+
+
 def conflict(name, *, manager=True):
     """An exact link alone cannot authorize a shadowed or overridden unit."""
     path = USER / name
@@ -71,11 +98,14 @@ def conflict(name, *, manager=True):
                 return True
     if manager:
         from .engine import sysctl
-        rc, out, _ = sysctl(["show", "-p", "FragmentPath,DropInPaths", name], timeout=5)
-        for line in out.splitlines():
+        fields = "FragmentPath,DropInPaths,TimeoutStopFailureMode"
+        rc, out, _ = sysctl(["show", "-p", fields, name], timeout=5)
+        lines = out.splitlines()
+        for line in lines:
             key, _, value = line.partition("=")
             if key == "DropInPaths" and value:
-                return True
+                if rc or not _fedora_service_default(name, lines):
+                    return True
             if key == "FragmentPath" and value and os.path.realpath(value) != str(unit_source(name)):
                 # systemd caches the old link path even after unlink. Only
                 # a validated second link can authorize its reconstruction.
