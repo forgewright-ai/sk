@@ -347,8 +347,6 @@
         "tests/serve_smoke.py",
         "tests/service_test.py",
         "tests/smoke.py",
-        "tests/tag.sh",
-        "tests/tag_test.sh",
         "tests/uninstall_test.sh",
         "tests/update_test.sh",
         "tests/use_cases.py",

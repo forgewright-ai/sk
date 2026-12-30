@@ -22,8 +22,9 @@ each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 tests/gate.sh full` runs the full gate on your own machine, in about
 10 minutes. `AGENTS.md`, "The gate", lists every step.
 
-A pull request runs CI for you. With push rights, `sh tests/land.sh`
-sends your commit to a `try/` branch and waits for CI. On green it
+A pull request runs CI for you, and the maintainer approves it. Its text
+is three lines: what, test, run. With push rights, `sh tests/land.sh`
+then sends your commit to a `try/` branch and waits for CI. On green it
 moves `main` to the same commit. On red `main` is untouched: fix the
 commit, amend it and run it again. A push to `main` that CI has not
 passed is refused.
@@ -158,18 +159,11 @@ either one forward and converges the machine. A tag no release key
 signed moves nothing.
 
 Two kinds of release come off `main`. A major, `v1.88`, is a planned
-piece of work, tagged by a person. A patch, `v1.88.1`, is one or more
-reported bugs fixed, tagged by a machine with a release key:
-`tests/tag.sh` is the rule it follows. An S1 or S2 fix is tagged once
-it has rested 6 hours on `main` by GitHub's clock, an S3 or S4 fix on
-Sunday. The tagger checks for itself that the release it patches is
-signed by a key the installed spark trusts. It checks that no
-protected path changed, and that each fix's issue exists, is approved
-and carries its severity. A patch opens only
-when `main` holds
-nothing unreleased. It never adds a command, an option, a key, a check
-row or a help row, and `tests/patch_test.py` refuses one that does.
-`AGENTS.md`, "The patch lane", has the whole of it.
+piece of work. A patch, `v1.88.1`, is one or more reported bugs fixed.
+The maintainer approves and signs both. A patch opens only when `main`
+holds nothing unreleased. It never adds a command, an option, a key, a
+check row or a help row, and `tests/patch_test.py` refuses one that
+does. `AGENTS.md`, "Patches", has the whole of it.
 
 ## Three ways to contribute without writing code
 
@@ -221,9 +215,9 @@ you saw and what you expected. Steps are required. `spark check
 and no name, and it runs your privacy word list over itself before
 printing.
 
-An agent reads each new report within the hour. It follows your steps
-in a fresh install, sets one severity label and answers on the issue.
-A new report carries `triage` until it does.
+We follow your steps in a fresh install, set one severity label and
+answer on the issue. A new report carries `triage` until then. Every
+reported bug gets fixed, whatever its severity:
 
 - `S1`: spark is unusable for every user of a family. The install or
   the update fails, the prompt line or the chat is dead, data is lost,
@@ -234,14 +228,10 @@ A new report carries `triage` until it does.
   wrong.
 - `S4`: a doc, a help text or a wording is wrong.
 
-Its verdict is one more label:
+Two more labels say when a report is not ready to fix:
 
-- `approved`: a patch fixes it. An S1 or S2 is fixed and released
-  within 24 hours. An S3 or S4 ships in the weekly patch, on Sunday.
 - `needs-steps`: the steps could not be followed, and the comment says
   what is missing.
-- `arc`: the fix needs a new command, option, key, check row or help
-  row. Track the fix on its issue for a planned release.
 - `not-a-bug`: the comment says what spark promises instead.
 
 A fixed issue closes when the fix lands on `main`, and a comment names

@@ -129,7 +129,6 @@ NOT_IN_GATE = (
     ("fixtures.py", "test-only host facts, exercised by platform_test.py"),
     ("platform_test.py", "synthetic platform and safety regressions, run by smoke.py"),
     ("land.sh", "the landing command, not a test: land_test.sh proves it"),
-    ("tag.sh", "the tagging command, not a test: tag_test.sh proves it"),
     ("audition.py", "needs a live model"),
     ("model_validation.py", "needs pinned local artifacts; bench_smoke.py runs its selftest"),
     ("line_audition.py", "needs a live model; smoke.py runs its selftest"),
@@ -1056,19 +1055,16 @@ def warns():
             check(word not in text, "%s does not say '%s'" % (doc, word))
 
 
-# the labels the patch lane's agent sets (AGENTS.md, The patch lane); the
-# first nine a reporter sees, so CONTRIBUTING explains them
-LANE_LABELS = ("triage", "S1", "S2", "S3", "S4", "approved", "needs-steps", "arc", "not-a-bug",
-               "in-progress", "needs-human")
+# the labels a reporter sees, explained in CONTRIBUTING
+REPORT_LABELS = ("triage", "S1", "S2", "S3", "S4", "needs-steps", "not-a-bug")
 
 
-def patch_lane():
-    """The patch lane as the docs state it is what the tree does: the bug
+def patches():
+    """Patches as the docs state them are what the tree does: the bug
     form requires its fields and lands as triage; blank issues are off and
-    questions go to Discussions; AGENTS.md's brief names every label and
-    CONTRIBUTING the ones a reporter sees; README and CONTRIBUTING point
-    to Issues and Discussions; the weekly day tag.sh defaults to is the
-    day the docs name; the fence's cap is the number the docs state."""
+    questions go to Discussions; CONTRIBUTING explains the labels a
+    reporter sees; README and CONTRIBUTING point to Issues and
+    Discussions; the size limit is the number the docs state."""
     form = read(".github/ISSUE_TEMPLATE/bug.yml")
     check(form.count("required: true") >= 5 and "label: Steps to reproduce" in form,
           "the bug form requires at least five fields, steps to reproduce among them")
@@ -1090,14 +1086,9 @@ def patch_lane():
           ".github/ISSUE_TEMPLATE/config.yml turns blank issues off and points questions to Discussions")
     check(not os.path.exists(os.path.join(ROOT, ".github", "ISSUE_TEMPLATE", "bug.md")),
           "the markdown bug template is gone: the form requires its fields")
-    agents = read("AGENTS.md")
-    m = re.search(r"^## The patch lane\n(.*?)(?=^## )", agents, re.S | re.M)
-    check(m is not None, "AGENTS.md has a '## The patch lane' section")
-    lane = m.group(1) if m else ""
+    check(re.search(r"^## Patches$", read("AGENTS.md"), re.M) is not None, "AGENTS.md has a '## Patches' section")
     contrib = read("docs/CONTRIBUTING.md")
-    for label in LANE_LABELS:
-        check("`%s`" % label in lane, "AGENTS.md, The patch lane, names the label `%s`" % label)
-    for label in LANE_LABELS[:9]:
+    for label in REPORT_LABELS:
         check("`%s`" % label in contrib, "docs/CONTRIBUTING.md explains the label `%s`" % label)
     project = "https://github.com/forgewright-ai/sk"
     for doc, text in (("README.md", readme), ("docs/INSTALL.md", inst)):
@@ -1111,24 +1102,12 @@ def patch_lane():
     for doc, text in (("README.md", readme), ("docs/CONTRIBUTING.md", contrib)):
         check(project + "/issues" in text and project + "/discussions" in text,
               "%s points to Issues and to Discussions" % doc)
-    m = re.search(r"^weekday=\$\{SPARK_TAG_WEEKDAY:-(\d)\}$", read("tests/tag.sh"), re.M)
-    day = {"1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday"}
-    check(m is not None, "tests/tag.sh has a default weekly day")
-    if m:
-        for doc in ("docs/CONTRIBUTING.md", "docs/REFERENCE.md", "AGENTS.md"):
-            check(day[m.group(1)] in read(doc), "%s names tag.sh's weekly day, %s" % (doc, day[m.group(1)]))
-    m = re.search(r"^cool=\$\{SPARK_TAG_COOL:-(\d+)\}$", read("tests/tag.sh"), re.M)
-    check(m is not None, "tests/tag.sh has default cooling hours")
-    if m:
-        for doc in ("docs/REFERENCE.md", "AGENTS.md", "docs/CONTRIBUTING.md"):
-            check(re.search(r"\b%s hours\b" % m.group(1), read(doc)) is not None,
-                  "%s states tag.sh's cooling hours, %s" % (doc, m.group(1)))
     m = re.search(r"^PATCH_MAX_LINES = (\d+)$", read("tests/patch_test.py"), re.M)
     check(m is not None, "tests/patch_test.py has PATCH_MAX_LINES")
     if m:
         for doc in ("docs/REFERENCE.md", "AGENTS.md"):
             check(re.search(r"\b%s (changed )?lines\b" % m.group(1), read(doc)) is not None,
-                  "%s states the fence's cap, %s lines" % (doc, m.group(1)))
+                  "%s states the patch limit, %s lines" % (doc, m.group(1)))
 
 
 def tests_brief():
@@ -1142,8 +1121,8 @@ def tests_brief():
     ref = read("docs/REFERENCE.md")
     sections = set(re.findall(r"^#+ (.+)$", ref, re.M)) | set(re.findall(r"^- \*\*(.+?)\.\*\*", ref, re.M))
     for name in sorted(set(" ".join(n.split()) for n in re.findall(r'"([^"]+)"', brief))):   # a quote wrapped by the prose
-        if name == "The patch lane":
-            check("## The patch lane" in read("AGENTS.md"), "AGENTS.md has the section CLAUDE.md names, %s" % name)
+        if name == "Patches":
+            check("## Patches" in read("AGENTS.md"), "AGENTS.md has the section CLAUDE.md names, %s" % name)
             continue
         check(name in sections, "docs/REFERENCE.md has the section CLAUDE.md names, %s" % name)
     # the project skills: a directory with a SKILL.md each, named after
@@ -1509,8 +1488,8 @@ def main():
     # sentence of README.md or docs/INSTALL.md, word for word (whitespace
     # and backticks aside) -- the page says nothing of its own about spark
     page_words()
-    # the patch lane: the form, the labels, the weekly day, the fence
-    patch_lane()
+    # patches: the bug form, the labels, the limits
+    patches()
     # one server: the old spellings nowhere, the group in the cheatsheet
     one_server()
     # the chat's commands: each in the cheatsheet and INSTALL's table

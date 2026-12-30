@@ -27,8 +27,8 @@ and nothing more of it.
   grammar".
 - A proof before a claim: "Verifying a claim" and "Host-dependent test
   fixtures".
-- A release, a tag, a key: "Releasing". A person tags a major. A patch
-  is the lane in AGENTS.md, "The patch lane".
+- A release, a tag, a key: "Releasing". The maintainer approves and
+  signs every tag. A patch's limits are in AGENTS.md, "Patches".
 - A thread or a file read into a request: "Context read limits".
 
 `tests/docs_test.py` holds this file under 200 lines and every section

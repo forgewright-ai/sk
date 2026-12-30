@@ -535,12 +535,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 "ci.yml passed", asked by the pre-push hook and release.yml)
                 land_test.sh (the pre-push hook and land.sh, against a stub gh,
                 a stub curl and a bare repository)
-                tag.sh (the patch tagger: tags origin/main when the CHANGELOG's
-                top heading has three parts, at once for an S1 or S2, on the
-                weekly day for S3 and S4, only on a commit ci.yml passed)
-                tag_test.sh (tag.sh against a bare repository, a stub gh and a
-                scratch key)
-                patch_test.py (the patch lane's fence: under a three-part
+                patch_test.py (a patch's limits: under a three-part
                 heading no protected path changes, the help and the row count
                 stay, the diff is under the cap, every bullet is
                 `- S<n>: ... (#N)`; --selftest proves it on a scratch repository)
@@ -595,7 +590,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 asks whether the commit passed on its try/ branch already
                 (tests/land.sh --passed) and, when it did, lint stops,
                 every other job skips and green accepts it, so the landing
-                keeps a run of its own for its time (--landed-at); lint
+                skips the gate; lint
                 runs first, alone
                 (tests/gate.sh full lint and zizmor over the workflows), and
                 every other job needs it; linux and macos run tests/gate.sh
@@ -3727,7 +3722,6 @@ sh tests/update_test.sh         # spark update: pull, move to a signed tag, unsi
 sh tests/gate.sh fast           # what a commit runs: privacy, syntax, shellcheck, the docs
 sh tests/gate.sh full           # every suite for this OS, about 10 minutes; CI runs it per commit
 sh tests/land.sh --passed SHA   # ci.yml passed for that commit: what main and a tag need
-sh tests/land.sh --landed-at SHA   # when it reached main, by GitHub's clock: the rest a patch counts
 ```
 
 The line audition keeps score thresholds and coverage apart. Each model
@@ -3851,43 +3845,28 @@ pushed tag alone runs nothing on anyone's install. A key in that file
 does. The `signed` row of `spark check` names the key's principal on a
 release clone. Update `CREDITS.md` when a pin or a model row changes.
 
-Two kinds of tag come off `main`. A major, `vX.Y`, is a planned piece
-of work, and a person signs it. A patch, `vX.Y.Z`, is reported bugs
-fixed through the patch lane (`AGENTS.md`, "The patch lane"), and a
-machine signs it. `tests/tag.sh` is that machine's rule. It tags
-`origin/main` when the CHANGELOG's top heading has three parts. With
-an S1 or S2 bullet in the section, the turn comes once the fix has
-rested 6 hours on `main`. With S3 and S4 alone, it comes on Sunday. The
-rest gives a person time to see the issue and the commit. It is
-counted from when the commit reached `main` by GitHub's clock, the
-created time of its first `ci.yml` run there (`tests/land.sh
---landed-at`). A date the committer wrote never counts. `--now` is a
-person's word and skips the wait. The tagger keeps its own gates,
-whatever CI said. The tag it patches must itself be a release. It is
-signed by a key the installed spark's `allowed-signers` trusts
-(`~/.spark`, or `SPARK_TAG_SIGNERS`), and named as its object says. A
-tag anyone with a write token could push is no base for a patch. No
-protected path may differ from the tag it patches.
-Each bullet's issue must exist on GitHub, be `approved` and carry the
-bullet's severity. And `ci.yml` must have passed for the exact commit.
+Two kinds of tag come off `main`, and the maintainer approves and signs
+both. A major, `vX.Y`, is a planned piece of work. A patch, `vX.Y.Z`, is
+reported bugs fixed (`AGENTS.md`, "Patches"). It ships as soon as it is
+ready, once `ci.yml` has passed for the exact commit.
 A patch section opens
 only when the top heading is the newest tag. So `main` stays one line
 and every tag sits on it. `tests/patch_test.py` is the fence, in the
 fast gate and in CI. Under a three-part heading, no protected path
 changes. Those are the workflows, the hooks, the keys, `get` and
-`bootstrap.sh`, the landing and tagging scripts, the updater and the
+`bootstrap.sh`, the landing script, the updater and the
 version reader. The engine, voice, model and distro tables, the web
 fonts and the completion files are protected too. A pin or an updater
-change is a major a person tags.
+change is a major.
 `spark help` and the check row count stay as they were. The diff
 outside `tests/` and the CHANGELOG is at most 400 lines, and every
-bullet is `- S<n>: ... (#N)`. The second line of `allowed-signers` is
-the tagging machine's key. Its private half is sealed to that
-machine's hardware and unsealed for a run, never a secret in the cloud.
-Whoever has that machine can sign a release: a known exposure, taken
-by choice. A key change reaches the page's repository too. Its deploy
-pins its own copy of `allowed-signers`, so copy spark's there right
-after the release that adds the key.
+bullet is `- S<n>: ... (#N)`. The second line of `allowed-signers` is a
+second release key, which signed earlier patches. Its private half is
+sealed to one machine's hardware. Whoever has that machine can sign a
+release: a known exposure, taken by choice. A key change reaches the
+page's repository too. Its deploy pins its own copy of
+`allowed-signers`, so copy spark's there right after the release that
+adds the key.
 
 Signing, once per machine: `git config gpg.format ssh` and `git config
 user.signingkey ~/.ssh/id_ed25519.pub`, with the private half beside it
@@ -3916,12 +3895,12 @@ ssh-keygen (openssh). `get` asks for both before it clones.
    must pass in their workflow's latest attempt. If only part of a
    workflow was rerun, rerun all its jobs before tagging. A scheduled
    model run does not count.
-   Tag with `git tag -s vX.Y -m 'spark vX.Y' && git push origin vX.Y`.
-   `tests/tag.sh` tags patches the same way on the machine with the
-   second key. The tag push runs `release.yml`, which checks the
-   proofs without rerunning the tests. It verifies the signature
-   against `allowed-signers` and checks the CHANGELOG heading and
-   `spark ver` at the tag.
+   With the maintainer's approval, tag with
+   `git tag -s vX.Y -m 'spark vX.Y' && git push origin vX.Y`.
+   A patch is tagged the same way. The tag push runs `release.yml`,
+   which checks the proofs without rerunning the tests. It verifies the
+   signature against `allowed-signers` and checks the CHANGELOG
+   heading and `spark ver` at the tag.
    Then it creates the GitHub Release with that CHANGELOG section and
    three assets: `get`, `sbom.cdx.json` and `release-manifest.json`.
    `get` is the one-liner at `releases/latest/download/get`. The

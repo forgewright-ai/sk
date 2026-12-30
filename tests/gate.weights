@@ -28,7 +28,6 @@ policy_test.py	7.7
 phone_test.py	6.8
 uninstall_test.sh	7.6
 selftest	7.2
-tag_test.sh	7.1
 land_test.sh	3.9
 bench_smoke.py	3.1
 patch_test selftest	2.9
