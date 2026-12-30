@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.131.1
+
+- S1: on Fedora, `spark update` and a repeat install refused the spark
+  services, because the distribution's generic user-service timeout
+  drop-in was read as an override. That one file, verified by owner,
+  mode, size and digest, is accepted now; any other drop-in still
+  refuses (#241)
+
 ## v1.131
 
 - spark code moves to AGPL-3.0-only. Previous MIT grants stand. The
