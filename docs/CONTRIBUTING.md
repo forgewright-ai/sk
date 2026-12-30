@@ -3,6 +3,9 @@
 spark is a local AI at the shell prompt, for Linux and macOS. This file
 is the short path to a change that lands.
 
+The principles every forgewright-ai repository shares are one page:
+`https://github.com/forgewright-ai/.github/blob/main/FAMILY.md`.
+
 ## Clone and run the gate
 
 The tests are hermetic: a stub llama-server, a throwaway `HOME` and
@@ -20,7 +23,7 @@ syntax, shellcheck and the docs. The full gate runs in CI, once for
 each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 13, Arch, Void, Fedora and openSUSE Tumbleweed containers. `sh
 tests/gate.sh full` runs the full gate on your own machine, in about
-10 minutes. `AGENTS.md`, "The gate", lists every step.
+10 minutes. `docs/REFERENCE.md`, "The gate", lists every step.
 
 A pull request runs CI for you, and the maintainer approves it. Its text
 is three lines: what, test, run. With push rights, `sh tests/land.sh`
@@ -44,8 +47,8 @@ A change to the prompt line's brief (`persona.MODE_LINE` or its schema)
 needs the same. Run `tests/line_audition.py run` for each OS and put the
 `report` table, before and after, in the pull request. A change to what
 the line knows (the store, the search, the verdict) adds `recall` per
-OS and the 3 arms of `run --arm`. `AGENTS.md`, "The audition", holds
-the bar.
+OS and the 3 arms of `run --arm`. `docs/REFERENCE.md`, "The audition",
+holds the bar.
 
 The audition's held-out questions never change. Never tune a help
 row, a brief or the knowledge on them. A change to the line reports
@@ -163,7 +166,7 @@ piece of work. A patch, `v1.88.1`, is one or more reported bugs fixed.
 The maintainer approves and signs both. A patch opens only when `main`
 holds nothing unreleased. It never adds a command, an option, a key, a
 check row or a help row, and `tests/patch_test.py` refuses one that
-does. `AGENTS.md`, "Patches", has the whole of it.
+does. `docs/REFERENCE.md`, "Patches", has the whole of it.
 
 ## Three ways to contribute without writing code
 
@@ -184,9 +187,10 @@ does. `AGENTS.md`, "Patches", has the whole of it.
 
 ## Code changes
 
-Follow the landing rule in `AGENTS.md`. A feature is not done until it
-is in `spark help`, a `spark <verb>`, a `spark check` row when it is a
-promise, and every doc. CI runs the full gate on your pull request.
+Follow `docs/REFERENCE.md`, "The landing rule". A feature is not done
+until it is in `spark help`, a `spark <verb>`, a `spark check` row when
+it is a promise, and every doc. CI runs the full gate on your pull
+request.
 
 Commit messages: a lowercase title line, and a body that says why, not
 only what. Trailers are optional.

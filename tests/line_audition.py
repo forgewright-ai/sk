@@ -1805,7 +1805,7 @@ def _ms(xs):
     return "-" if m is None else "%d/%d" % (m, p)
 
 
-# the production bar (AGENTS.md, "The audition"): the report says which
+# the production bar (docs/REFERENCE.md, "The audition"): the report says which
 # part of it a group of runs meets
 BAR_PASS = 90            # tools per OS and spark core, in %
 BAR_CMD_MS = 2300        # command ready, median, on the 4B on the box

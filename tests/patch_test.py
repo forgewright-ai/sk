@@ -2,7 +2,7 @@
 """spark tests/patch_test.py -- the limits a patch release keeps.
 
 main holds a patch release when docs/CHANGELOG.md's top heading has three
-parts, `## vX.Y.Z` (docs/REFERENCE.md, Releasing; AGENTS.md, Patches).
+parts, `## vX.Y.Z` (docs/REFERENCE.md, Releasing and Patches).
 Between the tag it patches (`vX.Y` for Z = 1, else `vX.Y.Z-1`) and this
 tree, only a patch's shape may differ:
 

@@ -22,7 +22,7 @@
 #
 # Not part of the gate (it needs a live brain; it skips, exit 0, when none
 # answers). A change to any edit-* brief carries this table's before and
-# after totals in the PR (AGENTS.md). --json appends one record -- the
+# after totals in the PR (docs/REFERENCE.md). --json appends one record -- the
 # model, the briefs' sha256s, the totals -- to STATE_DIR/audition.jsonl,
 # so two briefs are compared by number.
 

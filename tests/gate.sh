@@ -75,8 +75,7 @@ $hit"
     fi
     # .privacy-terms is the one tracked file allowed to contain the words.
     # the diff's own + comes off each line: it is a local-part character,
-    # and a line that is "@AGENTS.md" (CLAUDE.md's import) read as an
-    # address with it
+    # and a line that starts with @ read as an address with it
     added=$(git diff --cached --diff-filter=ACMR -U0 -- . ':(exclude).privacy-terms' \
             | grep '^+' | grep -v '^+++' | sed 's/^+//' || true)
     [ -n "$added" ] || return 0
@@ -226,7 +225,7 @@ ascii() {
     tab=$(printf '\t')
     # Name the required docs, including the cheatsheet. A missing file
     # fails the check even when the glob finds the rest.
-    for f in README.md CLAUDE.md CREDITS.md AGENTS.md LICENSE get \
+    for f in README.md CLAUDE.md CREDITS.md LICENSE get \
              docs/INSTALL.md docs/CHEATSHEET.txt docs/CHANGELOG.md docs/CONTRIBUTING.md docs/REFERENCE.md \
              docs/*.md \
              lib/spark/forge/index.html lib/spark/forge/spark.css lib/spark/forge/spark.js \

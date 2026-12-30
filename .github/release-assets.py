@@ -115,7 +115,7 @@ def check_documentation(groups, hashes):
     # contain new executable examples. The file expressions cover parts.
     expected = {
         "documentation": ("MIT", {"CLAUDE.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
-        "documentation-prose": (PROSE, {"AGENTS.md", "CREDITS.md", "README.md", "docs/CHANGELOG.md"}),
+        "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "docs/CHANGELOG.md"}),
         "documentation-examples": (EXAMPLES, {"docs/INSTALL.md", "docs/REFERENCE.md"}),
     }
     scopes = {

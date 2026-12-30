@@ -1,35 +1,30 @@
-# spark -- what a session loads
+# spark: build and test
 
-@AGENTS.md
+spark is a local AI at the shell prompt, for Linux, macOS and Windows
+through WSL 2. It is Python and shell with no build step: the checkout
+runs as it is.
 
-`docs/REFERENCE.md` is the full reference, 3,100 lines. It does not
-load by itself. Read the section named here before touching its topic,
-and nothing more of it.
+```sh
+git config core.hooksPath .githooks   # once: turns the hooks on
+python3 bin/spark help                # run this checkout
+sh tests/gate.sh fast                 # what a commit runs, in seconds
+sh tests/gate.sh full                 # what GitHub runs, about 7 minutes
+python3 tests/docs_test.py            # one suite alone
+```
 
-- A principle, a word, or what leaves the machine: "Principles".
-- Any change: "The four obligations", then the bullet of "Adding
-  things" that fits. There is one for a doc, a package, a config file,
-  the landing rule, a check row and a chaos scenario. There is one for a
-  prose data file, a route, a shell thing, a grounded contract and a
-  spark app. The last three are the client shape, your own llama-server
-  and a shared engine, then a model.
-- Where a file lives, or a runtime path under the config, state and
-  data directories: "Layout".
-- An interface between parts: "Contracts", by number. 1 is
-  bootstrap.sh and 2 install.sh. 3 is the KEY=value files and every
-  key. 4 is spark line and spark do: the prompt line, the widgets, the
-  sandbox. 5 is spark brain --porcelain. 6 is the widgets' marker and
-  the look file. 7 is spark check. 8 is signing: help, refusals,
-  errors. 9 is the page's HTTP API and its route table. 10 is spark
-  edit, 11 spark read, 12 spark ask, 13 spark drill, 14 spark watch,
-  15 spark do --porcelain, and 16 spark mcp and spark steps.
-- A verb, a switch, a confirm, a progress frame, an exit code: "The
-  grammar".
-- A proof before a claim: "Verifying a claim" and "Host-dependent test
-  fixtures".
-- A release, a tag, a key: "Releasing". The maintainer approves and
-  signs every tag. A patch's limits are in AGENTS.md, "Patches".
-- A thread or a file read into a request: "Context read limits".
+- The hooks and GitHub call `tests/gate.sh`, the one list of tests. A
+  full run has four groups: `sh tests/gate.sh full lint`, `smoke`,
+  `serve` or `rest` runs one.
+- GitHub runs the full gate once for each commit, on Ubuntu and macOS,
+  and the installer in five Linux containers.
+- A test of `bootstrap.sh` or `install.sh` uses a scratch `HOME` and
+  `XDG_*` directories.
+- shellcheck, zsh, bubblewrap and mandoc are what the full gate needs
+  beside python3 and git. A missing shellcheck is skipped with a notice.
+- The code is in `bin/spark` and `lib/spark/`, the shell widgets in
+  `home/.config/spark/`, the tests in `tests/`.
 
-`tests/docs_test.py` holds this file under 200 lines and every section
-it names to the reference.
+`docs/REFERENCE.md` is the full reference and does not load by itself.
+Read the section you need: "Layout", "Contracts", "The grammar",
+"Adding things", "Verifying a claim", "The gate", "The audition",
+"Releasing", "Patches" or "Never".
