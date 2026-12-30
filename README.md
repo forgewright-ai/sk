@@ -58,7 +58,7 @@ Intel graphics with shared memory.
 2. Install spark:
 
    ```sh
-   curl -fsSL https://github.com/forgewright-ai/spark/releases/latest/download/get | sh
+   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
    ```
 
    This is the signed-release installer. It asks setup questions and
@@ -66,7 +66,7 @@ Intel graphics with shared memory.
    To read the script first:
 
    ```sh
-   curl -fsSLO https://github.com/forgewright-ai/spark/releases/latest/download/get
+   curl -fsSLO https://github.com/forgewright-ai/sk/releases/latest/download/get
    sh get
    ```
 
@@ -221,13 +221,13 @@ Tasks:
 ## Bugs
 
 Something does not match what spark promises? Open an issue with the
-steps to reproduce: https://github.com/forgewright-ai/spark/issues.
+steps to reproduce: https://github.com/forgewright-ai/sk/issues.
 GitHub issues are public. Share your version, OS and steps with made-up
 names and paths. Prefer `spark check --report` for status. Review any
 other output and remove private prompts, names, paths, addresses and
 tokens. Never share a login QR screenshot.
 An agent reads it within the hour and answers there. Questions and
-ideas go to https://github.com/forgewright-ai/spark/discussions.
+ideas go to https://github.com/forgewright-ai/sk/discussions.
 
 ## What leaves this machine
 

@@ -1099,9 +1099,17 @@ def patch_lane():
         check("`%s`" % label in lane, "AGENTS.md, The patch lane, names the label `%s`" % label)
     for label in LANE_LABELS[:9]:
         check("`%s`" % label in contrib, "docs/CONTRIBUTING.md explains the label `%s`" % label)
-    for doc in ("README.md", "docs/CONTRIBUTING.md"):
-        text = read(doc)
-        check("github.com/forgewright-ai/spark/issues" in text and "github.com/forgewright-ai/spark/discussions" in text,
+    project = "https://github.com/forgewright-ai/sk"
+    for doc, text in (("README.md", readme), ("docs/INSTALL.md", inst)):
+        links = re.findall(r"https://\S+/releases/latest/download/get\b", text)
+        check(links and set(links) == {project + "/releases/latest/download/get"},
+              "%s downloads get from the canonical repository" % doc)
+    check("git clone " + project + ".git spark\ncd spark\n" in contrib,
+          "the contributor clone and cd use the same directory")
+    check("git clone " + project + ".git ~/.spark\n" in inst,
+          "the developer clone uses the canonical repository")
+    for doc, text in (("README.md", readme), ("docs/CONTRIBUTING.md", contrib)):
+        check(project + "/issues" in text and project + "/discussions" in text,
               "%s points to Issues and to Discussions" % doc)
     m = re.search(r"^weekday=\$\{SPARK_TAG_WEEKDAY:-(\d)\}$", read("tests/tag.sh"), re.M)
     day = {"1": "Monday", "2": "Tuesday", "3": "Wednesday", "4": "Thursday", "5": "Friday", "6": "Saturday", "7": "Sunday"}

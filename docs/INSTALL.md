@@ -44,7 +44,7 @@ Use the signed-release installer in a terminal on the supported
 computer you already use:
 
 ```sh
-curl -fsSL https://github.com/forgewright-ai/spark/releases/latest/download/get | sh
+curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
 ```
 
 It checks the prerequisites and asks before setup changes anything.
@@ -187,13 +187,13 @@ when asked. Open Ubuntu and run Debian's step 3.
 2. Run:
 
    ```sh
-   curl -fsSL https://github.com/forgewright-ai/spark/releases/latest/download/get | sh
+   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
    ```
 
    To read the script first:
 
    ```sh
-   curl -fsSLO https://github.com/forgewright-ai/spark/releases/latest/download/get
+   curl -fsSLO https://github.com/forgewright-ai/sk/releases/latest/download/get
    sh get
    ```
 
@@ -202,7 +202,7 @@ when asked. Open Ubuntu and run Debian's step 3.
    for a normal installation.
 
    ```sh
-   git clone https://github.com/forgewright-ai/spark.git ~/.spark
+   git clone https://github.com/forgewright-ai/sk.git ~/.spark
    ~/.spark/bin/spark setup
    ```
 

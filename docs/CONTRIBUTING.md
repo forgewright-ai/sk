@@ -10,7 +10,7 @@ The tests are hermetic: a stub llama-server, a throwaway `HOME` and
 prove is named as a skip ("Validation boundaries" below).
 
 ```sh
-git clone https://github.com/forgewright-ai/spark.git
+git clone https://github.com/forgewright-ai/sk.git spark
 cd spark
 git config core.hooksPath .githooks
 ```
@@ -214,7 +214,7 @@ machine name or a project name to the tree regardless.
 
 ## Report a bug
 
-Open an issue: https://github.com/forgewright-ai/spark/issues/new/choose.
+Open an issue: https://github.com/forgewright-ai/sk/issues/new/choose.
 The form asks for `spark ver`, your OS, the steps to reproduce, what
 you saw and what you expected. Steps are required. `spark check
 --report` is welcome too. It is statuses only, with no value, no path
@@ -248,7 +248,7 @@ A fixed issue closes when the fix lands on `main`, and a comment names
 the release that carries it.
 
 Questions and ideas go to Discussions:
-https://github.com/forgewright-ai/spark/discussions. A model row has
+https://github.com/forgewright-ai/sk/discussions. A model row has
 its own form.
 
 ## Voice

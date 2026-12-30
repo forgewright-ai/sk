@@ -172,13 +172,27 @@ def judge(root):
         os.makedirs(before)
         archive = subprocess.run(["git", "-C", root, "archive", base], capture_output=True, check=True)
         subprocess.run(["tar", "-x", "-C", before], input=archive.stdout, check=True)
+        # Credits depend on origin. Give both help commands the same
+        # empty repository, synthetic fork and canonical SSH origin.
+        # Keep the caller's Git configuration out and the working tree in.
         env = scratch_env(os.path.join(tmp, "home"))
-        rc0, help0 = help_at(before, env)
-        rc1, help1 = help_at(root, env)
-        if rc0 != 0 or rc1 != 0:
-            findings.append("%s: `spark help` failed (exit %d at %s, %d here)" % (heading, rc0, base, rc1))
-        elif help0 != help1:
-            findings.append("%s: `spark help` differs from %s's: a help row is prompt text, not a patch" % (heading, base))
+        env = {k: v for k, v in env.items() if not k.startswith("GIT_")}
+        env.update(GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_ALLOW_PROTOCOL="")
+        repo = os.path.join(tmp, "credits.git")
+        subprocess.run(["git", "init", "-q", "--bare", "--template=", repo], env=env, check=True)
+        env["GIT_DIR"] = repo
+        for origin in (None, "https://github.com/example/fork.git",
+                       "git@" + "github.com:forgewright-ai/sk.git"):
+            if origin:
+                subprocess.run(["git", "config", "remote.origin.url", origin], env=env, check=True)
+            rc0, help0 = help_at(before, env)
+            rc1, help1 = help_at(root, env)
+            if rc0 != 0 or rc1 != 0:
+                findings.append("%s: `spark help` failed (exit %d at %s, %d here)" % (heading, rc0, base, rc1))
+                break
+            if help0 != help1:
+                findings.append("%s: `spark help` differs from %s's: a help row is prompt text, not a patch" % (heading, base))
+                break
         with open(os.path.join(before, "lib", "spark", "check.py"), encoding="utf-8") as f:
             rows0 = row_count(f.read())
         with open(os.path.join(root, "lib", "spark", "check.py"), encoding="utf-8") as f:
@@ -252,6 +266,15 @@ def selftest():
         g("commit", "-q", "-m", "v9.9.1")
         found = judge(clone)
         ok(found == [], "a lib change with a well-formed bullet passes: %s" % found)
+        # The checkout can be a fork, and the archive has no remote.
+        host = "github.com"
+        for project in ("forgewright-ai/sk", "forgewright-ai/spark", "example/fork"):
+            for prefix in ("https://" + host + "/", "git@" + host + ":"):
+                url = prefix + project + ".git"
+                g("config", "remote.origin.url", url)
+                found = judge(clone)
+                ok(found == [], "same help with origin %s: %s" % (url, found))
+        g("config", "--unset", "remote.origin.url")
         ci = os.path.join(clone, ".github", "workflows", "ci.yml")
         with open(ci, "a", encoding="utf-8") as f:
             f.write("# touched\n")
@@ -267,6 +290,21 @@ def selftest():
         found = judge(clone)
         ok(any("`spark help` differs" in x for x in found), "a help row changed is a finding: %s" % found)
         g("checkout", "--", "bin")
+        with open(fix, encoding="utf-8") as f:
+            cli = f.read()
+        changes = (
+            ("fallback", '("forgewright-ai", "spark")', '("example", "other")'),
+            ("credit", 'return "github.com/%s/%s" % (org, repo)', 'return "github.com/forgewright-ai/spark"'),
+            ("license", "AGPL-3.0-only", "MIT"),
+            ("hyphenated owner", "([^/]+)/(.+?)", r"(\w+)/(.+?)"),
+            ("SSH origin", r"github\.com[:/]", r"github\.com/"),
+        )
+        for label, old, new in changes:
+            with open(fix, "w", encoding="utf-8") as f:
+                f.write(cli.replace(old, new))
+            found = judge(clone)
+            ok(any("`spark help` differs" in x for x in found), "a changed %s is a finding: %s" % (label, found))
+        g("checkout", "--", "lib/spark/cli.py")
         write_log("## v9.9.1", "- the status line read a patch tag as nothing (#7)")
         found = judge(clone)
         ok(any("not '- S<n>: ... (#N)'" in x for x in found), "a bullet without a severity is a finding: %s" % found)

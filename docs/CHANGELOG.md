@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.133
+
+- S4: the guides linked to the old repository address. Install,
+  clone and support links now point to forgewright-ai/sk (#242)
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
 ## v1.132
 
 - MCP finds listed theme and clock actions across more desktop
