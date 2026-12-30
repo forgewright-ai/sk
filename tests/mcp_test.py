@@ -11,12 +11,14 @@ answers to its own requests. The stub engine answers
 /v1/chat/completions with the reply a check sets, and keeps the request
 it was sent, so a check can read the grammar and the brief.
 """
-import json
+import errno
 import io
+import json
 import os
 import pty
 import random
 import re
+import select
 import shutil
 import stat
 import subprocess
@@ -68,6 +70,8 @@ for generated, expected in ((57, "below the 400-token allowance"), (400, "cut at
 STUB = r'''#!/usr/bin/env python3
 import json, os, sys, threading, time
 MODE = sys.argv[1] if len(sys.argv) > 1 else "ok"
+if sys.argv[1:] == ["provide", "system"]:
+    MODE = "recorded"
 LOG = os.path.join(os.environ.get("HOME", "/tmp"), "stub.log")
 def log(s):
     with open(LOG, "a") as f:
@@ -96,6 +100,20 @@ TOOLS = [
 ]
 ROWS = {"title": "stub", "rows": [{"id": "1", "tool": {"name": "close", "arguments": {"name": "term"}}},
                                    {"id": "2", "tool": {"name": "join", "arguments": {"name": "cafe"}, "ask": ["password"]}}]}
+if MODE in ("navigation", "pageerror", "unrelated"):
+    ROWS["rows"] += [
+        {"id": "current", "text": "current", "tool": None, "children": None, "more": []},
+        {"id": "more", "row_kind": "goes", "tool": None, "children": "stub://rows"},
+        {"id": "theme:settings:device", "row_kind": "choice", "sign": "opens", "children": "stub://rows/device"},
+        {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "stub://rows/settings"},
+        {"id": "theme:picture", "sign": "blank", "children": "spark-shell://files/rows",
+         "tool": {"name": "theme_picture", "arguments": {"path": None}}, "pick": {"tool": "theme_picture", "types": ["png"]}},
+        {"sign": "opens", "children": "media+test://library/images/list",
+         "pick": {"tool": "echo", "types": ["png"], "arguments": {"text": "stale"}}},
+        {"id": "level", "children": None, "tool": None, "more": [{"name": "level", "arguments": {"level": 5}}]}]
+if MODE == "recorded":
+    with open(os.path.join(os.environ["HOME"], "rows.json")) as f:
+        TOOLS, pages = json.load(f)
 if MODE == "child":
     import subprocess
     c = subprocess.Popen(["sleep", "60"], stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
@@ -126,15 +144,33 @@ for raw in sys.stdin:
             for t in tools:
                 if t["name"] == "close": t["annotations"] = {"destructiveHint": False}
                 if t["name"] == "level": t["annotations"] = {"readOnlyHint": True}
-        result(i, {"tools": tools})
+        if MODE == "recorded" and tools and tools[0].pop("unfinished", False):
+            result(i, {"tools": tools, "nextCursor": ""})
+        else:
+            result(i, {"tools": tools})
     elif m == "resources/list":
-        result(i, {"resources": [{"uri": "stub://rows", "name": "rows", "mimeType": "application/json"}]})
+        roots = list(pages)[:1] if MODE == "recorded" else ["stub://rows"]
+        result(i, {"resources": [{"uri": uri, "name": "rows", "mimeType": "application/json"} for uri in roots]})
     elif m == "resources/read":
-        result(i, {"contents": [{"uri": "stub://rows", "mimeType": "application/json", "text": "not json" if MODE == "badrows" else json.dumps(ROWS)}]})
+        uri = p["uri"]
+        doc = {"rows": pages[uri]} if MODE == "recorded" else ROWS
+        if uri == "stub://rows/device":
+            out({"jsonrpc": "2.0", "id": i, "error": {"code": -32001 if MODE == "pageerror" else -32002,
+                                                      "message": "not ready" if MODE == "unrelated" else "system appearance unavailable"}})
+            continue
+        if uri == "stub://rows/settings":
+            doc = {"rows": [{"tool": {"name": "echo", "arguments": {"text": "listed"}}},
+                            {"sign": "blank", "children": "spark-shell://files/rows",
+                             "tool": {"name": "theme_wallpaper_picture", "arguments": {"path": ""}},
+                             "pick": {"tool": "theme_wallpaper_picture", "types": ["png", "mp4"]}},
+                            {"sign": "opens", "children": "spark-shell://files/rows",
+                             "pick": {"tool": "theme_reel", "types": ["webp"], "arguments": {"which": "open"}}}]}
+        result(i, {"contents": [{"uri": uri, "mimeType": "application/json", "text": "not json" if MODE == "badrows" else json.dumps(doc)}]})
     elif m == "tools/call":
         n, a = p.get("name"), p.get("arguments") or {}
         tok = (p.get("_meta") or {}).get("progressToken")
-        if n == "echo": text(i, a.get("text", ""))
+        if MODE == "recorded": text(i, "simulated")
+        elif n == "echo": text(i, a.get("text", ""))
         elif n == "level": text(i, "level %s" % a.get("level"))
         elif n == "close": text(i, "closed %s" % a.get("name"))
         elif n == "join": text(i, "joined %s %s" % (a.get("name"), "with a password" if a.get("password") else "open"))
@@ -512,6 +548,284 @@ rc, text = mcp.call_line("stub", "pings", args={}, tty=False)
 check("M9: a server that floods spark with its own requests is closed", rc == 1 and "more than 64 requests" in text, text)
 rc, text = mcp.call_line("stub", "tags", args={}, tty=False)
 check("M7: a result's tag characters never reach the person or the model", rc == 0 and text == "x", repr(text))
+put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes",
+         pin_line("STUB", STUB_PATH, "navigation"))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
+reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
+check("H1: empty optional fields and navigation leave the listed call runnable",
+      rc == 0 and "level 5" in out and reads == ["stub://rows", "stub://rows/device", "stub://rows/settings"],
+      (rc, out, err, reads))
+rc, out, err = spark("mcp", "call", "stub", "level", "level=6")
+check("H1: an extra call beside a null tool still restricts the target",
+      rc == 1 and "names nothing" in out + err
+      and sum(m.get("method") == "tools/call" for m in log_lines()) == 1, (rc, out, err))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "echo", "text=stale")
+check("H1: a page marked goes and opens still limits a tool listed only in its child",
+      rc == 1 and "names nothing" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+rc, out, err = spark("mcp", "call", "stub", "shout")
+check("H1: an unavailable page leaves an unlisted tool blocked and names the page",
+      rc == 1 and "stub://rows/device" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+rc, out, err = spark("mcp", "call", "stub", "echo", "text=listed")
+check("H1: a listed child after an unavailable page still runs", rc == 0 and "listed" in out, (rc, out, err))
+for mode, reason in (("pageerror", "system appearance unavailable"), ("unrelated", "not ready")):
+    put_list('MCP_SERVER_STUB="%s %s"' % (STUB_PATH, mode), "MCP_SERVER_STUB_TRUST=yes",
+             pin_line("STUB", STUB_PATH, mode))
+    open(LOG, "w").close()
+    rc, out, err = spark("mcp", "call", "stub", "level", "level=5")
+    check("H1: matching just the error code or message refuses even a listed action: " + mode,
+          rc == 1 and reason in err and not any(m.get("method") == "tools/call" for m in log_lines()), (rc, out, err))
+put_list('MCP_SERVER_STUB="%s navigation"' % STUB_PATH)
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "level", "level=5", stdin="yes\n")
+check("H2: a listed target on an untrusted server still needs a terminal",
+      rc == 1 and "asks a typed yes" in err and not any(m.get("method") == "tools/call" for m in log_lines()),
+      (rc, out, err))
+
+# Reproduce the recorded page order and the software links on both
+# peers. Only the stub answers, including when given a terminal yes.
+system_root = "spark-shell://system/rows"
+sections = ("check", "updates", "running", "software", "details")
+
+
+def system_row(key, child=None, call=None, **fields):
+    return dict(id="system:" + key, sign="blank", text=key, tool=call, more=[], columns=[], group=None,
+                children=system_root + "/" + child if child else None, **fields)
+
+
+def offer(name, named=False):
+    props = {"name": {"type": "string", "minLength": 1}} if named else {}
+    return {"name": name, "inputSchema": {"type": "object", "properties": props, "required": list(props),
+                                          "additionalProperties": False},
+            "annotations": {"destructiveHint": name in ("system_end", "system_force")}}
+
+
+def replay_call(tool, *words, answer=b"yes\n"):
+    Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+    open(LOG, "w").close()
+    master, tty = pty.openpty()
+    transcript = bytearray()
+    cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "mcp", "call", "stub", tool, *words]
+    try:
+        os.write(master, answer)
+        run = subprocess.Popen(cmd, stdin=tty, stderr=tty, stdout=subprocess.DEVNULL)
+    except BaseException:
+        os.close(master)
+        raise
+    finally:
+        os.close(tty)
+    try:
+        # Drain while the child runs. A diagnostic can fill a small pty
+        # before the child exits. Keep only the start, including the prompt.
+        deadline = time.monotonic() + 10
+        while True:
+            left = deadline - time.monotonic()
+            if left <= 0 or not select.select([master], [], [], left)[0]:
+                raise subprocess.TimeoutExpired(cmd, 10)
+            try:
+                chunk = os.read(master, 8192)
+            except OSError as exc:
+                if exc.errno != errno.EIO:  # Linux signals a closed slave with EIO
+                    raise
+                break
+            if not chunk:
+                break
+            transcript.extend(chunk[:65536 - len(transcript)])
+        run.wait(timeout=max(0, deadline - time.monotonic()))
+    finally:
+        os.close(master)
+        if run.poll() is None:
+            run.kill()
+            run.wait()
+    sent = [m["params"] for m in log_lines() if m.get("method") == "tools/call"]
+    reads = [m["params"]["uri"] for m in log_lines() if m.get("method") == "resources/read"]
+    return run.returncode, bytes(transcript), [(c["name"], c["arguments"]) for c in sent], reads
+
+
+fixture = shutil.copy(STUB_PATH, os.path.join(BIN, "spark-shell"))
+put_list('MCP_SERVER_STUB="%s provide system"' % fixture)
+offers = [offer("system_" + k, k in ("front", "end", "force"))
+          for k in ("check", "measure", "copy_details", "export", "front", "end", "force")]
+pages = {system_root: [system_row("about" if k == "details" else k, k) for k in sections]}
+software = [system_row("software:" + k, "software/" + k, line=k) for k in ("apps", "tools", "parts")]
+export = system_row("export", call={"name": "system_export", "arguments": {}})
+program = system_row("program:editor")
+program["text"] = "editor"
+program["more"] = [{"name": "system_end", "arguments": {"name": "editor"}}]
+pages.update({system_root + "/check": [system_row("row:checking", muted=True)],
+              system_root + "/updates": [system_row("update", call={"name": "system_update", "arguments": {}})],
+              system_root + "/running": [program],
+              system_root + "/software": software + [system_row("gap:1"), export],
+              system_root + "/details": [system_row("copy-details", call={"name": "system_copy_details", "arguments": {}})]})
+rc, prompt, sent, reads = replay_call("system_export")
+check("rows: software links leave the listed export runnable",
+      rc == 0 and sent == [("system_export", {})] and reads == list(pages) and b"type yes" in prompt, (rc, prompt, sent, reads))
+rc, prompt, sent, reads = replay_call("system_copy_details")
+check("rows: refuse a copy that would be lost before touching the clipboard",
+      rc == 1 and b"clipboard" in prompt and b"type yes" not in prompt and not sent and reads == [system_root], prompt)
+for pending in (pages[system_root + "/check"], []):
+    with patch.dict(pages, {system_root + "/check": pending}):
+        rc, prompt, sent, reads = replay_call("system_check")
+        check("rows: unavailable check names the direct command without polling",
+              rc == 1 and not sent and b"type yes" not in prompt and b"spark-shell check" in prompt
+              and reads == [system_root, system_root + "/check"], (prompt, reads))
+for answer in (b"no\n", b"\n", b"\x04"):
+    rc, prompt, sent, reads = replay_call("system_export", answer=answer)
+    check("rows: declining the listed export sends nothing", rc != 0 and b"type yes" in prompt and not sent, prompt)
+for action in ("measure", "front", "end", "force", "update"):
+    args = ["name=editor"] if action in ("front", "end", "force") else []
+    rc, prompt, sent, reads = replay_call("system_" + action, *args)
+    check("rows: absent or unsupported " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
+    if action in ("measure", "end", "force"):
+        route = b"Storage" if action == "measure" else b"System"
+        check("rows: native guidance for " + action, b"Home" in prompt and route in prompt and reads == [system_root], prompt)
+
+# Additional signed source shapes: completed checks, downloads and a
+# window in front. No real program, clipboard or disk is involved.
+pages[system_root + "/check"] = [system_row("passed", "check/passed", line="passed"),
+                                 system_row("check-again", call={"name": "system_check", "arguments": {}})]
+pages[system_root + "/software"].append(system_row("software:downloads", "software/downloads"))
+program["tool"] = {"name": "system_front", "arguments": {"name": "editor"}, "said": "put in front"}
+program["more"].append({"name": "system_force", "arguments": {"name": "editor"}})
+for action, args in (("system_check", {}), ("system_front", {"name": "editor"})):
+    rc, prompt, sent, reads = replay_call(action, *[k + "=" + v for k, v in args.items()])
+    check("rows: exactly one listed " + action,
+          rc == 0 and sent == [(action, args)] and reads == list(pages) and b"type yes" in prompt, (prompt, sent, reads))
+rc, prompt, sent, reads = replay_call("system_check", answer=b"no\n")
+check("rows: decline a ready check", rc == 1 and not sent and b"type yes" in prompt and reads == list(pages), prompt)
+for action in ("front", "end", "force"):
+    rc, prompt, sent, reads = replay_call("system_" + action, "name=" + ("other" if action == "front" else "editor"))
+    check("rows: refuse stale or destructive " + action, rc != 0 and not sent and b"type yes" not in prompt, prompt)
+
+# Reject contradictory, incomplete or unsupported evidence even beside
+# a good target. An invalid later page must undo an earlier match.
+def refuse_system(reason, action="system_export", *words):
+    rc, prompt, sent, reads = replay_call(action, *words)
+    check("rows: refuse " + reason, rc == 1 and not sent and b"type yes" not in prompt
+          and set(reads) <= set(pages), (rc, prompt, sent, reads))
+
+
+for change in ({"tool": export["tool"]}, {"more": [export["tool"]]}, {"ask": ["password"]}, {"sign": "ring"},
+               {"children": "other://rows/apps"}, {"children": system_root + "/software/../apps"},
+               {"children": system_root + "/software/other"}, {"children": system_root + "/software/apps/detail"}):
+    with patch.dict(software[0], change):
+        refuse_system("unexpected software link " + str(change))
+for change in ({"tool": None}, {"muted": True}, {"id": "system:other"},
+               {"tool": dict(export["tool"], ask=["password"])}, {"tool": {"name": "system_export"}},
+               {"tool": dict(export["tool"], arguments={"extra": 1})}):
+    with patch.dict(export, change):
+        refuse_system("unsupported export " + str(change))
+with patch.dict(pages, {system_root + "/software": software, system_root + "/details": [export]}):
+    refuse_system("only target on the wrong page")
+with patch.dict(export, more=[export["tool"]], tool=None):
+    refuse_system("only target in extra actions")
+with patch.dict(program, text="another"):
+    refuse_system("program label mismatch", "system_front", "name=editor")
+with patch.dict(program, id="system:program:another"):
+    refuse_system("program identity mismatch", "system_front", "name=editor")
+with patch.dict(program["tool"], said=1):
+    refuse_system("malformed action label", "system_front", "name=editor")
+with patch.dict(program["tool"], unrecognized=True):
+    refuse_system("unknown action field", "system_front", "name=editor")
+with patch.dict(pages, {system_root + "/running": [program, program]}):
+    refuse_system("duplicate program", "system_front", "name=editor")
+with patch.dict(pages[system_root + "/check"][1]["tool"], ask=["password"]):
+    refuse_system("unexpected check credential", "system_check")
+with patch.dict(pages, {system_root + "/check": [system_row("row:checking", muted=True)] + pages[system_root + "/check"]}):
+    refuse_system("loading and ready together", "system_check")
+with patch.dict(pages, clear=True):
+    refuse_system("missing configured menu", "system_copy_details")
+with patch.dict(pages, {"other://system/rows": []}, clear=True):
+    refuse_system("unexpected configured menu address", "system_end", "name=editor")
+with patch.dict(pages, {system_root: []}):
+    refuse_system("empty configured menu")
+with patch.dict(offers[0], unfinished=True):
+    refuse_system("incomplete tool list")
+with patch.dict(pages[system_root][1], sign="opens"):
+    refuse_system("unexpected section sign")
+with patch.dict(software[0], id="system:software:other"):
+    refuse_system("mismatched software link")
+with patch.dict(software[0], children=system_root + "/software/tools"):
+    refuse_system("mismatched software destination")
+with patch.dict(export, sign="ring"):
+    refuse_system("changed action sign")
+with patch.dict(export, text=" "):
+    refuse_system("blank action label")
+with patch.dict(export, children=system_root + "/software/apps"):
+    refuse_system("action with navigation")
+with patch.dict(pages, {system_root + "/details": [export]}):
+    refuse_system("conflicting action on a later page")
+with patch.dict(pages, {system_root + "/software": [export, export]}):
+    refuse_system("duplicate target without deep links")
+with patch.dict(pages, {system_root: pages[system_root][:-1]}):
+    refuse_system("incomplete menu")
+with patch.dict(pages[system_root][0], id="system:other"):
+    refuse_system("mismatched section")
+with patch.dict(pages, {system_root + "/details": None}):
+    refuse_system("incomplete page")
+with patch.dict(program["tool"], arguments={}):
+    refuse_system("missing program name", "system_front", "name=editor")
+long_target = "x" * 81
+with patch.dict(program, id="system:program:" + long_target, text=long_target), \
+        patch.dict(program["tool"], arguments={"name": long_target}):
+    refuse_system("truncated program name", "system_front", "name=" + long_target)
+with patch.dict(offers[3], annotations={"destructiveHint": True}):
+    refuse_system("changed destructive hint")
+with patch.dict(offers[3], _meta={"spark-shell/person": True}):
+    refuse_system("person-only action")
+offers.append(offer("system_export"))
+refuse_system("ambiguous tool list")
+offers.pop()
+Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+open(LOG, "w").close()
+rc, out, err = spark("mcp", "call", "stub", "system_export", stdin="yes\n")
+check("rows: a pipe cannot authorize export", rc == 1 and "typed yes" in err
+      and not any(m.get("method") == "tools/call" for m in log_lines()), err)
+
+# Neither a tool spelling nor a root address identifies a menu.
+put_list('MCP_SERVER_STUB="%s recorded"' % STUB_PATH)
+for action, argument in (("system_check", "note"), ("system_export", "name"), ("system_copy_details", "note"),
+                         ("system_front", "name"), ("system_measure", "name"), ("system_end", "name"),
+                         ("system_force", "name"), ("other", "name")):
+    declaration = offer(action)
+    declaration["inputSchema"].update(properties={argument: {"type": "string"}}, required=[argument])
+    offers = [declaration]
+    unrelated = {"id": "unrelated", "tool": {"name": action, "arguments": {argument: "listed"}}}
+    for pages in ({}, {"other://system/rows": [unrelated]}):
+        rc, prompt, sent, reads = replay_call(action, argument + "=listed")
+        check("rows: unrelated provider keeps " + action, rc == 0 and b"type yes" in prompt
+              and sent == [(action, {argument: "listed"})] and reads == list(pages), (prompt, sent))
+    rc, prompt, sent, reads = replay_call(action, argument + "=stale")
+    check("rows: unrelated provider still restricts " + action,
+          rc == 1 and not sent and b"type yes" not in prompt and b"names nothing" in prompt, prompt)
+
+with patch.dict(offers[0], unfinished=True):
+    Path(HOME, "rows.json").write_text(json.dumps([offers, pages]))
+    with mcp.start("stub") as srv:
+        offered, dropped = srv.tools()
+        check("rows: an empty cursor is not a dropped tool", len(offered) == 1 and dropped == 0)
+
+# Protected plain and encrypted volume shapes. Only the primary plain
+# action and the extra eject are offered. The dialog alone can approve.
+volume, locked, drive = "fs:" + "1" * 64, "fs:" + "2" * 64, "drive:" + "3" * 64
+eject = {"name": "storage_eject", "arguments": {"name": drive}, "said": "eject"}
+pages = {"spark-shell://storage/rows": [
+    {"id": "storage:mount " + volume, "sign": "blank", "text": "plain", "row_kind": "goes",
+     "tool": {"name": "storage_mount", "arguments": {"name": volume}}, "more": [eject], "children": None},
+    {"id": "storage:unlock " + locked, "sign": "ring", "text": "locked", "row_kind": "does",
+     "tool": {"name": "storage_unlock", "arguments": {"name": locked}, "ask": ["password"]},
+     "more": [eject], "children": None},
+    {"id": "storage:row:system-disk", "sign": "blank", "tool": None, "more": [], "children": system_root + "/space"}]}
+offers = [dict(offer(k, True), _meta={"spark-shell/approval": True}) for k in ("storage_mount", "storage_eject")]
+for action, value in (("storage_mount", volume), ("storage_eject", drive), ("storage_unlock", locked)):
+    rc, prompt, sent, reads = replay_call(action, "name=" + value)
+    reason = b"not a tool" if action == "storage_unlock" else b"native"
+    check("rows: no native approval for " + action,
+          rc != 0 and reason in prompt and not reads and not sent and b"type yes" not in prompt, prompt)
+
 put_list('MCP_SERVER_STUB="%s badrows"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes", pin_line("STUB", STUB_PATH, "badrows"), 'MCP_SERVER_KID="%s child"' % STUB_PATH)
 rc, text = mcp.call_line("stub", "close", args={"name": "term"}, sure=True, tty=False)
 check("H1: a rows resource that does not read refuses the call, never skips the rule",
@@ -595,6 +909,8 @@ class _Srv:
     def read(self, uri):
         if uri not in self.docs:
             raise mcp.Refused("fake: no resource")
+        if isinstance(self.docs[uri], mcp.Refused):
+            raise self.docs[uri]
         return json.dumps(self.docs[uri])
 
 
@@ -1121,6 +1437,119 @@ try:
     check("rows: an unreadable child refuses dispatch", False, "accepted")
 except mcp.Refused:
     check("rows: an unreadable child refuses dispatch", True, "")
+
+
+def row_refusal(server, name="pick", value="ok"):
+    server.tools = lambda: ([mcp.Tool("fake", name, name, rowtool.schema, False, False, True)], 0)
+    try:
+        mcp.prepare(server, name, {"name": value})
+    except mcp.Refused as e:
+        return e.hint
+    return ""
+
+
+for field in ("tool", "children"):
+    hint = row_refusal(_Srv([{field: None}]))
+    check("rows: bare null " + field + " refuses", "invalid target row" in hint, hint)
+
+# A page label cannot mask a broken call or turn a target into navigation.
+page = {"id": "settings", "row_kind": "goes", "sign": "opens", "children": "fake://rows/more"}
+target = {"name": "pick", "arguments": {"name": "ok"}}
+for fields, reason in (({"children": False}, "child target"), ({"children": "other://rows"}, "child target"),
+                       ({"tool": {}}, "invalid target call"), ({"tool": False}, "invalid target call"),
+                       ({"more": None}, "invalid target row"), ({"more": [None]}, "invalid target call"),
+                       ({"tool": target}, "rows do not read"), ({"more": [target]}, "rows do not read")):
+    rowserver.docs["fake://rows"] = {"rows": [dict(page, **fields)]}
+    try:
+        mcp.rows_of(rowserver)
+        check("rows: a page with a bad target refuses", False, fields)
+    except mcp.Refused as e:
+        check("rows: a page with a bad target refuses: " + reason, reason in e.hint, (fields, e.hint))
+
+picker = {"sign": "blank", "children": "spark-shell://files/rows", "pick": {"tool": "pick", "types": ["png"]},
+          "tool": {"name": "pick", "arguments": {}}}
+for fields in ({}, {"children": "other://rows"}, {"sign": "does"}, {"pick": {}}, {"pick": {"tool": "pick", "types": []}},
+               {"tool": target}, {"more": [None]}):
+    hint = row_refusal(_Srv([dict(picker, **fields)]))
+    check("rows: a picker alone cannot authorize its tool",
+          ("incomplete targets" if not fields else "invalid") in hint, (fields, hint))
+for sign in ("blank", "opens"):
+    foreign = dict(picker, sign=sign, children="media+test://library/images/list",
+                   pick=dict(picker["pick"], arguments={"name": "stale"}))
+    choices = _Srv([foreign, {"tool": target}])
+    check("rows: only a listed call beside a foreign picker can run: " + sign,
+          not row_refusal(choices) and "names nothing" in row_refusal(choices, value="stale")
+          and "incomplete targets" in row_refusal(_Srv([foreign]), value="stale")
+          and "incomplete targets" in row_refusal(choices, "other"))
+for child in (None, False, "relative/list", "other:///rows", "other://files/a b", "other://files/../rows",
+              "other://files//rows", "fake://rows", "fake://rows/more"):
+    check("rows: a picker cannot hide a malformed or in-root link",
+          "invalid file picker" in row_refusal(_Srv([dict(picker, id="browse", children=child), {"tool": target}])), child)
+extra = _Srv([dict(picker, more=[target])])
+check("rows: an extra action beside a picker still limits the value",
+      not row_refusal(extra) and "names nothing" in row_refusal(extra, value="stale"))
+
+# The desktop repeats choices in the interface section. Its gallery
+# opens further pages, including the selected theme marked with a dot.
+root = "fake://rows/"
+pages = {root + key: {"rows": []} for key in ("pointers", "animations", "gallery", "wallpapers",
+                                             "settings/type", "settings/interface", "colors", "yours")}
+links = [dict(page, children=uri) for uri in pages]
+pages[root + "settings/interface"]["rows"] = [{"sign": "blank", "children": root + "pointers"}]
+pages[root + "gallery"]["rows"] = [{"sign": "dot", "children": root + "gallery/nord"}]
+desktop = _Srv([{"tool": target}] + links + links[:1], pages)
+check("rows: eight pages and repeated choices fit and the gallery stops at one level",
+      not row_refusal(desktop))
+check("rows: an unread gallery page cannot authorize an unlisted call",
+      "gallery/nord" in row_refusal(desktop, "other"))
+# The online gallery adds a settings page. Device and colors can be
+# unavailable independently. The last page alone lists the choice.
+gallery = root + "settings/gallery"
+device = root + "device"
+colors = root + "colors"
+online = links[:-1] + [dict(page, children=gallery)] + links[-1:]
+admin = online[:4] + [dict(page, children=device)] + online[4:]
+active = dict(pages)
+active[gallery] = {"rows": []}
+active[device] = mcp._ResourceUnavailable("person only", "system appearance unavailable")
+active[root + "yours"] = {"rows": [{"tool": target}]}
+inactive = dict(active)
+inactive[colors] = mcp._ResourceUnavailable("no theme", "nothing at that uri: no theme in use")
+for account, choices in (("standard", online), ("admin", admin)):
+    for theme, docs in (("active", active), ("none", inactive)):
+        server = _Srv(choices, docs)
+        check("rows: online gallery still requires a listed choice: " + account + " " + theme,
+              not row_refusal(server) and "names nothing" in row_refusal(server, value="stale")
+              and "incomplete targets" in row_refusal(server, "other"))
+# A readable login page is a real target list, not an exemption.
+readable = dict(active)
+readable[device] = {"rows": [{"tool": target}]}
+readable[root + "yours"] = {"rows": []}
+login = _Srv(admin, readable)
+check("rows: ten readable pages include the device choice",
+      not row_refusal(login) and "names nothing" in row_refusal(login, value="stale"))
+wrong = dict(active)
+wrong[colors] = active[device]
+check("rows: an unavailable answer on the wrong page refuses", "person only" in row_refusal(_Srv(admin, wrong)))
+
+# Count attempts, including errors, independently of elapsed time and size.
+limit = [dict(page, children=root + str(i)) for i in range(12)]
+full = {link["children"]: {"rows": []} for link in limit}
+full[root + "11"] = {"rows": [{"tool": target}]}
+check("rows: the twelfth child can supply the listed choice", not row_refusal(_Srv(limit, full)))
+past = limit + [dict(page, children=root + "12")]
+check("rows: a thirteenth child refuses before its read", "too many row resources" in row_refusal(_Srv(past, full)))
+past = admin + limit[:3]
+check("rows: unavailable replies count and a thirteenth read refuses even a listed choice",
+      "too many row resources" in row_refusal(_Srv(past, {**inactive, **full})))
+with patch.object(mcp.time, "monotonic", side_effect=[0, 71]):
+    check("rows: a full read must fit inside the original 80 seconds",
+          "deadline" in row_refusal(_Srv(limit, full)))
+large = {link["children"]: {"rows": [], "text": "x" * 240000} for link in limit[:9]}
+check("rows: nine individually valid children over 2 MiB refuse a listed action",
+      "too much row data" in row_refusal(_Srv([{"tool": target}] + limit[:9], large)))
+pages[root + "gallery"]["rows"] = [{"sign": "opens", "children": "other://rows"}]
+check("rows: a nested link to another provider refuses", "child target" in row_refusal(desktop))
 
 REPLY = {}
 SEEN = {}

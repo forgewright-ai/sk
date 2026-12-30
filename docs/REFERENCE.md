@@ -2934,10 +2934,25 @@ and may change freely.
     schema of the desktop's providers. Where it names the tool with its
     required arguments, the call names one of those rows exactly,
     credentials aside (`mcp.rows_gate`). Discovery and dispatch share
-    `mcp.row_documents`: fresh roots and at most eight children, one
-    level below their root URI. A child that cannot be read refuses
-    dispatch too. A rows resource that does not
-    read refuses the call. And a person saw the step: the command line
+    `mcp.row_documents`, which reads fresh roots and one level of
+    children. Up to 12 distinct child reads share 80 seconds and
+    2 MiB of text, with 10 seconds and 256 KiB per read. Unavailable
+    pages count too. Only the navigation errors for a person-only
+    device and no theme in use on colors (`-32002`) can be skipped.
+    Neither reply authorizes a call.
+    Five section links identify the system menu. Their identities and
+    destinations must agree. Deeper lists are display only. Export,
+    front and check again each require one explicit primary action on
+    its own page. A program name must display unchanged. Reading the
+    check page can start a background check. If the action is not
+    ready, spark refuses without polling and names the provider's
+    check command when available. Copy details stays unavailable
+    because the clipboard can be lost when the provider closes.
+    In Home, use Storage > System disk to measure again and System >
+    Processes for end and force. Spark refuses those actions here.
+    Protected storage actions need approval in the native dialog.
+    Incomplete discovery requires an explicit listed match. Other read
+    failures refuse dispatch. A person saw the step on the command line
     they entered, then the typed `yes` where `needs_yes` asks it. With
     nobody at a terminal, a tool that asks the yes is refused. A
     credential (`mcp.CREDENTIAL_WORDS`, or `format: password`) is never
@@ -2980,7 +2995,7 @@ and may change freely.
     arguments take, `server<TAB>tool<TAB>arg<TAB>value<TAB>label`. A
     value is a choice list's words past `mcp.ENUM_INLINE` (4). Or it is
     the argument of a call its rows resource names, or a child below
-    that resource's own URI, `mcp.CHILDREN_MAX` (8) at most. When
+    that resource's own URI, `mcp.CHILDREN_MAX` (12) at most. When
     present, a child must be a nonempty URI below the root. Malformed
     or unsupported child metadata refuses dispatch. The
     reading is resources/list and resources/read, never tools/call. A

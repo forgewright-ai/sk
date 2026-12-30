@@ -149,7 +149,9 @@ PURPOSE_WORDS = 10          # words of a description's first sentence a purpose 
 VALUE_MAX = 80              # characters of one value, or of its label, the values file keeps
 VALUES_MAX = 48             # values one argument keeps: past it, none (the person's words name one)
 ENUM_INLINE = 4             # a choice list this long rides inline, KEY=a|b; a longer one rides as values
-CHILDREN_MAX = 8            # rows resources read below a server's own, at most, for its values
+CHILDREN_MAX = 12           # distinct child reads per traversal, including unavailable pages
+CHILDREN_TIMEOUT = 80       # seconds across child reads, independent of the page count
+CHILDREN_BYTES = 2 * 1024 * 1024    # combined child text before parsing
 SHOW_MAX = 300              # characters of a server's error or refusal shown
 
 USAGE = """spark mcp -- the MCP servers spark may start, and their tools
@@ -184,6 +186,14 @@ class Refused(Exception):
     def __init__(self, hint):
         super().__init__(hint)
         self.hint = hint
+
+
+class _ResourceUnavailable(Refused):
+    """The provider answered a resource read with -32002."""
+
+    def __init__(self, hint, message):
+        super().__init__(hint)
+        self.message = message
 
 
 def scrub(s, keep=""):
@@ -408,11 +418,12 @@ class Tool:
     title, the input schema, and what its annotations mean here (`hints`,
     as said; `read_only` and `destructive`, the spec's defaults where it
     says nothing)."""
-    __slots__ = ("server", "name", "title", "schema", "read_only", "destructive", "trusted", "weak", "purpose")
+    __slots__ = ("server", "name", "title", "schema", "read_only", "destructive", "trusted", "weak", "purpose", "native")
 
     def __init__(self, server, name, title, schema, read_only, destructive, trusted, purpose=""):
         self.server, self.name, self.title, self.schema = server, name, title, schema
         self.read_only, self.destructive, self.trusted = read_only, destructive, trusted
+        self.native = False
         self.weak = ""      # why its flags are not believed, when the pin says they weakened
         self.purpose = purpose      # its description's first words (purpose()), never the description
 
@@ -544,7 +555,12 @@ def tool_of(server, d, trusted):
         return None
     read_only = ann.get("readOnlyHint") is True                 # the spec's default: false
     destructive = not read_only and ann.get("destructiveHint") is not False   # the spec's default: true
-    return Tool(server, name, title, schema, read_only, destructive, trusted, purpose(d.get("description")))
+    tool = Tool(server, name, title, schema, read_only, destructive, trusted, purpose(d.get("description")))
+    meta = d.get("_meta")
+    if isinstance(meta, dict) and (name.startswith("storage_") or name in _SYSTEM_TARGETS
+                                  or name == "system_copy_details"):
+        tool.native = any(k.endswith(("/approval", "/person")) and v is True for k, v in meta.items())
+    return tool
 
 
 def purpose(desc):
@@ -704,7 +720,11 @@ class Server:
                     continue                        # an answer to nothing spark asked
                 if "error" in msg:
                     err = msg.get("error") if isinstance(msg.get("error"), dict) else {}
-                    raise Refused("%s: %s" % (self.name, short(err.get("message") or "an error")))
+                    hint = "%s: %s" % (self.name, short(err.get("message") or "an error"))
+                    if (method == "resources/read" and "result" not in msg and type(err.get("code")) is int
+                            and err["code"] == -32002 and isinstance(err.get("message"), str) and err["message"].strip()):
+                        raise _ResourceUnavailable(hint, err["message"])
+                    raise Refused(hint)
                 res = msg.get("result")
                 if not isinstance(res, dict):
                     raise Refused("%s: %s answered no result" % (self.name, method))
@@ -781,13 +801,16 @@ class Server:
         """[Tool] the server lists now, TOOLS_MAX at most, every page
         within one LIST_TIMEOUT; (tools, dropped)."""
         out, dropped, cursor = [], 0, None
+        self.tools_complete = False
         end = time.monotonic() + LIST_TIMEOUT
         for _ in range(PAGES_MAX):
             left = end - time.monotonic()
             if left <= 0:
                 raise Refused("%s: tools/list took longer than %d s" % (self.name, LIST_TIMEOUT))
             res = self.request("tools/list", {"cursor": cursor} if cursor else {}, left)
-            page_ = res.get("tools") if isinstance(res.get("tools"), list) else []
+            page_ = res.get("tools")
+            if not isinstance(page_, list):
+                break
             for d in page_:
                 t = tool_of(self.name, d, self.trusted)
                 if t is None or len(out) >= TOOLS_MAX or any(o.name == t.name for o in out):
@@ -795,6 +818,9 @@ class Server:
                 else:
                     out.append(t)
             cursor = res.get("nextCursor")
+            if "nextCursor" not in res:
+                self.tools_complete = True
+                break
             if not isinstance(cursor, str) or not cursor:
                 break
         if self.spec.pin is not None:
@@ -1060,57 +1086,258 @@ def digest(schema, args):
     return hashlib.sha256(blob).hexdigest()[:16]
 
 
-def row_documents(srv):
-    """Fresh root rows and their bounded children, shared by discovery
-    and dispatch. Only one level below each root URI is read, once.
-    A listed resource that cannot be checked refuses dispatch; discovery
-    may keep the earlier documents by catching Refused itself."""
+def _row_calls(row):
+    tool = row.get("tool")
+    # The primary tool of a file picker is a template, not a listed call.
+    return ([tool] if tool is not None and "pick" not in row else []) + row.get("more", [])
+
+
+def _file_picker(row, root):
+    # A picker points to an outside list. Never read it or let a picker
+    # mask an in-root page that could contain targets or credential asks.
+    child = row.get("children")
+    if (not isinstance(child, str)
+            or not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://[A-Za-z0-9._~-]+(?:/[A-Za-z0-9._~:-]+)+", child)
+            or any(part in (".", "..") for part in child.split("/"))
+            or child.lower() == root.lower() or child.lower().startswith(root.lower() + "/")):
+        return False
+    pick, tool = row["pick"], row.get("tool")
+    return (row.get("sign") in ("blank", "opens")
+            and isinstance(pick, dict) and isinstance(pick.get("tool"), str) and TOOL_NAME.fullmatch(pick["tool"])
+            and isinstance(pick.get("types"), list) and pick["types"]
+            and all(isinstance(t, str) and t.strip() for t in pick["types"])
+            and isinstance(pick.get("arguments", {}), dict)
+            and (tool is None or (isinstance(tool, dict) and tool.get("name") == pick["tool"]
+                                  and tool.get("arguments") in ({}, {"path": None}, {"path": ""})
+                                  and tool.get("ask", []) == [])))
+
+
+# The same error code also reports unrelated failures, including a
+# provider that is not initialized. Only these page answers are optional.
+_PAGE_ERRORS = {"/device": "system appearance unavailable",
+                "/colors": "nothing at that uri: no theme in use"}
+
+
+# The system menu exposes five sections. Its software lists and passed
+# checks are display-only descendants, never sources of action evidence.
+_SYSTEM_SECTIONS = {"system:check": "check", "system:updates": "updates", "system:running": "running",
+                    "system:software": "software", "system:about": "details"}
+_SYSTEM_TARGETS = {"system_check": ("check", "check-again"), "system_export": ("software", "export"),
+                   "system_front": ("running", "program")}
+
+
+def _system_program(srv):
+    # A direct command can only come from the locally configured launch.
+    argv = getattr(getattr(srv, "spec", None), "argv", ())
+    if isinstance(argv, (list, tuple)) and tuple(argv[1:]) == ("provide", "system"):
+        program = os.path.basename(argv[0])
+        if re.fullmatch(r"[a-z][a-z0-9-]*", program):
+            return program
+    return ""
+
+
+def _system_menu(program, root, rows):
+    """Recognize section identities paired with their own child links.
+    A tool name or a root address alone has no special meaning."""
+    if not re.fullmatch(r"[A-Za-z][A-Za-z0-9+.-]*://system/rows", root):
+        return False
+    expected = {key: root + "/" + section for key, section in _SYSTEM_SECTIONS.items()}
+    sections = {r["id"]: r.get("children") for r in rows if isinstance(r, dict) and isinstance(r.get("id"), str)}
+    # A known launch with a damaged menu must not fall back to schema alone.
+    if root != program + "://system/rows" and not any(sections.get(key) == uri for key, uri in expected.items()):
+        return False
+    if len(rows) != len(expected) or sections != expected or any(r.get("sign") != "blank" for r in rows):
+        raise Refused("incomplete system menu -- not run")
+    return True
+
+
+def _system_offer(srv, tool, dropped):
+    if tool.name == "system_copy_details":
+        raise Refused("cannot keep the details on the clipboard after closing the provider -- not run")
+    if tool.name == "system_measure":
+        raise Refused("measure unavailable here -- use Home > Storage > System disk > Measure again")
+    if tool.name in ("system_end", "system_force"):
+        raise Refused("cannot confirm that action here -- use Home > System > Processes")
+    if tool.name not in _SYSTEM_TARGETS:
+        raise Refused("%s: unsupported system action -- not run" % srv.name)
+    expected = ["name"] if tool.name == "system_front" else []
+    props = tool.schema.get("properties") or {}
+    if (dropped or not getattr(srv, "tools_complete", True) or tool.destructive
+            or required(tool.schema) != expected or list(props) != expected
+            or any(secret(k, p) for k, p in props.items())):
+        raise Refused("%s: incomplete or unsupported system offer -- not run" % srv.name)
+
+
+def _check_unavailable(program):
+    hint = "check again is unavailable -- no call sent"
+    if program:
+        hint += " -- run %s check directly" % program
+    return Refused(hint)
+
+
+def _system_link(row, root, uri):
+    leaf = row["children"].rsplit("/", 1)[-1]
+    if uri == root + "/check" and leaf == "passed":
+        key = "system:passed"
+    elif uri == root + "/software" and leaf in ("apps", "tools", "parts", "downloads"):
+        key = "system:software:" + leaf
+    else:
+        return False
+    return (row["children"] == uri + "/" + leaf and row.get("id") == key
+            and row.get("sign") == "blank" and isinstance(row.get("text"), str) and row["text"].strip()
+            and "tool" in row and row["tool"] is None and row.get("more") == []
+            and row.keys() <= {"id", "sign", "text", "tool", "more", "children", "columns", "line", "group"})
+
+
+def _system_target(root, uri, row, call):
+    """Only an explicit primary action on its own page. Extra program
+    actions cannot be confirmed here. Space is outside this menu."""
+    page, key = _SYSTEM_TARGETS[call["name"]]
+    args = call["arguments"]
+    if call["name"] == "system_front":
+        name = args.get("name")
+        if (not isinstance(name, str) or not name or name != _word(name) or row.get("text") != name
+                or set(args) != {"name"}):
+            return False
+        key += ":" + name
+    elif args:
+        return False
+    return (uri == root + "/" + page and row.get("id") == "system:" + key
+            and row.get("sign") == "blank" and call is row.get("tool") and not call.get("ask")
+            and call.keys() <= {"name", "arguments", "said", "ask"} and isinstance(call.get("said", ""), str)
+            and row.keys() <= {"id", "sign", "text", "tool", "more", "children", "columns", "line", "group",
+                               "wide", "object", "page"} and isinstance(row.get("text"), str) and row["text"].strip())
+
+
+def row_documents(srv, missing=None, tool=None, dropped=0):
+    """Read fresh roots and one level of children. Record unavailable
+    pages for dispatch, which then requires an explicit listed match."""
     bases = [uri for uri, name, _title in srv.resources() if name == "rows"]
-    todo, seen, kids = [(uri, 0) for uri in bases], set(), 0
+    todo, seen, kids = [(uri, uri) for uri in bases], set(), 0
+    required_pages = set(bases)
+    child_bytes = 0
+    if missing is None:
+        missing = []
+    system = False
+    tool_name = tool.name if tool else None
+    program = _system_program(srv)
+    if program and tool_name and tool_name.startswith("system_") and bases != [program + "://system/rows"]:
+        raise Refused("%s: missing or ambiguous system menu -- not run" % srv.name)
     while todo:
-        uri, depth = todo.pop(0)
+        uri, root = todo.pop(0)
+        depth = uri != root
         if uri in seen:
             continue
-        if depth and kids >= CHILDREN_MAX:
-            raise Refused("%s: too many row resources -- not run" % srv.name)
+        if depth:
+            if kids >= CHILDREN_MAX:
+                raise Refused("%s: too many row resources -- not run" % srv.name)
+            # Leave room for a full read inside the shared wait budget.
+            if not kids:
+                last_start = time.monotonic() + CHILDREN_TIMEOUT - READ_TIMEOUT
+            elif time.monotonic() > last_start:
+                raise Refused("%s: row read deadline reached -- not run" % srv.name)
         seen.add(uri)
         kids += depth
         try:
-            doc = json.loads(srv.read(uri))
+            raw = srv.read(uri)
+            if depth:
+                child_bytes += len(raw.encode("utf-8"))
+                if child_bytes > CHILDREN_BYTES:
+                    raise Refused("%s: too much row data -- not run" % srv.name)
+            doc = json.loads(raw)
+        except _ResourceUnavailable as e:
+            if uri in required_pages or _PAGE_ERRORS.get(uri[len(root):]) != e.message:
+                raise
+            missing.append(uri)
+            continue
         except (ValueError, RecursionError):
             doc = None
         if not isinstance(doc, dict) or not isinstance(doc.get("rows"), list):
             raise Refused("%s: its rows do not read, so no step of it is checked -- not run" % srv.name)
+        if not depth and _system_menu(program, root, doc["rows"]):
+            if len(bases) != 1:
+                raise Refused("%s: ambiguous system menu -- not run" % srv.name)
+            system = True
+            if tool:
+                _system_offer(srv, tool, dropped)
+        targets = set()
         for row in doc["rows"]:
             if not isinstance(row, dict) or not isinstance(row.get("more", []), list):
                 raise Refused("%s: invalid target row -- not run" % srv.name)
-            if "children" in row:
-                child = row["children"]
-                if (depth or not isinstance(child, str) or not child.startswith(uri + "/")
-                        or not child[len(uri) + 1:] or any(c.isspace() or not c.isprintable() for c in child)):
+            calls = _row_calls(row)
+            child = row.get("children")
+            # A displayed row can leave either field null. A bare null
+            # target with no row or other action is still malformed.
+            if (child is None and not calls and ("children" in row or "tool" in row)
+                    and not any(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "text"))):
+                raise Refused("%s: invalid target row -- not run" % srv.name)
+            if system and tool_name == "system_check" and uri == root + "/check" and row.get("id") == "system:row:checking":
+                raise _check_unavailable(program)
+            if system and ("pick" in row or (child is not None and (calls or child == uri))):
+                raise Refused("%s: invalid system navigation -- not run" % srv.name)
+            if "pick" in row:
+                if not _file_picker(row, root):
+                    raise Refused("%s: invalid file picker -- not run" % srv.name)
+            elif child is not None:
+                if child == uri and row.get("row_kind") == "goes" and not calls:
+                    continue
+                if (not isinstance(child, str) or not child.startswith(root + "/")
+                        or any(part in ("", ".", "..") for part in child[len(root) + 1:].split("/"))
+                        or any(c.isspace() or not c.isprintable() for c in child)):
                     raise Refused("%s: invalid or unsupported child target -- not run" % srv.name)
-            for call in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+                # A second page is beyond the read limit. A gallery marks
+                # the selected page with a dot instead of an opener.
+                page = not calls and row.get("sign") in ("opens", "dot")
+                if depth and system:
+                    if not _system_link(row, root, uri):
+                        raise Refused("%s: invalid system navigation -- not run" % srv.name)
+                    missing.append(child)
+                elif depth:
+                    # A settings section can repeat its root's choices.
+                    if not calls and child != uri and (child in seen or (child, root) in todo):
+                        continue
+                    if not page:
+                        raise Refused("%s: invalid or unsupported child target -- not run" % srv.name)
+                    missing.append(child)
+                else:
+                    if not page:
+                        required_pages.add(child)
+                    todo.append((child, root))
+            for call in calls:
                 if (not isinstance(call, dict) or not isinstance(call.get("name"), str)
                         or not call["name"].strip() or not isinstance(call.get("arguments"), dict)
                         or not isinstance(call.get("ask", []), list)
                         or not all(isinstance(a, str) and a for a in call.get("ask", []))):
                     raise Refused("%s: invalid target call -- not run" % srv.name)
+                if system and call["name"] == tool_name:
+                    if not _system_target(root, uri, row, call):
+                        raise Refused("%s: invalid system target -- not run" % srv.name)
+                    key = call["arguments"].get("name")
+                    if key in targets:
+                        raise Refused("%s: ambiguous system target -- not run" % srv.name)
+                    targets.add(key)
+        if system and tool and uri == root + "/" + _SYSTEM_TARGETS[tool_name][0] and not targets:
+            if tool_name == "system_check":
+                raise _check_unavailable(program)
+            raise Refused("%s needs an explicit listed target -- not run" % tool_name)
         yield doc
-        if not depth:
-            for row in doc["rows"]:
-                if "children" in row:
-                    todo.append((row["children"], 1))
 
 
-def rows_of(srv):
-    """The calls from fresh roots and children, with their credential asks.
-    No resource means no row restriction. An unreadable one refuses."""
-    out, listed = [], False
-    for doc in row_documents(srv):
+def rows_of(srv, tool=None, dropped=0):
+    """Collect listed calls and credential asks. A missing page cannot
+    give an unlisted tool the usual freedom to run by schema alone."""
+    out, listed, missing, picker = [], False, [], None
+    tool_name = tool.name if tool else None
+    for doc in row_documents(srv, missing, tool, dropped):
         listed = True
         for row in doc["rows"]:
-            for c in ([row["tool"]] if "tool" in row else []) + row.get("more", []):
+            if "pick" in row:
+                picker = row["children"]
+            for c in _row_calls(row):
                 out.append((c["name"], c["arguments"], c.get("ask", [])))
+    unread = missing[0] if missing else picker
+    if unread and not any(name == tool_name for name, _, _ in out):
+        raise Refused("%s: incomplete targets at %s -- not run" % (srv.name, short(unread, 200)))
     return out if listed else None
 
 
@@ -1203,8 +1430,7 @@ def server_values(srv, tools):
         for row in rows:
             if not isinstance(row, dict):
                 continue
-            more = row.get("more") if isinstance(row.get("more"), list) else []
-            for c in [row.get("tool")] + more:
+            for c in _row_calls(row):
                 if not (isinstance(c, dict) and isinstance(c.get("name"), str) and isinstance(c.get("arguments"), dict)):
                     continue
                 ask = c.get("ask") if isinstance(c.get("ask"), list) else []
@@ -1320,16 +1546,18 @@ def prepare(srv, tool_name, args=None, words=None):
     the tool in the list now, the arguments (`words` typed by its schema
     when no `args`) by its schema, the rows. Refused, or ValueError for a
     word that is not KEY=VALUE of this tool."""
-    tools, _dropped = srv.tools()
+    tools, dropped = srv.tools()
     tool = next((t for t in tools if t.name == tool_name), None)
     if tool is None:
         raise Refused("%s is not a tool of %s now -- spark mcp %s lists them" % (short(tool_name, 64), srv.name, srv.name))
+    if tool.native is True:
+        raise Refused("%s needs approval in the native dialog -- not run" % tool.name)
     if args is None:
         args = words_args(tool, words or [])
     why = validate(tool.schema, args, later=asked_later(tool, args))
     if why:
         raise Refused("%s %s: %s" % (srv.name, tool.name, why))
-    why, ask = rows_gate(tool, args, rows_of(srv))
+    why, ask = rows_gate(tool, args, rows_of(srv, tool, dropped))
     if why:
         raise Refused(why)
     return tool, args, ask
