@@ -13085,8 +13085,13 @@ def main():
              "spark do: a done right after a failed step is asked again once, then said with the exit code",
              repr(_users[1:]) + out + err)
         rc, out, err = spark("do", "failfix", stdin="\n\n\n", extra=hook, cwd=work)
-        t.ok(rc == 0 and "done  it worked" in out and "last step exited" not in out,
-             "spark do: the step it proposes after the question works, and the done is plain", out + err)
+        exit_ok = rc == 0
+        done_present = "done  it worked" in out
+        last_step_absent = "last step exited" not in out
+        child_outcome = f"signal={-rc}" if rc < 0 else f"exit={rc}"
+        t.ok(exit_ok and done_present and last_step_absent,
+             "spark do: the step it proposes after the question works, and the done is plain",
+             f"{child_outcome} exit_ok={exit_ok} done_present={done_present} last_step_absent={last_step_absent}")
         rc, out, err = spark("do", "--porcelain", "failstep", stdin="run\n", cwd=work)
         _end = [json.loads(l) for l in out.splitlines() if l.startswith("{")][-1:]
         t.ok(_end and _end[0] == {"ev": "end", "reason": "done", "hint": "failed -- the last step exited 1",
