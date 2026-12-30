@@ -1,12 +1,25 @@
 # Changelog
 
-## v1.131.1
+## v1.132
 
-- S1: on Fedora, `spark update` and a repeat install refused the spark
-  services, because the distribution's generic user-service timeout
-  drop-in was read as an override. That one file, verified by owner,
-  mode, size and digest, is accepted now; any other drop-in still
-  refuses (#241)
+- MCP finds listed theme and clock actions across more desktop
+  menus. Consent and the limits on what an action can change still
+  apply.
+- With spark-shell v0.247 or the earlier v0.246, MCP can export the
+  software list, bring a program to the front or repeat a check
+  when the current page lists that action. Reading the page can
+  start a check. The list can time out and a check may still be
+  loading. Use `spark-shell sbom --json` or `spark-shell check`
+  directly. Copy details remains unavailable through MCP and leaves
+  the clipboard unchanged.
+- On Fedora, repeat setup and repair now accept the verified
+  default timeout for a service managed by spark. Other overrides
+  still stop setup. Older clients can stop before fetching this
+  fix. Keep service settings and verification checks in place.
+  If an update is interrupted, do not delete its lock to retry.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
 
 ## v1.131
 
