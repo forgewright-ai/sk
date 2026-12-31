@@ -1,5 +1,7 @@
-# spark.setup -- a guided first run. Local and remote engines use the
-# same four steps and the same final check. Re-running keeps settings
+# spark.setup -- a guided first run. At a terminal it asks on the screens
+# of wizard.py, in a pipe it prints a row a step, and a dumb or narrow
+# terminal gets plain questions in four steps. Local and remote engines
+# use the same steps and the same final check. Re-running keeps settings
 # already saved unless a flag changes them.
 
 import contextlib
@@ -10,11 +12,12 @@ import subprocess
 import sys
 import tempfile
 
-from . import (HOME, MARK, REPO, SHARE_TOKEN, SHARE_URL, SPARK_ENV, TOKEN_FILE,
+from . import (HOME, IS_MAC, MARK, REPO, SHARE_TOKEN, SHARE_URL, SPARK_ENV, TOKEN_FILE,
                STATE_DIR, config, mem_total_gb, question, say)
 from . import vault
 from . import engine, packages, session, site, wire
 from . import text as textmod
+from . import wizard
 from . import model as modeltab      # `model` is a local name here: the chosen row
 
 SIGN = "%s setup -- set up the name, user, model and voice" % MARK
@@ -26,6 +29,10 @@ USAGE = SIGN + """
   spark setup --engine URL    use your own llama-server at URL
   spark setup --name NAME     this machine's name
   spark setup --user NAME     your name
+  spark setup --lang en|pt|es the language of the screens
+  spark setup --with NAMES    add parts: keys, read-aloud
+  spark setup --without NAMES leave parts out
+  spark setup --quiet         say only what goes wrong
   spark setup --no-serve      set up, but leave the model off
   spark setup --no-demo       skip the first question and the closing hint
 """
@@ -51,7 +58,8 @@ def _valid_name(name):
 
 
 def _parse(args):
-    opts = {"demo": True, "yes": False, "model": None, "name": None, "user": None, "serve": True, "engine": None}
+    opts = {"demo": True, "yes": False, "model": None, "name": None, "user": None, "serve": True, "engine": None,
+            "lang": None, "with": [], "without": [], "quiet": False}
     it = iter(args)
     for a in it:
         if a == "--yes":
@@ -60,7 +68,14 @@ def _parse(args):
             opts["demo"] = False
         elif a == "--no-serve":
             opts["serve"] = False
-        elif a in ("--model", "--name", "--user", "--engine"):
+        elif a == "--quiet":
+            opts["quiet"] = True
+        elif a in ("--with", "--without"):
+            for part in (next(it, None) or "").replace(",", " ").split() or [""]:
+                if part not in wizard.PARTS:
+                    raise Abort("no part named %s -- one of: %s" % (part or "that", " ".join(wizard.PARTS)), 2)
+                opts[a[2:]].append(part)
+        elif a in ("--model", "--name", "--user", "--engine", "--lang"):
             val = next(it, None)
             if val is None or val.startswith("--"):
                 raise Abort("%s needs a value (spark setup -h)" % a, 2)
@@ -68,6 +83,8 @@ def _parse(args):
         else:
             raise Abort("no word %s; spark setup -h lists them" % a, 2)
     # every word is checked here, before the banner and any question
+    if opts["lang"] not in [None] + [code for code, _ in wizard.LANGS]:
+        raise Abort("no language %s -- one of: en pt es" % opts["lang"], 2)
     for flag, label in (("name", "this machine's name"), ("user", "your name")):
         if opts[flag] is not None and not _valid_name(opts[flag]):
             raise Abort("%s: no shell syntax in a value" % label, 2)
@@ -208,9 +225,11 @@ def _packages_pending(plan):
     return ""
 
 
-def _sudo(plan, yes):
-    """sudo once, before bootstrap needs it. Returns the packages still
-    waiting when sudo is not to be had without a terminal."""
+def _sudo(plan, yes, every=False):
+    """sudo once, before bootstrap needs it: for the packages, or with
+    `every` for any step (the screens leave bootstrap no room to ask).
+    Returns the packages still waiting when sudo is not to be had
+    without a terminal."""
     pkgs = _packages_pending(plan)
     steps = []
     for line in plan:
@@ -219,12 +238,15 @@ def _sudo(plan, yes):
             steps.append(m[1])
     if steps:
         say("* sudo is needed for %s" % ", ".join(steps))
-    if not pkgs:
+    if not pkgs and not (every and steps):
         return ""
     try:
         if not yes:
-            say("* packages to install -- %s" % pkgs)
+            if pkgs:
+                say("* packages to install -- %s" % pkgs)
             if subprocess.run(["sudo", "-v"]).returncode != 0:
+                if not pkgs:
+                    raise Abort("no sudo -- nothing set up yet")
                 raise Abort("no sudo -- %s, then spark setup again" % packages.install_line(pkgs.split()))
         elif subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode != 0:
             return pkgs
@@ -260,7 +282,8 @@ def _start(cfg, demo):
 
 def _first_question(cfg):
     """`? how many files are here` through `spark line`, shown as the widget
-    would show it; then the speed the server reported for it."""
+    would show it; then the speed the server reported for it. True when
+    the model answered."""
     say()
     say("? " + QUESTION)
     cmd = [sys.executable, os.path.join(REPO, "bin", "spark"), "line", "--cwd", HOME, "--shell", site.login_shell()]
@@ -276,7 +299,7 @@ def _first_question(cfg):
             p = subprocess.run(cmd, input="? " + QUESTION, capture_output=True, text=True, timeout=300, env=env)
     except subprocess.TimeoutExpired:
         say("! no answer in 300 s -- spark check")
-        return
+        return False
     lines = p.stdout.splitlines()
     head = lines[0] if lines else "error"
     body = lines[1] if len(lines) > 1 else ""
@@ -288,17 +311,18 @@ def _first_question(cfg):
         say("* " + body)
     else:
         say("! " + (body or p.stderr.strip() or "no answer"))
-        return
+        return False
     say()
     t = session.last_turn() or {}
     if t.get("tg_tps"):
         say("* %.1f tok/s on your first question" % t["tg_tps"])
-        return
+        return True
     row = engine.chosen_rows(cfg).get("spark")
     if row:
         speed, kind = engine.speed_of(cfg, row)
         say("* %s%d tok/s on this machine%s" % ("~" if kind == "estimate" else "", speed,
                                               " (a guess)" if kind == "estimate" else ""))
+    return True
 
 
 def _account(user, yes, demo):
@@ -586,7 +610,7 @@ def _join(name, user, opts, yes, voice=False, own="", keys_off=None):
         site.set_keys(_file=SPARK_ENV, _quiet=True, SPARK_API_KEY_FILE=SHARE_TOKEN)
         if opts["demo"]:
             say("ok     join         %s, the shared model" % url)
-    _account(user, yes, opts["demo"])
+    _account(user, yes, opts["demo"] and not opts.get("ui"))
     return _finish(config.load(), opts, voice, remote=True)
 
 
@@ -597,12 +621,90 @@ def _step(n):
     say("* step %d of %d -- %s" % (n, len(STEPS), STEPS[n - 1]))
 
 
-def _finish(cfg, opts, voice, remote=False, local=False):
-    _step(3)
+def _shown(cfg, opts, voice, remote, local):
+    """_finish behind the screens or the rows of wizard.Steps: the same
+    work, the voice before the check, every line kept in the log."""
+    from . import check, progress
+    from . import voice as voicemod
+    ui, waiting = opts["ui"], ""
+    _keep_off(opts, remote)
+    with tempfile.TemporaryDirectory(prefix="spark-setup-") as tmp:
+        with wizard.moving("packages", page=ui.page) if ui.drawn else contextlib.nullcontext():
+            plan = [] if os.environ.get("SPARK_NO_APPLY") else _plan()
+        try:
+            downloads = progress.planned(cfg, plan, tmp)
+        except ValueError as e:
+            raise Abort(str(e)) from e
+        if not remote:
+            waiting = _sudo(plan, not ui.asks, every=ui.asks)
+        ui.begin(downloads, ui.model_said if local or remote else "", voice)
+        rc = site.apply([], settings_saved=True, setup_tmp=tmp, setup_quiet=not opts["demo"], on_stage=ui.go)
+    if rc:
+        return rc
+    if waiting:
+        todo = "still to install: %s -- %s, then sk setup again" % (waiting, packages.install_line(waiting.split()))
+        ui.over("packages", ui.page.w("below") if ui.drawn else todo, bad=True)
+        if ui.drawn:
+            ui.left.append(todo)
+    ui.go("read-aloud" if voice else "check")
+    if voice:
+        gone = {x["name"]: x["size"] for x in voicemod.missing()}
+        total = sum(gone.values())
+        ui.fetching([(total, lambda: total - sum(x["size"] for x in voicemod.missing()) + voicemod.partial())])
+        if _voice(voice):
+            rc = 1
+            ui.over("read-aloud", ui.page.w("below") if ui.drawn else "not set up -- sk voice clear", bad=True)
+            if ui.drawn:
+                ui.left.append(ui.page.w("read-aloud") + ": {sk voice clear}")
+    ui.go("check")
+    ui.ready = True
+    if os.environ.get("SPARK_NO_APPLY") and not opts["demo"]:
+        return rc
+    silent = False
+    if opts["serve"] and (local or remote or cfg.prefer_url):
+        cfg = config.load()
+        up = 0
+        if local and not os.environ.get("SPARK_NO_APPLY") and cfg.service != "auto":
+            up = 1          # serving is off: nothing to ask
+        elif local and not os.environ.get("SPARK_NO_APPLY"):
+            up = _start(cfg, False)
+            if up:
+                ui.ready, rc, silent = False, up, True
+        if not up and opts["demo"]:
+            silent = not _first_question(cfg)
+            ui.speed = int((session.last_turn() or {}).get("tg_tps") or 0) if not silent else 0
+    left = []
+    if not os.environ.get("SPARK_NO_APPLY"):
+        ctx = check.Ctx(fresh=True)
+        rows = check.run_rows(ctx)
+        if not os.environ.get("SPARK_NO_REFRESH"):
+            check.write_snapshot(ctx, rows)
+        # a new terminal has the shell's part, as the last page says, and
+        # no model is what the person chose
+        left = [r.status for r in check.needs_you(rows) if r.value != "no shell has it yet"
+                and not (r.name == "ai" and not (local or remote or cfg.prefer_url))]
+    if silent:
+        ui.over("check", ui.page.w("silent"), bad=True)
+    elif left:
+        ui.over("check", ui.page.w("look", len(left)), bad=check.FAIL in left)
+    else:
+        ui.over("check", ui.page.w("speed", ui.speed) if ui.speed else "")
+    return rc
+
+
+def _keep_off(opts, remote):
+    """--no-serve, saved before apply: the service manager can start both
+    servers while it runs."""
     if not opts["serve"] and not remote:
-        # The manager can start both servers during apply, before _start.
         site.set_keys(_file=SPARK_ENV, _quiet=True, SPARK_SERVICE="none", SPARK_FORGE="off")
         os.environ.update(SPARK_SERVICE="none", SPARK_FORGE="off")
+
+
+def _finish(cfg, opts, voice, remote=False, local=False):
+    if opts.get("ui"):
+        return _shown(cfg, opts, voice, remote, local)
+    _step(3)
+    _keep_off(opts, remote)
     waiting = ""
     with tempfile.TemporaryDirectory(prefix="spark-setup-") as tmp:
         from . import progress
@@ -651,12 +753,138 @@ def _finish(cfg, opts, voice, remote=False, local=False):
     return rc
 
 
+def _offers(cfg, opts, rows):
+    """What the model row goes through, and where it starts: this
+    machine's shared model or the user's own server when one is there,
+    the models that fit, then none. [(choice, what is shown)]; a choice
+    is a name for SITE_AI_MODEL, or `own` or `shared`."""
+    out, url = [], opts["engine"] or ""
+    named = opts["model"] or ("" if url else os.environ.get("SITE_AI_MODEL") or cfg.site_file.get("SITE_AI_MODEL", ""))
+    if named not in ["", "auto", "none"] + [r["name"] for r in rows]:
+        raise Abort("no model named %s -- one of: auto none %s"
+                    % (named, " ".join(r[0] for r in config.auto_rows(config.model_tables()))), 2)
+    if url:
+        return [("own", "own")], 0, url
+    if not named and os.access(SHARE_TOKEN, os.R_OK) and not os.path.exists(TOKEN_FILE):
+        out.append(("shared", "shared"))
+    elif not named and opts["ask"]:
+        url = _own_url(cfg)
+        if url:
+            out.append(("own", "own"))
+    start = 0 if out else None
+    for r in rows:
+        pick = r["role"] == "spark"
+        if not (r["fits"] or pick or r["name"] == named):
+            continue
+        if start is None and (r["name"] == named or pick and named in ("", "auto")):
+            start = len(out)
+        out.append(("auto" if pick and named == "auto" else r["name"], r))
+    out.append(("none", "none"))
+    return out, len(out) - 1 if start is None or named == "none" else start, url
+
+
+def _guided(cfg, opts, yes):
+    """Setup on the screens of wizard.py, or as rows in a pipe. The choices
+    first, all of them written after the person's [ENTER]; then the work,
+    its lines in setup.log."""
+    from . import cli, keys as keysmod
+    from . import voice as voicemod
+    drawn = wizard.able() and not opts["quiet"]
+    page = wizard.Page(wizard.language(opts["lang"]) if drawn else "en")
+    opts["ask"] = drawn and not yes
+    rows = [dict(r, base=config.unverified_builtin(m)) for r, m in zip(modeltab.model_rows(cfg), config.model_tables())]
+    offers, start, url = _offers(cfg, opts, rows)
+    shell = site.login_shell()
+    _, rc_path = site.rc_hook_state(shell)
+    gone = voicemod.missing()
+    can_speak = bool(voicemod.player()) and all(x["url"] for x in gone) and not voicemod.screen_reader()
+    if "read-aloud" in opts["with"] and not can_speak:
+        raise Abort("no sound player, no voice for this machine, or a screen reader is on: leave read-aloud out", 2)
+    speaks = voicemod.mode(cfg) == "clear"
+    keys_set = config.parse_env(keysmod.KEYS_ENV).get("KEYS")
+    want = {"models": [shown for _, shown in offers], "model": start, "rc": _tilde(rc_path) if rc_path else "",
+            "keys": (keys_set != "off" and "keys" not in opts["without"] or "keys" in opts["with"]) if rc_path else None,
+            "voice": (speaks and "read-aloud" not in opts["without"] or "read-aloud" in opts["with"]) if can_speak else None,
+            "voice_mb": voicemod._mb(sum(x["size"] for x in gone)), "root": not IS_MAC,
+            "machine": opts["name"] or cfg.name, "you": opts["user"] or cfg.user}
+    if drawn:
+        cli.banner(page.w("about"), page.w("license"))
+        say()
+        if opts["ask"] and not (opts["lang"] or wizard.pick_language(page)) or opts["ask"] and not wizard.choose(page, want, _valid_name):
+            say(page.w("nothing"))
+            return 0
+    for label, key in (("this machine's name", "machine"), ("your name", "you")):
+        if not _valid_name(want[key]):
+            raise Abort("%s: no shell syntax in a value" % label, 2)
+    notice(shown=True)
+    choice, model = offers[want["model"]]
+    voice = bool(want["voice"]) and not speaks
+    if not drawn and not opts["quiet"]:
+        wizard.rows_before(model, voice)
+    # a person at the keys can type the password; --yes in a pipe never waits for one
+    ui = wizard.Steps(page, drawn, opts["quiet"])
+    ui.asks = drawn and sys.stdin.isatty()
+    ui.model_said = wizard.model_lines(page, model)[0] if page.cols >= 80 or not isinstance(model, dict) \
+        else wizard.model_lines(page, model)[0].rsplit(", ", 1)[0]
+    opts["ui"] = ui
+    # KEYS is written when it changes; unset, the keys are on
+    keys_off = None
+    if want["keys"] is not None and want["keys"] != (keys_set != "off"):
+        keys_off = not want["keys"]
+    log, rc = io.StringIO(), 1
+    fresh = not users_account()
+    path = os.path.join(STATE_DIR, "setup.log")
+    try:
+        with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            if choice in ("own", "shared"):
+                rc = _join(want["machine"], want["you"], dict(opts, yes=True), True, voice, url if choice == "own" else "", keys_off)
+            else:
+                _write(want["machine"], want["you"], choice, keys_off, opts["demo"])
+                if choice != "none":
+                    _account(want["you"], True, False)
+                rc = _finish(config.load(), opts, voice, local=choice != "none")
+    finally:
+        if rc:
+            ui.fail()
+        ui.end()
+        try:
+            os.makedirs(STATE_DIR, mode=0o700, exist_ok=True)
+            vault.write_private(path, log.getvalue().encode())
+        except OSError:
+            pass
+    ui.left[:0] = [line for line in log.getvalue().splitlines() if line.startswith("todo ")]
+    account = fresh and users_account()
+    if not ui.ready:
+        tail = [line for line in log.getvalue().splitlines() if line.strip()][-12:]
+        say("\n" + "\n".join("  " + line for line in tail) if drawn else "\n".join(tail))
+        return rc
+    if drawn:
+        from . import users
+        left = users.legacy_threads()
+        if left:
+            ui.left.append(page.w("old-threads", left))
+        wizard.finish(page, ui, "none" if choice == "none" else model, voice, _tilde(path), account, opts["demo"])
+    else:
+        for line in ui.left:
+            say(line)
+        if opts["demo"] and not opts["quiet"]:
+            wizard.rows_after(choice, account)
+    return rc
+
+
+def users_account():
+    from . import users
+    return bool(users.account()[0])
+
+
 def _run(opts):
     from . import cli
     yes = opts["yes"] or not sys.stdin.isatty()
     cfg = config.load()
     if opts["engine"] is not None:
         _engine_probe(cfg, opts["engine"], opts["demo"])
+    if wizard.able() or not sys.stdout.isatty() or opts["quiet"]:
+        return _guided(cfg, opts, yes)
     if opts["demo"]:
         cli.cmd_ver([])
         say()

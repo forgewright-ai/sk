@@ -334,7 +334,7 @@ class Stub(BaseHTTPRequestHandler):
                 except (BrokenPipeError, ConnectionResetError, OSError):
                     pass
                 return
-            elif "stall" in user:
+            elif re.search(r"\bstall", user):      # the word: a branch named install is no stall
                 # half an answer, then silence past the client's timeout
                 # (a model that hangs, a server restarted under the reply)
                 self.send_response(200)
@@ -1447,7 +1447,7 @@ ok() { printf '%s %s\n' "$1" "$2"; }
         p = subprocess.run([sys.executable, "-B", SPARK, "setup", "--yes"], env=env_for(fresh_home),
                            capture_output=True, text=True, timeout=30)
         saved = fresh_home / ".config" / "spark" / "site.env"
-        t.ok(p.returncode == 0 and "ok     site         SITE_NAME=" in p.stdout and saved.exists()
+        t.ok(p.returncode == 0 and "ok     settings     saved\n" in p.stdout and saved.exists()
              and saved.read_text(encoding="utf-8").startswith("# spark site configuration")
              and "SITE_AI_MODEL=none\n" in saved.read_text(encoding="utf-8")
              and "SITE_AI_BUDGET=60\n" in saved.read_text(encoding="utf-8")
@@ -4975,18 +4975,21 @@ def own_engine_cases(t):
         except OSError:
             senv2 = ""
         t.ok(rc == 0 and "SITE_AI_MODEL=none\n" in site2 and "SITE_PEER_AI_URL=%s\n" % url2 in site2
-             and "SPARK_API_KEY_FILE" not in senv2 and "ok     engine       %s, your own llama-server" % url2 in out
-             and "GB for models" not in out and eng2.poll() is None,
+             and "SPARK_API_KEY_FILE" not in senv2 and "ok     model        your own server, already running\n" in out
+             and eng2.poll() is None,
              "setup --engine URL: the client shape for that server, no model table, no download, the server untouched",
              out + err)
-        t.ok("ok     account      " in out and re.search(r"^\* ok$", out, re.M) and os.path.isdir(home2 + "/.local/state/spark/users"),
-             "setup --engine URL: this machine's own store is made, and the first question is answered", out)
+        slog2 = open(home2 + "/.local/state/spark/setup.log").read()
+        t.ok("ok     check        all is well\n" in out and re.search(r"^\* ok$", slog2, re.M)
+             and "note   account      to sign in from another device: sk user token --new\n" in out
+             and os.path.isdir(home2 + "/.local/state/spark/users"),
+             "setup --engine URL: this machine's own store is made, and the first question is answered", out + slog2)
         open(log2, "w").close()
         rc, out, err = spark("setup", "--engine", url2, "--no-demo", extra=e2)
-        t.ok(rc == 0 and "how many files" not in out and "open a new shell" not in out
-             and "spark awaken" not in out and url2 not in out and not any("completions" in line for line in seen(log2))
-             and re.findall(r"step (\d) of 4", out) == list("1234"),
-             "setup: an engine with --no-demo still gets four steps and no example request")
+        t.ok(rc == 0 and [l.split()[:2] for l in out.splitlines()] == [["note", "license"], ["note", "ai"], ["ok", "packages"],
+                                                                      ["ok", "model"], ["ok", "settings"]]
+             and url2 not in out and not any("completions" in line for line in seen(log2)),
+             "setup: an engine with --no-demo still gets every step and no example request", out)
         # the account's token never reaches the user's server: the kind
         # is recorded by setup itself, and with no record a probe says
         tok2 = re.search(r"^token=(.*)$", open(home2 + "/.local/state/spark/account").read(), re.M).group(1)
@@ -14811,7 +14814,7 @@ def main():
             import pty as _npty
             m, s = _npty.openpty()
             q = subprocess.Popen([sys.executable, SPARK] + list(_nwords), stdin=s, stdout=s, stderr=s,
-                                 env=dict(env, SPARK_VOICE="off", **dict(off, **more)), start_new_session=True)
+                                 env=dict(env, SPARK_VOICE="off", TERM="dumb", **dict(off, **more)), start_new_session=True)
             os.close(s)
             data, end, sent, keyed = b"", time.time() + 60, False, False
             while time.time() < end:
@@ -14874,19 +14877,18 @@ def main():
         os.remove(_noticed)
         os.remove(_site)
         rc, out, err = spark("setup", "--yes", "--no-serve", "--model", "none", extra=dict(off, SPARK_NOTICE_SHOWN="AGPL-3.0-only"))
-        t.ok(rc == 0 and not any(l in out for l in _nsu.NOTICE) and "go on? [no]:" not in out and "GB for models" in out
-             and os.path.exists(_noticed),
-             "setup after get, no terminal: nothing printed for the notice, no question, marked shown", out + err)
         os.remove(_noticed)
         os.remove(_site)
         rc, out, err = spark("setup", "--yes", "--no-serve", "--model", "none", extra=off)
-        t.ok(out.count(_nlines) == 1 and "go on? [no]:" not in out and out.index(_nlines) < out.index("GB for models")
-             and os.path.exists(_noticed),
-             "setup with no terminal: the notice once, no question, marked shown", out)
-        t.ok(re.findall(r"step (\d) of 4", out) == list("1234"),
-             "setup: all four steps in order even without a model")
+        t.ok(out == "note   license      sk: AGPL-3.0-only, no warranty\n"
+             "note   ai           AI can be wrong: read a command before you run it.\n"
+             "ok     packages     installed\nok     settings     saved\nok     check        all is well\n"
+             "next   try          open a new terminal, then: sk model list\n"
+             "next   ask          type ? and what you want; nothing runs until a second Enter\n" and os.path.exists(_noticed),
+             "setup with no terminal: the terms, a row a step, what is next; the notice marked shown", out)
         site_env = open(home + "/.config/spark/site.env").read()
         t.ok(rc == 0 and err == "", "spark setup --yes --no-serve --model none exits 0", out + err)
+        t.ok("SPARK_SERVICE=none\n" in open(home + "/.config/spark/spark.env").read(), "setup --no-serve is saved")
         t.ok(re.search(r"^SITE_NAME=\S", site_env, re.M) and re.search(r"^SITE_USER=\S", site_env, re.M)
              and "SITE_AI_MODEL=none\n" in site_env,
              "setup wrote SITE_NAME, SITE_USER, SITE_AI_MODEL=none", site_env)
@@ -14894,15 +14896,13 @@ def main():
              "setup names no palette and writes none: the machine looks untouched", out)
         rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none", "--theme", "none", extra=off)
         t.ok(rc == 2 and "no word --theme" in out, "setup --theme: no option any more (v1.62), exit 2", out)
-        rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none", extra=off)
-        t.ok(_nsu.NOTICE[0] not in out, "setup a second time with no terminal: the notice stays silent", out)
-        t.ok(out.startswith("sk ") and "\u2588" not in out and "GB for models" in out and "SITE_AI_MODEL=none" in out and "open a new shell" in out
-             and "spark chat" in out,
-             "setup in a pipe printed the version and no logo, the table header, the model line and the closing block", out)
-        t.ok("no model chosen" in out, "setup with none says how to choose later", out)
-        t.ok("skip   account      no model here" in out and "the token, shown once" not in out
-             and "spark user login NAME" in out,
-             "setup with no model mints no account and prints no token (a client never mints)", out)
+        rc, out, err = spark("setup", "--yes", "--quiet", "--model", "none", "--without", "keys,read-aloud", extra=off)
+        t.ok(rc == 0 and out == err == "", "setup --quiet: nothing said when all went well", out + err)
+        t.ok(not re.search("(?m)^ok +account", open(home + "/.local/state/spark/setup.log").read()), "setup with no model mints no account (a client never mints)")
+        for bad, why in ((("--lang", "fr"), "no language fr -- one of: en pt es"), (("--with", "keys,foo"), "no part named foo"),
+                         (("--without",), "no part named that")):
+            rc, out, err = spark("setup", "--yes", *bad, extra=off)
+            t.ok(rc == 2 and why in out + err, "setup %s: refused, exit 2" % " ".join(bad), out + err)
         # a login with a token this machine's store does not hold names the
         # remedy; SPARK_YES=1 answers the remove question (a script's form)
         _xdg5 = {"XDG_STATE_HOME": home + "/.local/state-users"}
@@ -14991,10 +14991,11 @@ def main():
         # a model chosen: the first question goes to the brain (the stub) and
         # is shown as the widget shows it, with the speed the server reported
         rc, out, _ = spark("setup", "--yes", "--model", "qwen3-5-2b", extra=off)
-        t.ok(rc == 0 and "? how many files are here\n* Files over 1G changed this week.\n  find . -type f -size +1G -mtime -7\n" in out,
-             "setup asks the first question and shows the hint above the command", out)
-        t.ok("12.3 tok/s on your first question\n" in out,
-             "setup prints the measured tok/s of that question", out)
+        t.ok(rc == 0 and "ok     model        Qwen3.5 2B, 1.3 GB, by Alibaba\n" in out
+             and "ok     check        all is well, 12 tokens a second\n" in out,
+             "setup asks the first question itself and shows its measured speed", out)
+        t.ok("note   license      Qwen3.5 2B, by Alibaba: Apache-2.0, apache.org/licenses/LICENSE-2.0\n" in out,
+             "setup names the model's owner and license before the download", out)
         t.ok("SITE_AI_MODEL=qwen3-5-2b\n" in open(home + "/.config/spark/site.env").read(),
              "setup --model NAME writes the name", out)
 
@@ -15195,7 +15196,7 @@ def main():
             os.makedirs(home_ + "/.config/spark", exist_ok=True)
             e = dict(env, **off)
             e.update(HOME=home_, XDG_CONFIG_HOME=home_ + "/.config", XDG_STATE_HOME=home_ + "/.local/state",
-                     XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_VOICE="off", SPARK_PORT="9")
+                     XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_VOICE="off", SPARK_PORT="9", TERM="dumb")
             e.update(more or {})
             m, s = _pty.openpty()
             # a session of its own, as a terminal gives a program: a SIGINT at
@@ -15331,6 +15332,52 @@ def main():
         rc, out = setup_tty("n\n", sh6)
         t.ok(rc == 0 and "add the keys?" not in out and not os.path.exists(sh6 + "/.config/spark/keys.env"),
              "setup where the rc file has spark's line: no question, no keys.env", out)
+        # the screens (wizard.py): the language, a part taken off with a
+        # space, then a line a step; q leaves everything as it was
+        def screens(home_, *typed):
+            os.makedirs(home_, exist_ok=True)
+            e = dict(env, **off)
+            e.update(HOME=home_, XDG_CONFIG_HOME=home_ + "/.config", XDG_STATE_HOME=home_ + "/.local/state",
+                     XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_PORT="9", NO_COLOR="1", LANG="C.UTF-8")
+            m, s = _pty.openpty()
+            q = subprocess.Popen([sys.executable, SPARK, "setup", "--model", "none"], stdin=s, stdout=s, stderr=s, env=e,
+                                 start_new_session=True)
+            os.close(s)
+            got, end, typed, seen_ = b"", time.time() + 60, list(typed), 0
+            while time.time() < end:
+                r, _, _ = _select.select([m], [], [], 0.2)
+                if r:
+                    try:
+                        chunk = os.read(m, 65536)
+                    except OSError:
+                        break
+                    if not chunk:
+                        break
+                    got += chunk
+                elif q.poll() is not None:
+                    break
+                if typed and typed[0][0].encode() in got[seen_:]:
+                    seen_ = len(got)
+                    os.write(m, typed.pop(0)[1])
+            try:
+                rc_ = q.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                q.kill()
+                rc_ = None
+            os.close(m)
+            return rc_, re.sub(r"\x1b\[[?0-9;]*[A-Za-z]", "", got.decode("utf-8", "replace")).replace("\r", "")
+        sh7 = os.path.join(home, "setup-screens")
+        rc, out = screens(sh7, ("> English", b"\x1b[B"), ("> Portugu\u00eas (Brasil)", b"\r"), ("> Modelo de IA", b"\x1b[B"),
+                          ("> Teclas do shell", b" "), ("[ ] perguntar", b"\r"))
+        t.ok(rc == 0 and "\u2588" in out and "sk est\u00e1 pronto." in out and "ok  Ajustessalvos" in out and "sk model list" in out
+             and kread(sh7 + "/.config/spark/keys.env") == "KEYS=off\n"
+             and "SITE_AI_MODEL=none\n" in kread(sh7 + "/.config/spark/site.env"),
+             "setup on the screens: Portuguese picked, the keys taken off, every step done, the last page", out[-1500:])
+        sh8 = os.path.join(home, "setup-left")
+        rc, out = screens(sh8, ("> English", b"\r"), ("> AI model", b"q"))
+        t.ok(rc == 0 and out.rstrip().endswith("* nothing changed -- sk setup when you are ready")
+             and not kread(sh8 + "/.config/spark/site.env"),
+             "setup on the screens: q leaves, nothing written", out[-600:])
         sh3 = os.path.join(home, "setup-pipe")
         os.makedirs(sh3 + "/.config/spark")
         rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none",

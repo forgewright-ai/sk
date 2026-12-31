@@ -2247,12 +2247,12 @@ def cmd_ver(args):
     return 0
 
 
-def banner():
+def banner(about="Local AI for your terminal", terms="AGPL-3.0-only, no warranty"):
     """The logo at a terminal, with the name, the version, the license and
     the repo beside it, or below it in a narrow window."""
     # the version is the cached one (lib/spark/version.py): no blocking
     # git call on the common path
-    facts = ["sk " + version.version(), "Local AI for your terminal", "AGPL-3.0-only, no warranty", credits()]
+    facts = ["sk " + version.version(), about, terms, credits()]
     logo = ""
     for path in (os.path.join(CONFIG_DIR, "banner"), os.path.join(REPO, "home", ".config", "spark", "banner")):
         try:

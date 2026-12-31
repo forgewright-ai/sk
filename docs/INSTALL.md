@@ -190,6 +190,12 @@ when asked. Open Ubuntu and run Debian's step 3.
    curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
    ```
 
+   In a script, with no question asked:
+
+   ```sh
+   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh -s -- --yes
+   ```
+
    To read the script first:
 
    ```sh
@@ -206,10 +212,9 @@ when asked. Open Ubuntu and run Debian's step 3.
    ~/.spark/bin/spark setup
    ```
 
-3. When it finishes:
+3. When it finishes, open a new terminal, then:
 
    ```sh
-   exec $SHELL
    spark check
    ```
 
@@ -224,32 +229,44 @@ selected version. Reading older files later may need a connection.
 A mirror without Git filtering can send full history. Existing clones
 keep their history.
 
-`get` shows the installer's terms first. It names the program's terms
-after it selects a release. Older MIT releases keep their terms.
-A model can be wrong. Read a command before you run it.
-At a terminal `spark setup` then asks `* go on? [no]:` before it
-changes anything. Run by itself, `spark setup` shows the notice once,
-then asks. `spark ver --credits` shows the notice again.
+Setup shows the program's terms, and the owner, size and license of the
+model before it downloads anything. A model can be wrong. Read a command
+before you run it. `spark ver --credits` shows the terms again.
 
-Setup shows each step, from `step 1 of 4` to `step 4 of 4`.
-Each question shows what Enter chooses in brackets.
+At a terminal, setup has these screens:
 
-1. Choose the machine's name, your name, the model, the keys and
-   whether to read aloud for low vision. The clear voice starts off.
-   The model marked `*` is the one `auto` picks here.
-2. Save your choices. If you need an account, spark makes one.
-3. Set up spark. On Linux, a package or a system service may need
-   `sudo`. You see the size before each engine, model or voice
-   download, then how much is done and the time left. Each download
-   is checked by sha256. Setup adds a line to your rc file and
-   starts the services. On Void it writes one root service.
-   It asks a test question and prints the speed.
-4. Check the machine. Each item that needs you gets one line.
-   Run the command on that line for details.
+1. The language: English, Portuguese (Brazil) or Spanish.
+2. What to install. The arrows move, the space bar changes a row and
+   Enter installs. Choose the model, the shell keys, reading aloud for
+   low vision, the machine's name and your name. `q` leaves, and nothing
+   changes. The first model shown is your own server or this machine's
+   shared model when one answers, else the one `auto` picks here.
+   Reading aloud starts off, and its row needs a sound player.
+3. The steps, each with its progress. On Linux, a package or a system
+   service may need `sudo`: it asks once, before the first step. Each
+   download is checked by sha256. Setup adds a line to your rc file and
+   starts the services. On Void it writes one root service. Then it asks
+   the model a test question and checks the machine.
+4. What is left for you, what to type first, and the licenses.
 
-For a script, `spark setup --yes --no-demo` takes the defaults and
-skips the test question and closing hint. It keeps the account token
-private. Use `spark user token --new` if you need a new one.
+Everything setup did is in `~/.local/state/spark/setup.log`.
+
+In a pipe or a script, setup asks nothing and prints one row a step.
+These options work there and at a terminal, after `sh -s --` too:
+
+- `--yes` takes the defaults. It never waits for a password in a script.
+- `--lang en|pt|es` names the language of the screens.
+- `--model NAME` names the model, or `none`.
+- `--with` and `--without` take `keys` and `read-aloud`.
+- `--name` and `--user` name the machine and you.
+- `--quiet` says only what goes wrong.
+- `--no-demo` leaves out the test question and the last screen.
+
+If something fails, setup shows the end of its log and exits 1. A
+terminal narrower than 56 columns, or one that cannot draw, gets plain
+questions in four steps. The screens and a script's rows never print
+your account's token. Use `spark user token --new` to sign in from
+another device.
 
 You can run `spark setup` again at any time. `spark setup -h` lists its
 options.

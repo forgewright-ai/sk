@@ -148,7 +148,7 @@ THE PAGE (open the address spark serve --login prints)
 
 THE MACHINE
   spark setup [--yes]             name, user, model and voice
-  spark setup --yes --no-demo     skip questions and the closing hint
+  spark setup --yes --quiet       no questions, only what goes wrong
   spark setup --engine URL        set up with your own llama-server
   spark check                     show issues and totals
                                   engine settings come from spark's own engine

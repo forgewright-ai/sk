@@ -72,7 +72,7 @@ the model and the server
 """ % MARK
 
 USAGE_MACHINE = """the machine
- spark setup [--no-demo]      set up in four steps (-h)
+ spark setup [--yes]          choose, install and check (-h)
  spark check                  is spark ok: every check runs. --all shows all
  spark update [--dry-run]     update and verify server settings
  spark uninstall [--purge]    remove spark from this machine (asks first)

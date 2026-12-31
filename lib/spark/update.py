@@ -16,7 +16,9 @@
 # three, saying which newer ones it passed over and why -- a bad tag is
 # skipped, never a freeze.
 
+import contextlib
 import fcntl
+import io
 import os
 import re
 import shutil
@@ -26,7 +28,7 @@ import tempfile
 import textwrap
 
 from . import MARK, REPO, STATE_DIR, run, say, state_dir
-from . import vault
+from . import vault, wizard
 from .text import scrub
 from .text import pulse as _pulse   # the fetch, the pull, the move
 
@@ -177,9 +179,18 @@ def _style(code, s):
 def _row(word, name, text):
     """One step: a line for the eye at a terminal, bootstrap's shape in a pipe."""
     if sys.stdout.isatty():
-        say("  %s%s%s%s" % (_style("33" if word == "todo" else "32", word), " " * max(2, 4 - len(word)), name.capitalize().ljust(18), text))
+        mark = _style("33", "! ") if word == "todo" else _style("32", word)
+        say("  %s  %s%s" % (mark, name.capitalize().ljust(19), text))
     else:
         say("%-6s %-12s %s" % (word, name, text))
+
+
+def _bar(name, downloads=()):
+    """The step's line moving at a terminal while it runs, gone after: its
+    row takes the place. Elsewhere today's pulse."""
+    if not wizard.able():
+        return _pulse()
+    return wizard.moving(name, downloads)
 
 
 NEWS_MAX = 10
@@ -268,7 +279,7 @@ def _checked():
     if os.environ.get("SPARK_NO_REFRESH"):
         return
     try:
-        with _pulse():
+        with _bar("check"):
             p = subprocess.run([sys.executable, os.path.join(REPO, "bin", "spark"), "check", "--porcelain", "--fresh"],
                                stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
     except (OSError, subprocess.TimeoutExpired):
@@ -363,11 +374,32 @@ def _pending():
     return 1
 
 
-def _converge():
-    """bootstrap.sh over the tree. At a terminal it owns the screen (a
-    sudo prompt, curl's bar), so no pulse draws over it; captured, it is
-    silent, and the pulse shows the wait."""
-    from . import site
+def _converge(moved):
+    """bootstrap.sh over the tree, under the step's moving line: sudo is
+    asked before it, a download fills it. A plain terminal is bootstrap's
+    own (a sudo prompt, curl's bar); captured, the pulse shows the wait.
+    After a move the setup row stands for what went well."""
+    from . import config, progress, setup, site
+    if wizard.able() and not os.environ.get("SPARK_NO_APPLY"):
+        said = io.StringIO()
+        with tempfile.TemporaryDirectory(prefix="spark-update-") as tmp:
+            try:
+                with _bar("setup"):
+                    plan = setup._plan()
+                setup._sudo(plan, False, every=True)
+                downloads = progress.planned(config.load(), plan, tmp)
+            except (setup.Abort, ValueError) as exc:
+                say("! %s" % exc)
+                return 1
+            rc = 1
+            try:
+                with _bar("setup", downloads), contextlib.redirect_stdout(said):
+                    rc = site.apply((), setup_tmp=tmp, updating=True)
+            finally:
+                for line in said.getvalue().splitlines():
+                    if rc or not moved or line.strip() and not re.match(r"ok |\d+ changed$|Nothing to do$", line):
+                        say(line)
+            return rc
     if sys.stdout.isatty():
         return site.apply((), stream=True, updating=True)
     with _pulse():
@@ -509,7 +541,7 @@ def _finish(moved):
             for unit in ("serve", "forge"):
                 if engine.unit_state(cfg, unit)[0] == "run":
                     expected.add(unit)
-        if _converge():
+        if _converge(moved):
             return _pending()
         cfg = config.load()
         _voice_pins(cfg)
@@ -603,7 +635,7 @@ def cmd_update(args):
 def _release(repo, lock, origin=None):
     dry = origin is not None
     moved = False
-    with _pulse():
+    with _bar("release"):
         if dry:
             # Keep credentials out of argv. A relative origin is relative
             # to the installed checkout, even for this temporary fetch.
@@ -685,7 +717,7 @@ def _release(repo, lock, origin=None):
                 _row("would", "release", "%s, %s" % (newest[1:], signed))
                 _news(at.strip(), newest, repo)
             else:
-                with _pulse():
+                with _bar("release"):
                     rc, _ = _git(["checkout", "-q", "--detach", newest])
                 if rc != 0:
                     say("%s update -- could not move to %s (git checkout failed)" % (MARK, newest))

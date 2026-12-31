@@ -2102,7 +2102,8 @@ def main():
                 extra = dict(XDG_CONFIG_HOME=lab, XDG_STATE_HOME=lab + "/state")
                 for command in (("model", "lab-copy"), ("setup", "--yes", "--no-serve", "--no-demo", "--model", "lab-copy")):
                     rc, out, err = spark(*command, extra=extra)
-                    ok(rc == 0 and "lab-copy licence: LabUse https://example.org/terms" in out
+                    said = "lab-copy licence: LabUse https://example.org/terms" if command[0] == "model" else "lab-copy: LabUse, example.org/terms"
+                    ok(rc == 0 and said in out
                        and "Ask before copying" in out, "mirror: " + command[0] + " shows local terms on selection", err[:200])
             # the table follows site.env as it is NOW: `spark model NAME` restarts
             # spark-serve, not the forge, and the forge used to answer from the

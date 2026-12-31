@@ -337,6 +337,8 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 chaos (spark check --chaos: the rehearsed failures on a throwaway
                 machine; a llama-server with a mood, as a real process)
                 setup (spark setup: the guided first run)
+                wizard (setup's screens in three languages, a line for each
+                step, and its rows in a pipe)
                 progress (first-run downloads, size and time left)
                 keys (spark keys: the keys the widgets add to the shell --
                 the list, what each replaced, a key moved through keys.env,
@@ -684,15 +686,17 @@ State is `~/.local/state/spark/`, 0700:
   prompt empties it, and the next question and the shell's exit remove
   it.
 - `notice-shown` holds the program license identifier. An older empty
-  marker triggers one notice on transition. `get` prints the installer's
-  terms and the model warning before cloning. It reads the selected
-  commit's program terms after checkout. `spark setup` prints its terms
-  after the banner, before its first question and before any write. At
-  a terminal without `--yes` it asks `* go on? [no]: ` once
+  marker triggers one notice on transition. The screens of `spark
+  setup` and its rows in a pipe carry the terms and the warning, so
+  both write the marker. `get` prints them itself with `--clone-only`,
+  and before the setup of a release older than the screens. In a dumb or
+  narrow terminal, `spark setup` prints its terms after the banner,
+  before its first question and before any write. Without `--yes` it
+  asks `* go on? [no]: ` once
   (`question()`). A no prints `* nothing changed` and ends setup, exit
   0, with no marker. With no terminal, `--yes` or `SPARK_YES=1` it
   prints the lines, asks nothing and goes on. Either way the marker is
-  written, and a later setup says nothing. `get` runs setup with
+  written, and a later setup says nothing. `get` runs such a setup with
   `SPARK_NOTICE_SHOWN=AGPL-3.0-only` in the environment. This internal
   value tells setup that the current terms were shown a moment ago.
   Setup asks only the question, or nothing where it would not ask.
@@ -3109,17 +3113,26 @@ and may change freely.
 
 ## The first run
 
-`spark setup` has four steps. Choose settings, save them, set up spark,
-then check this machine. The same steps apply with your own engine.
-Each starts with `* step N of 4`. The dry run names pending engine and
-model downloads. The release sizes and model and voice tables give
-the totals before transfer. Progress uses the partial file's size
-and elapsed time. A failed download gets no completion line.
+`setup._run` takes one of two ways. `setup._guided` is the screens of
+`wizard.py`. A terminal of 56 columns or more gets them drawn, a pipe
+gets rows, and `--quiet` says only what went wrong. A dumb or narrow
+terminal gets questions in four steps, each starting with `* step N of
+4`. Both write nothing before the last answer, and the same steps apply
+with your own engine.
 
-The last step prints one plain line for each warning or failure.
-Healthy and unavailable items stay silent. The command on each line
-opens the full check for that item. The usual `spark check` report
-keeps its totals.
+On the screens, `wizard.Steps` draws a line for each step from a thread
+of its own. The work under it prints to `setup.log` (0600), never to the
+terminal. With `SPARK_STAGES=1`, `bootstrap.sh` says which part it is in
+with `stage NAME` lines. The dry run names pending engine and model
+downloads. The release sizes and model and voice tables give the totals
+before transfer. Progress uses the partial file's size and elapsed time.
+sudo is asked once, before the first line is drawn. `spark update` draws
+its three steps with the same line.
+
+The check step counts the warnings and failures `spark check` lists.
+In the four-step questions it prints one plain line for each. The
+command on each line opens the full check for that item. The usual
+`spark check` report keeps its totals.
 
 `spark setup --yes --no-demo` takes defaults without a terminal.
 `--no-demo` skips the example question, its speed and the closing

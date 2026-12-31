@@ -28,7 +28,12 @@
 # spark get -- the one-liner: clone spark to ~/.spark, then spark setup.
 #
 #   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
+#   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh -s -- --yes
 #   sh get [--clone-only]          the same from a file you read first
+#
+# The other options go to setup as they are: --yes, --quiet, --lang,
+# --with, --without, --model, --name, --user, --engine, --no-serve and
+# --no-demo. An unknown one is refused before anything is fetched.
 #
 # SPARK_HOME is where the clone goes (default ~/.spark); SPARK_URL where it
 # comes from (default the public https URL); SPARK_REF checks out a ref
@@ -101,6 +106,17 @@ pick() {
     [ "$n_skipped" -le 3 ] || skipped="$skipped and $((n_skipped - 3)) more"
 }
 
+# The installer and the selected checkout can have different terms.
+terms() {
+    printf 'spark get -- installs spark in %s (no sudo)\n' "$1"
+    printf '%s\n' \
+        '* installer is AGPL-3.0-only with no warranty' \
+        '* a model can be wrong -- read a command before you run it'
+}
+
+# cloned TEXT: the clone's row, unless setup's screens or --quiet follow
+cloned() { [ "$say_clone" = 0 ] || printf 'ok     clone        %s\n' "$1"; }
+
 checkout_release() {
     release_git "$1" checkout -q --detach "$found_commit" \
         && [ "$(release_git "$1" rev-parse --verify HEAD)" = "$found_commit" ]
@@ -112,19 +128,22 @@ main() {
     while [ "$dir" != / ] && [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done
     url=${SPARK_URL:-https://github.com/forgewright-ai/sk.git}
     ref=${SPARK_REF:-}
-    clone_only=0
+    clone_only=0 value='' say_clone=1
     for a in "$@"; do
+        if [ -n "$value" ]; then value=''; continue; fi
         case $a in
             --clone-only) clone_only=1 ;;
-            *) refuse "no option $a (only --clone-only)" ;;
+            --quiet) say_clone=0 ;;
+            --yes|--no-serve|--no-demo) ;;
+            --lang|--with|--without|--model|--name|--user|--engine) value=$a ;;
+            *) refuse "no option $a (--clone-only, or one of setup's: --yes --quiet --lang --with --without --model --name --user --engine --no-serve --no-demo)" ;;
         esac
     done
+    [ -z "$value" ] || refuse "$value needs a value"
+    if [ "$clone_only" = 1 ]; then say_clone=1; elif [ -t 1 ]; then say_clone=0; fi
     case $dir in "$HOME"/*) show="~${dir#"$HOME"}" ;; *) show=$dir ;; esac
-    printf 'spark get -- installs spark in %s (no sudo)\n' "$show"
-    # The installer and the selected checkout can have different terms.
-    printf '%s\n' \
-        '* installer is AGPL-3.0-only with no warranty' \
-        '* a model can be wrong -- read a command before you run it'
+    # setup says the terms and the warning itself; alone, this script does
+    if [ "$clone_only" = 1 ]; then terms "$show"; fi
 
     os=$(uname -s)
     case $os in
@@ -188,22 +207,22 @@ main() {
         if git -C "$dir" symbolic-ref -q HEAD >/dev/null 2>&1; then
             notice "the existing branch checkout is not release-verified"
             git -C "$dir" pull -q --ff-only || refuse "git pull --ff-only failed in $show -- git -C $show status says why"
-            printf 'ok     clone        %s is spark already: pulled\n' "$show"
+            cloned "$show is spark already: pulled"
         else
             cur=$(git -C "$dir" describe --tags --exact-match 2>/dev/null) || cur=""
             if [ -z "$(git -C "$dir" tag -l 'v[0-9]*')" ]; then
                 notice "the existing checkout has no release tags and is not release-verified"
-                printf 'ok     clone        %s is spark already: at %s\n' "$show" "${cur:-no tag}"
+                cloned "$show is spark already: at ${cur:-no tag}"
             else
                 # an update: the clone's own allowed-signers, forward only
                 pick "$dir" allowed-signers forward
                 [ -z "$skipped" ] || printf '!      clone        skipped %s\n' "$skipped"
                 [ -n "$found" ] || refuse "no signed release ahead of $show: refused -- it stays at ${cur:-an untagged commit}"
                 if [ "$found_commit" = "$(release_git "$dir" rev-parse HEAD)" ]; then
-                    printf 'ok     clone        %s is spark already: at %s\n' "$show" "$found"
+                    cloned "$show is spark already: at $found"
                 else
                     checkout_release "$dir" || refuse "git checkout --detach $found failed in $show"
-                    printf 'ok     clone        %s is spark already: moved to %s\n' "$show" "$found"
+                    cloned "$show is spark already: moved to $found"
                 fi
             fi
         fi
@@ -223,9 +242,9 @@ main() {
         mkdir -m 700 -- "$checkout" || refuse "cannot stage the clone beside $show"
         # Fetch history for signature and ancestry checks, but leave old
         # file contents upstream. Checkout fetches the selected release.
-        set --
-        [ -n "$ref" ] || set -- --filter=blob:none
-        git clone -q --no-checkout "$@" -- "$url" "$checkout" || refuse "git clone failed -- is $url reachable?"
+        filter=''
+        [ -n "$ref" ] || filter=--filter=blob:none
+        git clone -q --no-checkout ${filter:+"$filter"} -- "$url" "$checkout" || refuse "git clone failed -- is $url reachable?"
         if [ -n "$ref" ]; then
             notice "SPARK_REF=$ref -- the developer checkout is not verified"
             git -C "$checkout" checkout -q "$ref" || refuse "git checkout $ref failed in $show"
@@ -252,8 +271,17 @@ main() {
             || refuse "cannot install at $show -- move it or set SPARK_HOME"
         rm -rf -- "$stage"
         trap - EXIT HUP INT TERM
-        printf 'ok     clone        %s at %s\n' "$show" "$found"
+        cloned "$show at $found"
     fi
+    if [ "$clone_only" = 0 ] && [ -e "$dir/lib/spark/wizard.py" ]; then
+        # under `curl | sh` stdin is this script: the screens read the terminal
+        if [ -t 1 ] && [ -c /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
+            exec "$dir/bin/spark" setup "$@" < /dev/tty
+        fi
+        exec "$dir/bin/spark" setup "$@" < /dev/null
+    fi
+    # an older release, whose setup leaves the terms to this script
+    [ "$clone_only" = 1 ] || terms "$show"
     # Read the selected commit, including on a historical install. Do
     # not suppress setup's own notice if the program terms are unknown.
     SPARK_NOTICE_SHOWN=
@@ -276,9 +304,9 @@ main() {
     export SPARK_NOTICE_SHOWN
     # under `curl | sh` stdin is this script: the questions read the terminal
     if [ -t 1 ] && [ -c /dev/tty ] && (: < /dev/tty) 2>/dev/null; then
-        exec "$dir/bin/spark" setup < /dev/tty
+        exec "$dir/bin/spark" setup "$@" < /dev/tty
     fi
-    exec "$dir/bin/spark" setup
+    exec "$dir/bin/spark" setup "$@"
 }
 
 main "$@"

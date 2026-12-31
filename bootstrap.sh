@@ -274,6 +274,7 @@ sudo_upfront() {
     fi
 }
 section() { if loud; then printf '\n== %s\n' "$1"; fi; }
+stage() { [ "${SPARK_STAGES:-}" != 1 ] || echo "stage $1"; }   # setup draws a line for each
 sha_ok() {   # sha_ok FILE SHA
     if [ "$OS" = Darwin ]; then shasum -a 256 "$1" | awk '{print $1}' | grep -qxF "$2"
     else sha256sum "$1" | awk '{print $1}' | grep -qxF "$2"; fi
@@ -443,6 +444,7 @@ pkg_install() {   # pkg_install NAME... -- as root, the manager's own way
     esac
 }
 section packages
+stage packages
 if [ "$client" = 1 ]; then
     skip packages "a client: nothing to install"
 elif [ "$OS" = Darwin ]; then
@@ -500,6 +502,7 @@ fi
 
 # ============================================================== 4. pinned
 section pinned
+stage model
 # llama.cpp engine: the pinned release tarball on both OSes (the AI layer,
 # always). A build of your own in SPARK_ENGINE_DIR wins; the tarball is
 # never fetched over it. The extracted dir carries a one-line `flavour`
@@ -586,6 +589,7 @@ done
 
 # =============================================================== 5. token
 section token
+stage settings
 tok=$LOCAL_TOKEN_FILE
 if [ -s "$tok" ]; then
     ok token "$tok"

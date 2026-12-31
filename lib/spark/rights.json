@@ -299,6 +299,7 @@
         "lib/spark/voice.py",
         "lib/spark/watch.py",
         "lib/spark/wire.py",
+        "lib/spark/wizard.py",
         "lib/spark/words.py",
         "models.env",
         "site.env.example",

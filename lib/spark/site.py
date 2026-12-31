@@ -14,6 +14,7 @@ import re
 import stat
 import subprocess
 import sys
+import tempfile
 import time
 from contextlib import contextmanager
 from urllib.parse import urlsplit
@@ -202,7 +203,22 @@ def _package_failure(stderr):
 SAID = re.compile(r"skip +(migration|sk|fsk) ")     # skip rows a person needs whatever they changed
 
 
-def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_quiet=False, updating=False):
+def _staged(cmd, env, on_stage):
+    """subprocess.run of bootstrap.sh, its `stage NAME` lines heard as
+    they come and left out of what it said."""
+    said = []
+    with tempfile.TemporaryFile("w+") as err:
+        with subprocess.Popen(cmd, stdout=subprocess.PIPE, stderr=err, text=True, env=dict(env, SPARK_STAGES="1")) as p:
+            for line in p.stdout:
+                if line.startswith("stage "):
+                    on_stage(line.split()[1])
+                else:
+                    said.append(line)
+        err.seek(0)
+        return subprocess.CompletedProcess(cmd, p.returncode, "".join(said), err.read())
+
+
+def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_quiet=False, updating=False, on_stage=None):
     """Run bootstrap.sh and show the rows that matter for this change.
     stream=True at a terminal hands bootstrap the terminal unfiltered, so
     a model download shows curl's progress bar live; captured output (a
@@ -210,6 +226,7 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
     every row that is not ok (the non-stream branch): a caller that does
     not know which rows changed, like `spark update`, wants everything
     bootstrap did.
+    on_stage hears each part bootstrap starts: packages, model, settings.
     SPARK_NO_APPLY=1 (tests) writes the key only. Set settings_saved only
     after publishing the requested settings."""
     if os.environ.get("SPARK_NO_APPLY"):
@@ -221,7 +238,8 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
         if setup_tmp:
             # Setup watches this private scratch directory and runs the
             # check itself once its server and voice are ready.
-            p = subprocess.run(cmd, capture_output=True, text=True, env=dict(os.environ, TMPDIR=setup_tmp))
+            env = dict(os.environ, TMPDIR=setup_tmp, **({"SPARK_UPDATING": "1"} if updating else {}))
+            p = _staged(cmd, env, on_stage) if on_stage else subprocess.run(cmd, capture_output=True, text=True, env=env)
         else:
             options = {"env": dict(os.environ, SPARK_UPDATING="1")} if updating else {}
             p = subprocess.run(cmd, **options) if live else subprocess.run(cmd, capture_output=True, text=True, **options)

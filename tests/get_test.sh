@@ -442,22 +442,29 @@ printf '%s\n' "$out" | grep -q 'python3>=3.9' && ok "old python3: the refusal na
 #    SPARK_REF=main: today's code under test, not whatever the newest
 #    release tag happens to be
 #    (the fixture's HEAD: the working tree's commit when there is one).
-#    The notice: get printed the two lines, so the setup it starts
-#    (SPARK_NOTICE_SHOWN=AGPL-3.0-only) prints none of them again
+#    setup says the terms and the warning itself, so get prints neither
 ref=$(git -C "$T/origin.git" symbolic-ref --short HEAD)
 out=$(SPARK_HOME="$T/handoff" SPARK_REF="$ref" SPARK_NO_APPLY=1 SITE_AI_MODEL=none sh "$REPO/get" < /dev/null 2>&1) && ok "get -> spark setup (non-interactive) exits 0" || bad "get -> setup: rc $? $(printf '%s\n' "$out" | tail -5)"
 note "$out"
 site="$HOME/.config/spark/site.env"
 [ -f "$site" ] && grep -q '^SITE_AI_MODEL=none$' "$site" && ok "setup wrote SITE_AI_MODEL=none" || bad "site.env: $(cat "$site" 2>/dev/null | grep SITE_AI_MODEL)"
 grep -q 'SITE_SHELL' "$site" 2>/dev/null && bad "setup wrote a shell key (there is none)" || ok "setup writes no shell key"
-printf '%s\n' "$out" | grep -q 'GB for models' && ok "setup printed the table header" || bad "no table header"
-printf '%s\n' "$out" | grep -q 'open a new shell' && ok "setup printed the closing block" || bad "no closing block"
-[ "$(printf '%s\n' "$out" | grep -c '^\* spark code is AGPL-3.0-only with no warranty -- see LICENSE$')" -eq 1 ] \
-    && [ "$(printf '%s\n' "$out" | grep -c '^\* a model can be wrong -- read a command before you run it$')" -eq 1 ] \
-    && ok "get -> setup: the notice's two lines print exactly once" || bad "the notice, get -> setup: $(printf '%s\n' "$out" | grep -n '^\* ' | head -8)"
+[ "$(printf '%s\n' "$out" | grep -v '^NOTICE')" = "$(printf '%s\n' "ok     clone        $T/handoff at $ref" \
+    'note   license      sk: AGPL-3.0-only, no warranty' 'note   ai           AI can be wrong: read a command before you run it.' \
+    'ok     packages     installed' 'ok     settings     saved' 'ok     check        all is well' \
+    'next   try          open a new terminal, then: sk model list' \
+    'next   ask          type ? and what you want; nothing runs until a second Enter')" ] \
+    && ok "get -> setup: a row a step, the terms and the warning once" || bad "get -> setup rows: $out"
 [ -e "$HOME/.local/state/spark/notice-shown" ] && ok "get -> setup: the notice is marked shown" || bad "no notice-shown marker after get -> setup"
 printf '%s\n' "$out" | grep -q 'yes/NO' && bad "get -> setup with no terminal asked a question" || ok "get -> setup with no terminal asks nothing"
-printf '%s\n' "$out" | grep -q 'no model chosen' && ok "setup said no model was chosen" || bad "no 'no model chosen' line"
+rm -rf "$HOME/.config/spark" "$HOME/.local/state/spark"
+out=$(SPARK_HOME="$T/handoff" SPARK_REF="$ref" SPARK_NO_APPLY=1 sh "$REPO/get" --yes --quiet --model none --user 'Ana B' < /dev/null 2>/dev/null) \
+    && ! printf '%s\n' "$out" | grep -qv '^NOTICE' && grep -q "^SITE_AI_MODEL=none$" "$site" && grep -q "Ana B" "$site" \
+    && ok "get --yes --quiet --model none --user 'Ana B': setup takes them, and prints nothing" || bad "get with setup's options: $out $(cat "$site" 2>&1)"
+for a in --nope '--lang'; do
+    rc=0; out=$(SPARK_HOME="$T/never" sh "$REPO/get" $a 2>&1 < /dev/null) || rc=$?
+    [ "$rc" -eq 1 ] && [ ! -e "$T/never" ] && ok "get $a: refused, nothing fetched" || bad "get $a: rc $rc $out"
+done
 
 # 10. sudo was never called, anywhere above
 printf '%s\n' "$all" | grep -q 'SUDO CALLED' && bad "sudo was called" || ok "sudo never called"

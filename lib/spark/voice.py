@@ -341,6 +341,15 @@ def _download(url, dest):
     return subprocess.run(cmd).returncode == 0
 
 
+def partial():
+    """The bytes of the part on its way (fetch's scratch file)."""
+    from . import progress
+    try:
+        return max([progress.size(os.path.join(d.path, "part")) for d in os.scandir(voice_dir()) if d.is_dir(follow_symlinks=False)] or [0])
+    except OSError:
+        return 0
+
+
 def _sha256(path):
     h = hashlib.sha256()
     with open(path, "rb") as f:
