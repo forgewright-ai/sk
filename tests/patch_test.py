@@ -1,13 +1,13 @@
 #!/usr/bin/env python3
-"""spark tests/patch_test.py -- the fence of the patch lane.
+"""spark tests/patch_test.py -- the limits a patch release keeps.
 
 main holds a patch release when docs/CHANGELOG.md's top heading has three
-parts, `## vX.Y.Z` (docs/REFERENCE.md, Releasing; AGENTS.md, The patch lane).
+parts, `## vX.Y.Z` (docs/REFERENCE.md, Releasing and Patches).
 Between the tag it patches (`vX.Y` for Z = 1, else `vX.Y.Z-1`) and this
 tree, only a patch's shape may differ:
 
   - no protected path changes: the workflows, the hooks, the release keys,
-    get, the landing and tagging scripts, this file, the model table, the
+    get, the landing script, this file, the model table, the
     distro tables, the completion files (PROTECTED)
   - `spark help` is byte for byte the same: a help row is prompt text
   - the check row count is the same: a row is a promise, not a fix
@@ -16,9 +16,7 @@ tree, only a patch's shape may differ:
 
 Under a two-part heading (a major) it prints one `na` line and exits 0.
 The gate runs it, fast and full. `--selftest` proves it on a scratch
-repository built from this tree. `--protected` prints the protected
-paths, one a line: tests/tag.sh asks for them and refuses a patch tag
-on its own, whatever CI said. Exit 0 ok or na, 1 a finding (one line
+repository built from this tree. Exit 0 ok or na, 1 a finding (one line
 each), 2 it could not judge.
 """
 import os
@@ -29,7 +27,7 @@ import sys
 import tempfile
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
-PROTECTED = (".github/", ".githooks/", "allowed-signers", "get", "tests/land.sh", "tests/tag.sh",
+PROTECTED = (".github/", ".githooks/", "allowed-signers", "get", "tests/land.sh",
              "tests/gate.sh", "tests/patch_test.py", "models.env", "engine.env", "voice.env", "distro/",
              "bootstrap.sh", "lib/spark/update.py", "lib/spark/version.py", "lib/spark/facts.py",
              "lib/spark/forge/fonts/",
@@ -332,11 +330,8 @@ def selftest():
 def main(argv):
     if argv[1:] == ["--selftest"]:
         return selftest()
-    if argv[1:] == ["--protected"]:
-        print("\n".join(PROTECTED))
-        return 0
     if argv[1:]:
-        print("usage: python3 tests/patch_test.py [--selftest | --protected]", file=sys.stderr)
+        print("usage: python3 tests/patch_test.py [--selftest]", file=sys.stderr)
         return 2
     try:
         found = judge(ROOT)

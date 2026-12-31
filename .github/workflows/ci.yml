@@ -32,8 +32,7 @@
 # main. On main, lint's first step asks whether this very commit already
 # passed here, on its try/ branch (tests/land.sh --passed, the one
 # question); when it did, lint stops there, every other job skips and
-# green accepts it, so main keeps a run of its own for the landing's time
-# (tests/land.sh --landed-at reads it) without running the gate twice
+# green accepts it, so the gate never runs twice on one commit
 # (#145). A commit that reached main any other way gets the full run.
 name: ci
 on:

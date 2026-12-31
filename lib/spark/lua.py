@@ -2,7 +2,7 @@
 # prompt. Each star opens a gate and advances the progress row.
 #
 # This is the ONE feature deliberately outside the landing rule: no help
-# line, no cheatsheet row, no check row, no page, no AGENTS.md mention.
+# line, no cheatsheet row, no check row, no page, no reference mention.
 # The completion files name it in a comment (the drift guard in
 # tests/smoke.py accepts that on purpose) and tests/smoke.py exercises it
 # headless (--sim) and on a pty. Do not document it further; it is meant

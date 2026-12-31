@@ -75,8 +75,7 @@ $hit"
     fi
     # .privacy-terms is the one tracked file allowed to contain the words.
     # the diff's own + comes off each line: it is a local-part character,
-    # and a line that is "@AGENTS.md" (CLAUDE.md's import) read as an
-    # address with it
+    # and a line that starts with @ read as an address with it
     added=$(git diff --cached --diff-filter=ACMR -U0 -- . ':(exclude).privacy-terms' \
             | grep '^+' | grep -v '^+++' | sed 's/^+//' || true)
     [ -n "$added" ] || return 0
@@ -226,7 +225,7 @@ ascii() {
     tab=$(printf '\t')
     # Name the required docs, including the cheatsheet. A missing file
     # fails the check even when the glob finds the rest.
-    for f in README.md CLAUDE.md CREDITS.md AGENTS.md LICENSE get \
+    for f in README.md CLAUDE.md CREDITS.md LICENSE get \
              docs/INSTALL.md docs/CHEATSHEET.txt docs/CHANGELOG.md docs/CONTRIBUTING.md docs/REFERENCE.md \
              docs/*.md \
              lib/spark/forge/index.html lib/spark/forge/spark.css lib/spark/forge/spark.js \
@@ -247,7 +246,7 @@ lint() {
     if command -v shellcheck >/dev/null 2>&1; then
         shellcheck -S warning bootstrap.sh install.sh lib/env.sh get \
             .githooks/pre-commit .githooks/pre-push .githooks/commit-msg .claude/hooks/session-start.sh \
-            tests/gate.sh tests/land.sh tests/tag.sh \
+            tests/gate.sh tests/land.sh \
             || bad "shellcheck"
     elif [ -n "${CI:-}" ] && [ "$os" = Linux ]; then
         bad "shellcheck not found (ci.yml installs it)"
@@ -278,7 +277,7 @@ group_lint() {
     run docs_test.py "$PY" tests/docs_test.py
     run advisories_test.py "$PY" tests/advisories_test.py
     run patch_test.py "$PY" tests/patch_test.py
-    # the patch lane's fence proven on a scratch repository; the runner on stand-ins
+    # a patch's limits proven on a scratch repository; the runner on stand-ins
     run "patch_test selftest" "$PY" tests/patch_test.py --selftest
     run "gate_run selftest" "$PY" tests/gate_run.py --selftest
 }
@@ -301,8 +300,6 @@ group_rest() {
     run finish_test.sh sh tests/finish_test.sh
     # the pre-push guard and land.sh, against a stub gh and a bare repository
     run land_test.sh sh tests/land_test.sh
-    # the tagging rule, against a bare repository and a scratch key
-    run tag_test.sh sh tests/tag_test.sh
     run forge_smoke.py "$PY" tests/forge_smoke.py
     run phone_test.py "$PY" tests/phone_test.py
     run bench_smoke.py "$PY" tests/bench_smoke.py

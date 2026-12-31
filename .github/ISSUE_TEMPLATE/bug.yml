@@ -11,8 +11,8 @@ body:
         account names, paths, addresses and tokens. Never post a login QR
         screenshot.
 
-        An agent reads this report within the hour, follows your steps
-        and answers here. Steps it cannot follow come back as a question.
+        We follow your steps and answer here. Steps we cannot follow come
+        back as a question.
   - type: input
     id: version
     attributes:

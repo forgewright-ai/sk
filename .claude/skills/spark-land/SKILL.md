@@ -1,6 +1,6 @@
 ---
 name: spark-land
-description: Land HEAD on main through CI with sh tests/land.sh. Use when asked to land, merge or push a change of spark to main. main is never pushed any other way.
+description: Land HEAD on main through CI with sh tests/land.sh, after the maintainer approved its pull request. main is never pushed any other way.
 context: fork
 allowed-tools: Bash(sh tests/land.sh:*), Bash(git status:*), Bash(git log:*), Bash(git fetch:*), Bash(git rev-parse:*), Bash(gh run:*)
 ---
@@ -11,6 +11,8 @@ the one way: it pushes HEAD to `try/<sha>`, waits for ci.yml, moves
 main forward to the same commit and deletes the try branch. Never
 amend, never force-push, never push main by hand before step 4 says so.
 
+0. The maintainer approved this pull request at this commit. No
+   approval, or a commit added since: stop and say so.
 1. `git status -sb`: the tree is clean and HEAD is on a branch that is
    not main. A dirty tree, or main itself: stop and say so.
 2. `git log --oneline -1`: the commit being landed.

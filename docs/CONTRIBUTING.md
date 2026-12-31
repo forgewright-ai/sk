@@ -3,6 +3,9 @@
 spark is a local AI at the shell prompt, for Linux and macOS. This file
 is the short path to a change that lands.
 
+The principles every forgewright-ai repository shares are one page:
+`https://github.com/forgewright-ai/.github/blob/main/FAMILY.md`.
+
 ## Clone and run the gate
 
 The tests are hermetic: a stub llama-server, a throwaway `HOME` and
@@ -20,10 +23,11 @@ syntax, shellcheck and the docs. The full gate runs in CI, once for
 each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 13, Arch, Void, Fedora and openSUSE Tumbleweed containers. `sh
 tests/gate.sh full` runs the full gate on your own machine, in about
-10 minutes. `AGENTS.md`, "The gate", lists every step.
+10 minutes. `docs/REFERENCE.md`, "The gate", lists every step.
 
-A pull request runs CI for you. With push rights, `sh tests/land.sh`
-sends your commit to a `try/` branch and waits for CI. On green it
+A pull request runs CI for you, and the maintainer approves it. Its text
+is three lines: what, test, run. With push rights, `sh tests/land.sh`
+then sends your commit to a `try/` branch and waits for CI. On green it
 moves `main` to the same commit. On red `main` is untouched: fix the
 commit, amend it and run it again. A push to `main` that CI has not
 passed is refused.
@@ -43,8 +47,8 @@ A change to the prompt line's brief (`persona.MODE_LINE` or its schema)
 needs the same. Run `tests/line_audition.py run` for each OS and put the
 `report` table, before and after, in the pull request. A change to what
 the line knows (the store, the search, the verdict) adds `recall` per
-OS and the 3 arms of `run --arm`. `AGENTS.md`, "The audition", holds
-the bar.
+OS and the 3 arms of `run --arm`. `docs/REFERENCE.md`, "The audition",
+holds the bar.
 
 The audition's held-out questions never change. Never tune a help
 row, a brief or the knowledge on them. A change to the line reports
@@ -158,18 +162,11 @@ either one forward and converges the machine. A tag no release key
 signed moves nothing.
 
 Two kinds of release come off `main`. A major, `v1.88`, is a planned
-piece of work, tagged by a person. A patch, `v1.88.1`, is one or more
-reported bugs fixed, tagged by a machine with a release key:
-`tests/tag.sh` is the rule it follows. An S1 or S2 fix is tagged once
-it has rested 6 hours on `main` by GitHub's clock, an S3 or S4 fix on
-Sunday. The tagger checks for itself that the release it patches is
-signed by a key the installed spark trusts. It checks that no
-protected path changed, and that each fix's issue exists, is approved
-and carries its severity. A patch opens only
-when `main` holds
-nothing unreleased. It never adds a command, an option, a key, a check
-row or a help row, and `tests/patch_test.py` refuses one that does.
-`AGENTS.md`, "The patch lane", has the whole of it.
+piece of work. A patch, `v1.88.1`, is one or more reported bugs fixed.
+The maintainer approves and signs both. A patch opens only when `main`
+holds nothing unreleased. It never adds a command, an option, a key, a
+check row or a help row, and `tests/patch_test.py` refuses one that
+does. `docs/REFERENCE.md`, "Patches", has the whole of it.
 
 ## Three ways to contribute without writing code
 
@@ -190,9 +187,10 @@ row or a help row, and `tests/patch_test.py` refuses one that does.
 
 ## Code changes
 
-Follow the landing rule in `AGENTS.md`. A feature is not done until it
-is in `spark help`, a `spark <verb>`, a `spark check` row when it is a
-promise, and every doc. CI runs the full gate on your pull request.
+Follow `docs/REFERENCE.md`, "The landing rule". A feature is not done
+until it is in `spark help`, a `spark <verb>`, a `spark check` row when
+it is a promise, and every doc. CI runs the full gate on your pull
+request.
 
 Commit messages: a lowercase title line, and a body that says why, not
 only what. Trailers are optional.
@@ -221,9 +219,9 @@ you saw and what you expected. Steps are required. `spark check
 and no name, and it runs your privacy word list over itself before
 printing.
 
-An agent reads each new report within the hour. It follows your steps
-in a fresh install, sets one severity label and answers on the issue.
-A new report carries `triage` until it does.
+We follow your steps in a fresh install, set one severity label and
+answer on the issue. A new report carries `triage` until then. Every
+reported bug gets fixed, whatever its severity:
 
 - `S1`: spark is unusable for every user of a family. The install or
   the update fails, the prompt line or the chat is dead, data is lost,
@@ -234,14 +232,10 @@ A new report carries `triage` until it does.
   wrong.
 - `S4`: a doc, a help text or a wording is wrong.
 
-Its verdict is one more label:
+Two more labels say when a report is not ready to fix:
 
-- `approved`: a patch fixes it. An S1 or S2 is fixed and released
-  within 24 hours. An S3 or S4 ships in the weekly patch, on Sunday.
 - `needs-steps`: the steps could not be followed, and the comment says
   what is missing.
-- `arc`: the fix needs a new command, option, key, check row or help
-  row. Track the fix on its issue for a planned release.
 - `not-a-bug`: the comment says what spark promises instead.
 
 A fixed issue closes when the fix lands on `main`, and a comment names

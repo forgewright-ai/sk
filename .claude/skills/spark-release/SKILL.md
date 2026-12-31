@@ -1,14 +1,13 @@
 ---
 name: spark-release
-description: Tag a spark release, a major vX.Y, the way docs/REFERENCE.md "Releasing" says. A person runs it, with the version as the argument; the model never invokes it on its own.
+description: Tag a spark release, vX.Y or a patch vX.Y.Z, the way docs/REFERENCE.md "Releasing" says. A person runs it, with the version as the argument; the model never invokes it on its own.
 disable-model-invocation: true
-argument-hint: vX.Y
+argument-hint: vX.Y or vX.Y.Z
 ---
 # Release spark $0
 
 Read docs/REFERENCE.md, "Releasing", first. The tag is the release, and
-a person signs it. A patch, vX.Y.Z, is `tests/tag.sh`'s and never this
-skill's.
+a person signs it. A patch, vX.Y.Z, goes the same way.
 
 Every line below must hold before the tag. One that does not: stop and
 say which.
