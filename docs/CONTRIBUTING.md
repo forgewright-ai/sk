@@ -25,12 +25,12 @@ each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 tests/gate.sh full` runs the full gate on your own machine, in about
 10 minutes. `docs/REFERENCE.md`, "The gate", lists every step.
 
-A pull request runs CI for you, and the maintainer approves it. Its text
-is three lines: what, test, run. With push rights, `sh tests/land.sh`
-then sends your commit to a `try/` branch and waits for CI. On green it
-moves `main` to the same commit. On red `main` is untouched: fix the
-commit, amend it and run it again. A push to `main` that CI has not
-passed is refused.
+A push to a branch runs CI, and its pull request shows the result. From
+a fork, the maintainer runs it. The maintainer approves the pull
+request. Its text is three lines: what, test, run. With push rights, `sh
+tests/land.sh` then moves `main` to the commit that passed. On red
+`main` is untouched: fix the commit, amend it and run it again. A push
+to `main` that CI has not passed is refused.
 
 shellcheck is a contributor's tool, not a user's package: `apt-get
 install shellcheck`, `pacman -S shellcheck`, `xbps-install shellcheck`,

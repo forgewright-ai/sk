@@ -584,10 +584,10 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 spark-add-check-row (the four obligations for a row, the
                 fixture and the selftest proof). The rest of .claude/ is
                 local state, ignored
-.github/        workflows/ci.yml: on a push to a try/ branch, a pull
-                request, by hand, never a tag; on main lint's first step
-                asks whether the commit passed on its try/ branch already
-                (tests/land.sh --passed) and, when it did, lint stops,
+.github/        workflows/ci.yml: on a push to any branch and by
+                hand, never a tag; on main lint's first step asks whether
+                the commit, or one with the same files, passed on its
+                branch already and, when it did, lint stops,
                 every other job skips and green accepts it, so the landing
                 skips the gate; lint
                 runs first, alone
@@ -3847,12 +3847,12 @@ the python, and CI on macOS sets it to Apple's.
 
 A change reaches `main` through a pull request that the maintainer
 approves. Its text is three lines: what, test, run. One agent or person
-writes the change and another checks it. After the approval,
-`sh tests/land.sh` lands the commit. It pushes the commit to a `try/`
-branch and waits for CI. On green it moves `main` forward to the same
-commit and deletes the branch. On red it prints the failed step and
-leaves `main` alone. Fix the commit, amend it and run it again.
-`--dry-run` prints the steps.
+writes the change and another checks it. After the approval, `sh
+tests/land.sh` lands the commit, or GitHub's merge button does. The
+script moves `main` forward to a commit that passed. For one that never
+ran, it pushes a `try/` branch first and waits for CI. On red it prints
+the failed step and leaves `main` alone. Fix the commit, amend it and
+run it again. `--dry-run` prints the steps.
 
 The pre-push hook runs no test. It refuses a push to `main`, or of a
 `v*` tag, unless `ci.yml` passed for that exact commit. Without `gh`
@@ -3882,9 +3882,10 @@ is the contributor's tool, not a user's package, and the gate skips it
 with a notice when absent.
 
 CI is where the full gate runs, `.github/workflows/`. `ci.yml` runs on a
-push to `main` or to a `try/` branch, on a pull request and by hand. A
-tag push runs `release.yml` alone. A newer push cancels an older run on
-a `try/` branch or a pull request, never on `main`. The `lint` job runs
+push to any branch and by hand. A pull request shows its branch's run,
+so each commit takes one full test. `main` reuses the pass of the same
+files. A tag push runs `release.yml` alone. A newer push cancels an
+older run on its branch, never on `main`. The `lint` job runs
 first: `tests/gate.sh full lint` and zizmor over the workflows, medium
 and above failing, in about a minute, and every other job needs it. The
 `linux` and `macos` jobs run `tests/gate.sh full`, one job per group of

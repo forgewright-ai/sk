@@ -1,13 +1,12 @@
 # spark CI -- where the full gate runs, once per commit. The workstation
-# runs the fast half (.githooks/pre-commit); a commit comes here on a try/
-# branch (tests/land.sh), and main is fast-forwarded to it only when every
+# runs the fast half (.githooks/pre-commit); a commit comes here on its
+# own branch, and main is fast-forwarded to it only when every
 # job is green. release.yml refuses a tag whose commit has no green run.
 # linux, macos: `tests/gate.sh full`, the one test list, one job per group
 # (smoke, serve, rest) -- the two long suites on runners of their own,
 # never side by side on one. The rest job then runs a REAL bootstrap on
-# the runner (a fresh Ubuntu with sudo; on macOS the core, and not on a
-# pull request), which must converge to "Nothing to do" and pass `spark
-# check`. macOS runs under Apple's python 3.9.
+# the runner (a fresh Ubuntu with sudo; on macOS the core),
+# which must converge to "Nothing to do" and pass `spark check`. macOS runs under Apple's python 3.9.
 # debian: the README's first-named platform, as a new user meets it -- a
 # Debian 13 container, a user made for the run, the one-liner in pipe form
 # from the tree under test, the AI layer only; converges the same way.
@@ -28,17 +27,16 @@
 # and without a model bootstrap skips the engine. The distro's packages
 # are the only download.
 # A tag push runs nothing here: the tag's commit already passed. A newer
-# push cancels an older run on a try/ branch or a pull request, never on
-# main. On main, lint's first step asks whether this very commit already
-# passed here, on its try/ branch (tests/land.sh --passed, the one
-# question); when it did, lint stops there, every other job skips and
-# green accepts it, so the gate never runs twice on one commit
+# push cancels an older run on its branch, never on main. On main, lint's
+# first step asks whether this very commit (tests/land.sh --passed), or
+# one with exactly the same files (a merge by GitHub's button makes a new
+# commit), already passed here on its branch; when it did, lint stops there,
+# every other job skips and green accepts it, so the gate never runs twice on one commit
 # (#145). A commit that reached main any other way gets the full run.
 name: ci
 on:
   push:
-    branches: [main, 'try/**']
-  pull_request:
+    branches: ['**']   # a pull request shows its branch's run: one full test per commit
   workflow_dispatch:
 permissions:
   contents: read
@@ -54,8 +52,8 @@ jobs:
     # personal word list is a repository secret (one word per line); a
     # hit names the file, never the line -- this log is public. A fork
     # without it gets a NOTICE and the generic patterns only. On main its
-    # first step asks whether this commit passed here already, on its
-    # try/ branch; when it did, `done` is true, the other steps and every
+    # first step asks whether these files passed here already, on their
+    # branch; when they did, `done` is true, the other steps and every
     # job that needs lint skip, and green accepts it (#145)
     runs-on: ubuntu-latest
     timeout-minutes: 5
@@ -70,13 +68,16 @@ jobs:
           fetch-depth: 0   # patch_test reads the tags
           persist-credentials: false
       - id: gate
-        name: on main, did this commit pass on its try/ branch already?
+        name: on main, did these files pass on their branch already?
         if: github.ref == 'refs/heads/main'
         env:
           GH_TOKEN: ${{ github.token }}
           SHA: ${{ github.sha }}
         run: |
-          if sh tests/land.sh --passed "$SHA"; then
+          tree=$(git rev-parse 'HEAD^{tree}')
+          same=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?status=success&event=push&per_page=100" \
+              --jq "[.workflow_runs[] | select(.head_commit.tree_id == \"$tree\")] | length") || same=0
+          if sh tests/land.sh --passed "$SHA" || [ "$same" -gt 0 ]; then
             echo "done=true" >> "$GITHUB_OUTPUT"
           else
             echo "done=false" >> "$GITHUB_OUTPUT"
@@ -494,10 +495,10 @@ jobs:
       - name: real core bootstrap on the runner
         # the AI layer as a Mac user gets it without a model: the token,
         # the tools, one line in ~/.zshrc, no Homebrew, no engine (it comes
-        # with a model). Not on a pull request. SHELL names the Mac user's
+        # with a model). SHELL names the Mac user's
         # login shell; the runner's own is bash 3, which cannot host the
         # widget (a todo row, by design).
-        if: matrix.group == 'rest' && github.event_name != 'pull_request'
+        if: matrix.group == 'rest'
         env:
           HOMEBREW_NO_AUTO_UPDATE: '1'
           SHELL: /bin/zsh
@@ -530,14 +531,14 @@ jobs:
     timeout-minutes: 2
     steps:
       - name: every job passed
-        # when lint said done (main, the commit passed on try/ already),
+        # when lint said done (main, the files passed on their branch already),
         # the skipped jobs are the point and the run is green
         env:
           RESULTS: ${{ join(needs.*.result, ' ') }}
           DONE: ${{ needs.lint.outputs.done }}
         run: |
           if [ "$DONE" = true ]; then
-            echo "ci: main, already passed on its try/ branch -- lint's question alone ran ($RESULTS)"
+            echo "ci: main, already passed on its branch -- lint's question alone ran ($RESULTS)"
             exit 0
           fi
           case " $RESULTS " in
