@@ -5128,6 +5128,8 @@ def engine_env_cases(t):
     a = got["argv"]
     t.ok("--offline" in a and "--host" in a and "-np" in a and a[a.index("-np") + 1] == "1",
          "engine argv: --offline and -np 1 ride every server command", repr(a[:14]))
+    t.ok("--sse-ping-interval" in a and a[a.index("--sse-ping-interval") + 1] == "10",
+         "engine argv: --sse-ping-interval 10 rides every server command", repr(a[:14]))
     t.ok("parallel = 1\n" in got.get("preset", ""), "router presets: parallel = 1 a section (#157)", got.get("preset", "")[:200])
     # the fake engine, started by spark's own start(): what it sees
     start = os.path.join(tmp, "start.py")

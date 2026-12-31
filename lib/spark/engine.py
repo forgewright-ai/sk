@@ -475,7 +475,8 @@ def server_cmd(cfg, host, *, launch=False):
     # room itself is SPARK_CTX, set by hand
     cache = host_cache_budget(cfg)
     common = (["--host", host, "--port", str(cfg.port), "--cache-ram", cache]
-              + (["--swa-full"] if cache != "0" else []) + ["--offline", "-np", "1"])
+              + (["--swa-full"] if cache != "0" else [])
+              + ["--offline", "-np", "1", "--sse-ping-interval", "10"])
     layers = launch_layers(cfg) if launch else cfg.ngl
     if files["ember"]:
         d, ini = write_router(cfg, layers)
