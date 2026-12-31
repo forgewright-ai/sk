@@ -1,8 +1,8 @@
 # spark -- maintainer's reference
 
-This file is the full reference. `CLAUDE.md` is the short brief: how to
-build and test, and which section here to read. The reference describes
-how things are, not how they came to be.
+This file is the full reference. `docs/CONTRIBUTING.md` is the short
+guide: how to build and test, and which section here to read. The
+reference describes how things are, not how they came to be.
 
 spark is a local AI at the shell prompt. The model runs on your own
 machine by default, with no account and no telemetry. Your words go to
@@ -290,7 +290,7 @@ Every change lands in 4 places, or it is not done:
 | 1 | apply | the live machine |
 | 2 | reproduce | `bootstrap.sh` / `install.sh` / `templates/` / `home/` |
 | 3 | detect | a row in `spark check` (`lib/spark/check.py`), fixture-tested by `--selftest` |
-| 4 | explain | `README.md` / `docs/INSTALL.md` / `docs/CHEATSHEET.txt` / `docs/CHANGELOG.md` / this file |
+| 4 | explain | `README.md` / `docs/INSTALL.md` / `docs/CHEATSHEET.txt` / `CHANGELOG.md` / this file |
 
 Then commit and push. `spark check` has a `git` row that warns while the
 working tree is dirty or ahead of origin.
@@ -571,19 +571,6 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 over the message -- history is public too), pre-push (no
                 test: main and a v* tag are refused unless ci.yml passed
                 for that commit)
-.claude/        settings.json and hooks/session-start.sh: in a Claude Code
-                cloud session only, the hooks above turned on, the gate's
-                tools installed (shellcheck, zsh, bwrap, ssh-keygen,
-                mandoc) and a user, gate, for the full gate to run as: the
-                session is root, and the knowledge index never builds as
-                root. One line names that command, or what is missing.
-                skills/ holds the project skills, a directory with a
-                SKILL.md each: spark-land (tests/land.sh in a forked
-                context, the gate's output out of the session), spark-release
-                (the Releasing steps, run by a person alone) and
-                spark-add-check-row (the four obligations for a row, the
-                fixture and the selftest proof). The rest of .claude/ is
-                local state, ignored
 .github/        workflows/ci.yml: on a push to any branch and by
                 hand, never a tag; on main lint's first step asks whether
                 the commit, or one with the same files, passed on its
@@ -634,11 +621,11 @@ assets/         banner.svg -- the banner as rectangles, for the README and the p
                 makes the favicon, the app icons and the social card the same way
 CREDITS.md      every third-party project spark downloads or installs,
                 with its license; spark's own code is LICENSE
-docs/           every document but the 4 at the root. With a release (the
+CHANGELOG.md    every release; release.yml reads its top section as the notes
+docs/           every other document. With a release (the
                 landing rule): REFERENCE.md (this file, the maintainer's
                 reference), INSTALL.md (every step and every key),
                 CHEATSHEET.txt (one page, 80 columns, what `lp` prints),
-                CHANGELOG.md (release.yml reads its top section as the notes),
                 CONTRIBUTING.md (how a change lands, and the voice). The first
                 hour and the apps are sections of README.md
 ```
@@ -3194,7 +3181,7 @@ One grammar for every verb. A verb that breaks a rule is a bug.
    --history`, with the old `spark history clear` kept as an alias
    named nowhere. The spellings `spark
    serve` and `spark model --chat` took over stay as aliases too, never
-   in help or completion, named in `docs/CHANGELOG.md` alone.
+   in help or completion, named in `CHANGELOG.md` alone.
 4. Every verb answers `-h|--help|help` first, before any gate or config
    read, signed per contract 8.
 5. Setup and awaken ask every question through `question()` in
@@ -3249,7 +3236,7 @@ and measure grounding for every model `auto` can pick.
   rendered outside this tree, at the newest signed release tag, never
   main:
   `docs/INSTALL.md`, `docs/CHEATSHEET.txt`, `models.env`,
-  `docs/CHANGELOG.md`, `docs/CONTRIBUTING.md`,
+  `CHANGELOG.md`, `docs/CONTRIBUTING.md`,
   and `CREDITS.md`. A change here reaches it with the
   next release, nothing to do, and nothing in this tree builds or
   publishes it (Releasing, step 3). Its look is this tree's: its build
@@ -3265,10 +3252,9 @@ and measure grounding for every model `auto` can pick.
   and step by step and speaks two nouns, spark and spark apps. No
   `FORGE`, `ember` or `brain` as a noun there, no "smart app", and
   nothing private named anywhere in the tree's docs. docs_test holds the
-  word list. This file keeps the contracts' names. `CLAUDE.md` says how
-  to build and test, under 60 lines (docs_test holds it). Every document
-  but `README.md`, `CREDITS.md` and `CLAUDE.md` lives in `docs/`. Each
-  is in the Layout and is pointed to, because a doc nobody is sent to is
+  word list. This file keeps the contracts' names. Every document but
+  `README.md`, `CHANGELOG.md` and `CREDITS.md` lives in `docs/`. Each is
+  in the Layout and is pointed to, because a doc nobody is sent to is
   dead. `docs/CONTRIBUTING.md`, "Voice", is the style sheet every
   document, help and usage text follows.
 - **A package.** Linux: the right `PKG_*` group in every
@@ -3292,7 +3278,7 @@ and measure grounding for every model `auto` can pick.
   help` (`bin/spark`), a `spark` command, and a `spark check` row when
   it is a promise the machine makes. Add contract 3 above if it is a
   key, and `README.md`, `docs/INSTALL.md`, `docs/CHEATSHEET.txt` and
-  `docs/CHANGELOG.md`. A key without a command, or a command without a
+  `CHANGELOG.md`. A key without a command, or a command without a
   row and a doc line, is half a feature. A verb or an option lands in
   its help row, the verb's own `-h` and both completion files. The
   prompt line's map of spark is made from the help's rows
@@ -3304,7 +3290,7 @@ and measure grounding for every model `auto` can pick.
   fallback, never the interface. The rule binds the core
   documentation, and core documentation moves with a release:
   `README.md`, `docs/INSTALL.md`, `docs/CHEATSHEET.txt`, `spark help`,
-  this file and `docs/CHANGELOG.md` are updated as a version ships,
+  this file and `CHANGELOG.md` are updated as a version ships,
   together.
 - **A check row.** A function `row_<name>(ctx)` in `lib/spark/check.py`
   decorated `@row(CATEGORY, fixture=True)` or `@row(CATEGORY,
@@ -4205,7 +4191,7 @@ new one. `verify-tag` with an ssh signature needs git 2.34 or newer and
 ssh-keygen (openssh). `get` asks for both before it clones.
 
 1. Write the `## vX.Y` section (a patch: `## vX.Y.Z`) at the top of
-   `docs/CHANGELOG.md`, bullets, newest first. The project site shows
+   `CHANGELOG.md`, bullets, newest first. The project site shows
    the section only once the tag exists, because it renders the newest
    release tag.
    `tests/docs_test.py` refuses a heading more than one release ahead

@@ -26,7 +26,7 @@
    "cmd": "$SPARK read which key explains the command that just failed < docs/CHEATSHEET.txt",
    "expect": [{"exit": 0}, {"out": "Esc s"}]},
   {"id": "new-changelog", "who": "new", "title": "since which version read finds the part (a long changelog)",
-   "cmd": "$SPARK read in which version did spark read start finding the part of a long text that answers < docs/CHANGELOG.md",
+   "cmd": "$SPARK read in which version did spark read start finding the part of a long text that answers < CHANGELOG.md",
    "expect": [{"exit": 0}, {"out": "1\\.100"}]},
   {"id": "new-explain", "who": "new", "title": "a question that starts with explain, nothing piped",
    "cmd": "$SPARK explain why the sky is blue, in two sentences",

@@ -6,7 +6,7 @@
 # model row's license upstream is in CREDITS.md; the check-row count the
 # docs state is the count in check.py; the model count they state is the
 # count in models.env; every docs/X a doc names exists, every document in
-# docs/ is pointed to and the root holds four; no doc names the lists that
+# docs/ is pointed to and the root holds three; no doc names the lists that
 # are gone; the living prompt's verbs, keys and temperaments are in the
 # cheatsheet and INSTALL, and nothing calls awaken minting;
 # no doc but the CHANGELOG and no line of `spark help` names a spelling
@@ -48,7 +48,7 @@ fails = []
 # v1.38 (still release-gated by the landing rule); the documents beside the
 # core (docs/, not tied to a release); what docs/ holds, exactly; the docs a
 # new user reads (the voice checks below); and every doc
-ROOT_DOCS = ("README.md", "CREDITS.md", "CLAUDE.md")
+ROOT_DOCS = ("README.md", "CHANGELOG.md", "CREDITS.md")
 # lib/spark/forge/fonts/, each file by the sha256 of upstream's bytes
 FONTS = {"atkinson-hyperlegible-next-latin-ext.woff2": "7dae0c6c66af1aec82e096186aeb1f0e6fa36ab8061ed65422f2b7daf4dd93f3",
          "atkinson-hyperlegible-next-latin.woff2": "18b2a1a39a2fa298b0ba5390aca68462669826c90925656f1c1f6796e0e1bbaf",
@@ -56,7 +56,7 @@ FONTS = {"atkinson-hyperlegible-next-latin-ext.woff2": "7dae0c6c66af1aec82e09618
          "monaspace-neon-700.woff2": "37f1c50c462e51d871d52c36b190628e94c379c7157e07e04e1e2f943f07f54f",
          "monaspace-xenon-400.woff2": "eb34d971e2bf956230ba2e5bd621af7310d4c739057ae7df7b8a38ca95b03cf6",
          "monaspace-xenon-700.woff2": "c156f532e8ca566d5f5e6854cac1fdb1f614127b2f8b5d6a6d62aa7b29282c14"}
-CORE_IN_DOCS = ("INSTALL.md", "CHEATSHEET.txt", "CHANGELOG.md", "CONTRIBUTING.md", "REFERENCE.md")
+CORE_IN_DOCS = ("INSTALL.md", "CHEATSHEET.txt", "CONTRIBUTING.md", "REFERENCE.md")
 DOCS_DIR = CORE_IN_DOCS
 CUSTOMER_DOCS = ("README.md", "docs/INSTALL.md", "docs/CHEATSHEET.txt")
 ALL_DOCS = ROOT_DOCS + tuple("docs/" + f for f in DOCS_DIR) + ("site.env.example",)
@@ -70,7 +70,7 @@ CAPS_OK = {
     "FILE", "HOME", "ADDR", "PORT", "USER", "HOST", "MODEL", "THEME", "SITE", "SPARK", "XDG",
     "PID", "EOF", "UTF", "POSIX", "GRUB", "EFI", "DRM", "AMD", "NVIDIA", "CUDA", "OK", "FAIL",
     "WARN", "NA", "TTY", "VT", "QR", "PR", "CI", "ID", "OS", "LICENSE", "README", "CREDITS",
-    "CLAUDE", "REFERENCE", "INSTALL", "CHEATSHEET", "CHANGELOG", "CONTRIBUTING", "TOUR",
+    "REFERENCE", "INSTALL", "CHEATSHEET", "CHANGELOG", "CONTRIBUTING", "TOUR",
     "APPS", "IDEAS", "TROUBLESHOOTING", "DOCUMENTS", "AGPL", "MIT", "ISC", "BSD", "CC", "GPL", "LGPL",
     "MPL", "RFC", "ChaCha20", "AEAD", "HMAC", "CSRF", "SSE", "MB", "GB", "KB", "TB", "DNS", "IP",
     "IPV4", "IPV6", "RSA", "ED25519", "SHA256", "ROUTES", "SENDS", "MODES", "PREFERRED", "VERBS",
@@ -234,7 +234,7 @@ def voice():
     allowed = caps_allowed()
     constant = re.compile(r"^[A-Z][A-Z0-9]*_[A-Z0-9_]*$")
     for doc in ALL_DOCS:
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         # a lone backtick that opens no span and closes none mis-pairs every
         # span after it in its paragraph (Markdown reads it the same way) and
@@ -341,7 +341,7 @@ def measures():
     prose line over 72 columns. A failure names the file, the line and
     the count."""
     for doc in ALL_DOCS:
-        if not doc.endswith(".md") or doc == "docs/CHANGELOG.md":
+        if not doc.endswith(".md") or doc == "CHANGELOG.md":
             continue
         text = read(doc)
         wide = ["%d (%d)" % (n, len(line)) for n, line in filter(None, prose_lines(text)) if len(line) > 72]
@@ -499,7 +499,7 @@ def living():
               "docs/INSTALL.md names the temperament %s (words.d/%s)" % (t, t))
     minted = re.compile(r"\bmint\w*\b[^.\n]{0,60}\bawak|\bawak\w*\b[^.\n]{0,60}\bmint", re.I)
     for doc in ALL_DOCS:
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         m = minted.search(" ".join(read(doc).split()))
         check(m is None, "%s: awaken never mints%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
@@ -532,7 +532,7 @@ def one_server():
     cheatsheet."""
     import subprocess
     for doc in ALL_DOCS:
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         m = OLD_SPELLING.search(" ".join(read(doc).split()))
         check(m is None, "%s: no old server spelling%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
@@ -687,7 +687,7 @@ def documentation_terms(groups):
     check("v1.130" in notice and "LICENSES/MIT.txt" in notice and cc in notice and
           all(p in notice for key in ("documentation-prose", "documentation-examples")
               for p in groups[key]["paths"]), "the notice identifies the baseline and all six mixed documents")
-    notes = read("docs/CHANGELOG.md").split("## v1.131\n", 1)[1].split("\n## ", 1)[0]
+    notes = read("CHANGELOG.md").split("## v1.131\n", 1)[1].split("\n## ", 1)[0]
     check("Release notes by forgewright-ai" in notes and
           "https://creativecommons.org/licenses/by-sa/4.0/" in notes,
           "the extracted v1.131 notes carry attribution and terms")
@@ -814,7 +814,7 @@ def spoken():
           "docs/INSTALL.md's engine table gives the mouth's size, %d MB (voice.env)" % mb.get("VOICE_MOUTH", -1))
     pair = "%d MB on Linux" % linux, "%d MB on macOS" % mac
     for name, text in (("docs/INSTALL.md", inst), ("docs/CHEATSHEET.txt", cheat),
-                       ("docs/CHANGELOG.md", read("docs/CHANGELOG.md"))):
+                       ("CHANGELOG.md", read("CHANGELOG.md"))):
         check(all(p in flat(text) for p in pair), "%s states the engine as %s and %s (voice.env)" % ((name,) + pair))
     table = set(re.findall(r"(?m)^\| `([A-Z_]+)`", inst))
     keys = [k for k in config.SPARK_KEYS if k.startswith("SPARK_VOICE")]
@@ -911,7 +911,7 @@ def presence():
     names every kind in look.PROGRESS and every pace in look.STEPS."""
     from spark import look, voice as voicemod
     for doc in ALL_DOCS:
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         text = " ".join(read(doc).split())
         hit = ""
@@ -1082,34 +1082,7 @@ def patches():
               "docs/REFERENCE.md states the patch limit, %s lines" % m.group(1))
 
 
-def tests_brief():
-    """CLAUDE.md, the one agent file, says how to build and test: short,
-    it imports nothing, and every section it names is one of docs/REFERENCE.md's
-    (a ## heading or an Adding-things bullet)."""
-    brief = read("CLAUDE.md")
-    lines = brief.split("\n")
-    check(len(lines) <= 60, "CLAUDE.md stays under 60 lines (%d)" % len(lines))
-    check(not any(x.startswith("@") for x in lines), "CLAUDE.md imports no other file")
-    check(not os.path.exists(os.path.join(ROOT, "AGENTS.md")), "CLAUDE.md is the one agent file")
-    ref = read("docs/REFERENCE.md")
-    sections = set(re.findall(r"^#+ (.+)$", ref, re.M)) | set(re.findall(r"^- \*\*(.+?)\.\*\*", ref, re.M))
-    for name in sorted(set(" ".join(n.split()) for n in re.findall(r'"([^"]+)"', brief))):   # a quote wrapped by the prose
-        check(name in sections, "docs/REFERENCE.md has the section CLAUDE.md names, %s" % name)
-    # the project skills: a directory with a SKILL.md each, named after
-    # its directory, with a description, and named in the Layout
-    layout = re.search(r"## Layout\n\n```\n(.*?)\n```", ref, re.S)
-    layout = layout.group(1) if layout else ""
-    skills = sorted(os.listdir(os.path.join(ROOT, ".claude", "skills")))
-    check(skills == ["spark-add-check-row", "spark-land", "spark-release"], ".claude/skills/ holds the three skills (%s)" % ", ".join(skills))
-    for name in skills:
-        text = read(os.path.join(".claude", "skills", name, "SKILL.md"))
-        check(re.search(r"^name: %s$" % re.escape(name), text, re.M) is not None, "skill %s: name is its directory" % name)
-        check(re.search(r"^description: \S", text, re.M) is not None, "skill %s: has a description" % name)
-        check(name in layout, "skill %s: the Layout names it" % name)
-
-
 def main():
-    tests_brief()
     tests_named()
     tests_gated()
     readme, inst, cheat, cli = (read(f) for f in
@@ -1151,7 +1124,7 @@ def main():
     # the docs rendered outside this tree (docs/REFERENCE.md, "A doc") draw code
     # spans, bold, bare URLs and doc names, and nothing else: a markdown
     # link or an emphasis there shows as typed
-    for doc in ("docs/INSTALL.md", "docs/CHANGELOG.md", "docs/CONTRIBUTING.md", "CREDITS.md"):
+    for doc in ("docs/INSTALL.md", "CHANGELOG.md", "docs/CONTRIBUTING.md", "CREDITS.md"):
         hits = re.findall(r"\]\(|(?<![*\w])\*[A-Za-z][^*\n]*\*(?![*\w])", prose(read(doc)))
         check(not hits, "%s uses no markdown link or emphasis, which the page shows as typed%s"
               % (doc, ": " + ", ".join(h[:40] for h in hits[:3]) if hits else ""))
@@ -1244,7 +1217,7 @@ def main():
     spelled = "zero one two three four five six seven eight nine ten eleven twelve".split()
     if n_sc < len(spelled):
         rx = re.compile(r"\b(%s) (?:failures|scenarios)\b" % "|".join(spelled), re.I)
-        for doc in ("docs/CHANGELOG.md", "README.md", "docs/INSTALL.md", "docs/REFERENCE.md"):
+        for doc in ("CHANGELOG.md", "README.md", "docs/INSTALL.md", "docs/REFERENCE.md"):
             for m in rx.finditer(read(doc)):
                 check(m.group(1).lower() == spelled[n_sc],
                       "%s: '%s' is chaos.py's count (%s)" % (doc, m.group(0), spelled[n_sc]))
@@ -1308,15 +1281,15 @@ def main():
                              capture_output=True, text=True, check=True).stdout.strip()[1:]
     except (OSError, subprocess.CalledProcessError):
         tag = ""
-    top = re.search(r"^## v(\d+)\.(\d+)(?:\.(\d+))?$", read("docs/CHANGELOG.md"), re.M)
-    check(top is not None, "docs/CHANGELOG.md has a release heading")
+    top = re.search(r"^## v(\d+)\.(\d+)(?:\.(\d+))?$", read("CHANGELOG.md"), re.M)
+    check(top is not None, "CHANGELOG.md has a release heading")
     if tag and top and re.match(r"^\d+\.\d+(?:\.\d+)?$", tag):
         head = (int(top.group(1)), int(top.group(2)), int(top.group(3) or 0))
         t = [int(x) for x in tag.split(".")] + [0]
         tmaj, tmin, tpat = t[0], t[1], t[2]
         allowed = ((tmaj, tmin, tpat), (tmaj, tmin, tpat + 1), (tmaj, tmin + 1, 0), (tmaj + 1, 0, 0))
         check(head in allowed,
-              "docs/CHANGELOG.md: the top section v%s is the newest tag v%s, its next patch, the next minor or the next major"
+              "CHANGELOG.md: the top section v%s is the newest tag v%s, its next patch, the next minor or the next major"
               % (top.group(0)[4:], tag))
     # the customer-facing docs speak two nouns, spark and spark apps: the
     # names the code keeps (the FORGE, an ember, the brain, the seed) stay
@@ -1361,7 +1334,7 @@ def main():
     # every docs/X a doc or the help names exists (the successor of the
     # page-source check; the CHANGELOG is history and may name what moved),
     # and README and the CHEATSHEET send a new user to the same set
-    live = tuple(d for d in ALL_DOCS if d != "docs/CHANGELOG.md")
+    live = tuple(d for d in ALL_DOCS if d != "CHANGELOG.md")
     named = set()
     for doc in live + ("bin/spark",):
         named.update(re.findall(r"docs/([A-Z]+\.(?:md|txt))", read(doc)))
@@ -1374,11 +1347,11 @@ def main():
     check(in_readme == set(DOCS_DIR) and in_cheat == set(DOCS_DIR),
           "README's Documents and the CHEATSHEET's DOCUMENTS name every file in docs/ (%s)" % ", ".join(DOCS_DIR))
     # a moved doc is named only by its new path: INSTALL.md, CHEATSHEET.txt,
-    # CHANGELOG.md and CONTRIBUTING.md live in docs/ since v1.38,
+    # and CONTRIBUTING.md live in docs/ since v1.38,
     # so a bare name (or ~/.spark/CHEATSHEET.txt) is a broken pointer. The
     # CHANGELOG is history; docs/REFERENCE.md's Layout block names files by their
     # bare name under the docs/ entry, as every entry there does
-    old = re.compile(r"(?<!docs/)(?<![\w.-])(INSTALL\.md|CHEATSHEET\.txt|CHANGELOG\.md|CONTRIBUTING\.md)\b")
+    old = re.compile(r"(?<!docs/)(?<![\w.-])(INSTALL\.md|CHEATSHEET\.txt|CONTRIBUTING\.md)\b")
     scan = list(live) + ["bin/spark"] + sorted(os.path.join("lib", "spark", f) for f in os.listdir(libdir) if f.endswith(".py"))
     for d, _, fs in os.walk(os.path.join(ROOT, "templates")):
         scan += [os.path.relpath(os.path.join(d, f), ROOT) for f in fs]
@@ -1392,20 +1365,21 @@ def main():
     # stray folder), the page's source is named by no doc but the CHANGELOG,
     # and neither it nor the old folder exists
     loose = sorted(f for f in os.listdir(ROOT) if f.endswith((".md", ".txt")) and f not in ROOT_DOCS)
-    check(not loose, "the root holds only README.md, CREDITS.md, CLAUDE.md%s"
+    check(not loose, "the root holds only README.md, CHANGELOG.md, CREDITS.md%s"
           % ("" if not loose else " (found %s)" % ", ".join(loose)))
     stale = [d for d in live if "www/" in read(d)]
     check(not stale, "www/ is gone%s" % ("" if not stale else " (named in %s)" % ", ".join(stale)))
     for gone in ("www", "user guide"):
         check(not os.path.exists(os.path.join(ROOT, gone)), "%s does not exist" % gone)
     # the lists that are gone stay gone
-    for doc in ROOT_DOCS + ("docs/INSTALL.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md", "site.env.example"):
+    for doc in ("README.md", "CREDITS.md", "docs/INSTALL.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md",
+                "site.env.example"):    # the CHANGELOG is history
         check(not re.search(r"embers\.env|community\.env|\bcurated\b|PKG_QA|PKG_EDITOR|micro-aspell|\bbootconfig\b|SITE_SHELL|PKG_SHELL|PKG_CLI", read(doc)),
               "%s: no retired list word" % doc)
     # v1.62: the machine's look left core -- no doc but the CHANGELOG
     # names the verbs that set it
     for doc in ALL_DOCS:
-        if doc in ("docs/CHANGELOG.md", "site.env.example"):
+        if doc in ("CHANGELOG.md", "site.env.example"):
             continue
         m = re.search(r"\bspark (?:theme|font)\b|\bspark quiet (?:login|boot)\b|--theme\b|\bthemes/", read(doc))
         check(m is None, "%s: the look is not core%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
@@ -1417,7 +1391,7 @@ def main():
     # may hold that still load and that nothing reads
     keys = re.compile(r"\bSITE_QUIET_(?:START|AUDIO)\b|\bSPARK_LOOK_[A-Z]+|\bquiet_(?:start|audio)\b")
     for doc in ALL_DOCS + ("home/.config/spark/spark.env.example",):
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         m = gone.search(read(doc)) or (keys.search(read(doc)) if doc != "docs/REFERENCE.md" else None)
         check(m is None, "%s: no spark quiet, the look one switch (v1.69)%s"
@@ -1427,7 +1401,7 @@ def main():
     # variables, spark bar line) are described as generic; the
     # CHANGELOG alone keeps the history
     for doc in ALL_DOCS:
-        if doc == "docs/CHANGELOG.md":
+        if doc == "CHANGELOG.md":
             continue
         m = re.search(r"spark-shell|(?i:shell layer)|SHELL\.md|THEME_BTOP", read(doc))
         check(m is None, "%s: no shell layer%s" % (doc, " (found '%s')" % m.group(0) if m else ""))

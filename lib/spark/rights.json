@@ -27,11 +27,6 @@
     "development": {
       "license": "AGPL-3.0-only",
       "paths": [
-        ".claude/hooks/session-start.sh",
-        ".claude/settings.json",
-        ".claude/skills/spark-add-check-row/SKILL.md",
-        ".claude/skills/spark-land/SKILL.md",
-        ".claude/skills/spark-release/SKILL.md",
         ".githooks/commit-msg",
         ".githooks/pre-commit",
         ".githooks/pre-push",
@@ -54,7 +49,6 @@
     "documentation": {
       "license": "MIT",
       "paths": [
-        "CLAUDE.md",
         "docs/CHEATSHEET.txt",
         "docs/CONTRIBUTING.md"
       ]
@@ -73,7 +67,7 @@
       "paths": [
         "CREDITS.md",
         "README.md",
-        "docs/CHANGELOG.md"
+        "CHANGELOG.md"
       ]
     },
     "fixtures": {

@@ -328,6 +328,9 @@ After `Esc`, your shell waits up to 1 second for the next key. `Enter`,
 A change shows in the next shell you open. Your choice of keys is kept
 in `~/.config/spark/keys.env`, and `KEYS=off` there turns them off.
 
+For help with another device, name it in your question. If a detail
+matters, the model may ask for it.
+
 `spark chat` talks with the model. It goes on with your newest thread.
 `Esc` on an empty line, `/q` or `Ctrl-D` ends it. `Ctrl-C` cancels a
 reply. If a reply times out after words arrive, history keeps those
@@ -436,7 +439,9 @@ spark mcp call notes add_note text=milk
   you ask anything. It reports input bytes, plannable and dropped
   tools, and the projected brief's character count as JSON. Exit 0
   means the catalog fits; exit 2 means it cannot be used as supplied.
-  It does not contact a model or start a provider.
+  It does not contact a model or start a provider. When you ask for a
+  plan, the local engine checks that the request and a 400-token reply
+  fit. Other servers may only check the size when answering.
 
 For `spark edit`, `--at N` and `--sel A B` use UTF-8 byte boundaries.
 An offset inside a character is refused. With `--thread`, each question
@@ -537,6 +542,33 @@ That is 586 MB on Linux and 602 MB on macOS, in
 macOS asks once for the microphone: allow it. On Linux, a headset on
 the second card needs `SPARK_VOICE_DEVICE=plughw:1,0` in `spark.env`.
 `aplay -l` lists the cards. A recording is deleted once it is read.
+
+More to try, after the first hour in `README.md`. Some need an app from
+its Apps section. `Alt-s` is Option-s on a Mac.
+
+1. Run a command with a typo, such as `git pushh`. Press `Esc s` on the
+   empty line for the reason, and again for the fix.
+2. `?? how do I change the model`: follow up on the last answer.
+3. In micro with spark-micro, open an empty file, press `Alt-s` and
+   type `a short poem about this machine`.
+4. Press `Alt-s`, then `?` alone: a review opens beside your text.
+5. Select a stanza, press `Alt-s` and type `make it rhyme`. `Ctrl-Z`
+   undoes it.
+6. `spark edit --watch poem.md` in a second terminal comments on each
+   save.
+7. `man ls | spark read how do I sort by size`: an answer that quotes
+   the page.
+8. `spark drill --name spark < ~/.spark/docs/CHEATSHEET.txt`: practise
+   the commands.
+9. `journalctl -f | spark watch anything that fails`, on Linux: one
+    line when a line matches.
+10. `spark awaken`: a personality, and a face that waits, answers and
+    rests above your prompt. `spark look off` turns them off.
+11. `spark memory add "short answers"`, then `spark chat`. In the chat,
+    `/read @notes.txt what is due` answers from the file.
+12. Read section 5 before using `spark user invite NAME`. Phones need
+    HTTPS. Keep the admin login on the computer.
+    `spark serve https` only reports certificate status.
 
 ## 4. Models
 

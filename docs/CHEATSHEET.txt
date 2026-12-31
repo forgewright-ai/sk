@@ -205,6 +205,6 @@ WINDOWS
 DOCUMENTS
   docs/INSTALL.md                 install, models, updates, verify offline
   docs/CHEATSHEET.txt             this page
-  docs/CHANGELOG.md               what each release changed
+  CHANGELOG.md                    what each release changed
   docs/CONTRIBUTING.md            how to send a change
   docs/REFERENCE.md               maintainer's guide, weekly advisory check

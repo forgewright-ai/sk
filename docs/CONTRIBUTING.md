@@ -16,6 +16,9 @@ prove is named as a skip ("Validation boundaries" below).
 git clone https://github.com/forgewright-ai/sk.git spark
 cd spark
 git config core.hooksPath .githooks
+python3 bin/spark help        # run this checkout: there is no build step
+sh tests/gate.sh fast         # what a commit runs, in seconds
+python3 tests/docs_test.py    # one suite alone
 ```
 
 A commit runs the fast half of the gate, in seconds: privacy, secrets,
@@ -23,7 +26,16 @@ syntax, shellcheck and the docs. The full gate runs in CI, once for
 each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 13, Arch, Void, Fedora and openSUSE Tumbleweed containers. `sh
 tests/gate.sh full` runs the full gate on your own machine, in about
-10 minutes. `docs/REFERENCE.md`, "The gate", lists every step.
+7 minutes on 4 cores. Add `lint`, `smoke`, `serve` or `rest` to run one
+of its four groups. `docs/REFERENCE.md`, "The gate", lists every step.
+
+The full gate uses shellcheck, zsh, bubblewrap and mandoc beside Python
+and git. Test `bootstrap.sh` or `install.sh` with a scratch `HOME` and
+scratch `XDG_*` directories, never your own. When a CI job fails, run it
+again once at most, only to tell a flake from a fault.
+
+`docs/REFERENCE.md` is long. Read the section you need, such as
+"Layout", "Contracts", "Adding things" or "Never".
 
 A push to a branch runs CI, and its pull request shows the result. From
 a fork, the maintainer runs it. The maintainer approves the pull

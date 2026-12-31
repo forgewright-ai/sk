@@ -114,8 +114,8 @@ def check_documentation(groups, hashes):
     # Older text and examples keep their grant. Only these guides also
     # contain new executable examples. The file expressions cover parts.
     expected = {
-        "documentation": ("MIT", {"CLAUDE.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
-        "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "docs/CHANGELOG.md"}),
+        "documentation": ("MIT", {"docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
+        "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "CHANGELOG.md"}),
         "documentation-examples": (EXAMPLES, {"docs/INSTALL.md", "docs/REFERENCE.md"}),
     }
     scopes = {
