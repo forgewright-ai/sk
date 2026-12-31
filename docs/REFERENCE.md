@@ -4190,12 +4190,9 @@ change is a major.
 `spark help` and the check row count stay as they were. The diff
 outside `tests/` and the CHANGELOG is at most 400 lines, and every
 bullet is `- S<n>: ... (#N)`. The second line of `allowed-signers` is a
-second release key, which signed earlier patches. Its private half is
-sealed to one machine's hardware. Whoever has that machine can sign a
-release: a known exposure, taken by choice. A key change reaches the
-page's repository too. Its deploy pins its own copy of
-`allowed-signers`, so copy spark's there right after the release that
-adds the key.
+spare release key. A key change reaches the page's repository too. Its
+deploy pins its own copy of `allowed-signers`, so copy spark's there
+right after the release that changes the keys.
 
 Signing, once per machine: `git config gpg.format ssh` and `git config
 user.signingkey ~/.ssh/id_ed25519.pub`, with the private half beside it
