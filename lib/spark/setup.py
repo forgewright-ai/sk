@@ -661,6 +661,10 @@ def _shown(cfg, opts, voice, remote, local):
                 ui.left.append(ui.page.w("read-aloud") + ": {sk voice clear}")
     ui.go("check")
     ui.ready = True
+    # as chosen, or an earlier install whose servers were off: apply starts none
+    ui.off = local and config.load().service != "auto"
+    if ui.off and ui.drawn:
+        ui.left.append(ui.page.w("start"))
     if os.environ.get("SPARK_NO_APPLY") and not opts["demo"]:
         return rc
     silent = False
@@ -822,6 +826,7 @@ def _guided(cfg, opts, yes):
     notice(shown=True)
     choice, model = offers[want["model"]]
     voice = bool(want["voice"]) and not speaks
+    hush = speaks and want["voice"] is False or "read-aloud" in opts["without"] and voicemod.mode(cfg) != "off"
     if not drawn and not opts["quiet"]:
         wizard.rows_before(model, voice)
     # a person at the keys can type the password; --yes in a pipe never waits for one
@@ -839,6 +844,8 @@ def _guided(cfg, opts, yes):
     path = os.path.join(STATE_DIR, "setup.log")
     try:
         with contextlib.redirect_stdout(log), contextlib.redirect_stderr(log):
+            if hush:
+                voicemod.cmd_voice(["off"])
             if choice in ("own", "shared"):
                 rc = _join(want["machine"], want["you"], dict(opts, yes=True), True, voice, url if choice == "own" else "", keys_off)
             else:
@@ -871,7 +878,7 @@ def _guided(cfg, opts, yes):
         for line in ui.left:
             say(line)
         if opts["demo"] and not opts["quiet"]:
-            wizard.rows_after(choice, account)
+            wizard.rows_after(choice, account, ui.off)
     return rc
 
 
@@ -898,8 +905,13 @@ def _run(opts):
     user = _decide(cfg, "SITE_USER", opts["user"], cfg.user, "your name", yes)
     # a shared engine already runs on this box (spark serve share on) and this user
     # has no server of their own: join it -- no model to download, no root
-    voice = _voice_question(cfg, yes)
-    keys_off = _keys(cfg, yes)
+    told = opts["with"] + opts["without"]        # a part named on the line is not asked about
+    voice = "read-aloud" in opts["with"] if "read-aloud" in told else _voice_question(cfg, yes)
+    keys_off = "keys" not in opts["with"] if "keys" in told else _keys(cfg, yes)
+    if "read-aloud" in told and not voice:
+        from . import voice as voicemod
+        if voicemod.mode(cfg) != "off":
+            voicemod.cmd_voice(["off"])
     own = _own_engine(cfg, name, user, opts, yes, voice, keys_off)
     if own is not None:
         return own

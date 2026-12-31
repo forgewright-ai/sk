@@ -72,6 +72,9 @@ WORDS = {
     "below": ("see below", "veja abaixo", "ver abajo"),
     "of": ("of", "de", "de"),
     "ready": ("sk is ready.", "sk está pronto.", "sk está listo."),
+    "installed-off": ("sk is installed. The model is off.", "sk está instalado. O modelo está desligado.",
+                      "sk está instalado. El modelo está apagado."),
+    "start": ("Start the model first: {sk serve on}", "Ligue o modelo primeiro: {sk serve on}", "Enciende primero el modelo: {sk serve on}"),
     "left": ("Left for you to do:", "Falta você fazer:", "Te queda por hacer:"),
     "try": ("Open a new terminal. Type one of these, then press [ENTER]:",
             "Abra um novo terminal. Digite uma destas linhas e tecle [ENTER]:",
@@ -336,7 +339,7 @@ class Steps:
         self.items, self.total, self.done = [], 0, 0
         self.began, self.pos, self.way = None, 0, 1
         self.stop, self.thread, self.lock = threading.Event(), None, threading.Lock()
-        self.model, self.left, self.speed, self.ready = "", [], 0, False
+        self.model, self.left, self.speed, self.ready, self.off = "", [], 0, False, False
 
     # what setup calls
     def begin(self, downloads, model="", voice=False):
@@ -490,7 +493,7 @@ def license_rows(model, voice):
 
 def finish(page, steps, model, voice, log, account, demo=True):
     """The last page: what is left, what to try, the licenses."""
-    out = ["", "  " + page.c("1", page.w("ready")), ""]
+    out = ["", "  " + page.c("1", page.w("installed-off" if steps.off else "ready")), ""]
     if steps.left:
         out += page.para(page.w("left")) + [""] + [line for text in steps.left for line in page.para(text)] + [""]
     if demo:
@@ -520,7 +523,9 @@ def rows_before(model, voice):
     row("note", "ai", WORDS["wrong"][0])
 
 
-def rows_after(model, account):
+def rows_after(model, account, off=False):
+    if off:
+        row("todo", "serve", "the model is off -- sk serve on starts it")
     row("next", "try", "open a new terminal, then: " + ("sk model list" if model == "none" else "sk chat"))
     row("next", "ask", "type ? and what you want; nothing runs until a second Enter")
     if account:

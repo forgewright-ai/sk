@@ -15340,7 +15340,7 @@ def main():
             e.update(HOME=home_, XDG_CONFIG_HOME=home_ + "/.config", XDG_STATE_HOME=home_ + "/.local/state",
                      XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_PORT="9", NO_COLOR="1", LANG="C.UTF-8")
             m, s = _pty.openpty()
-            q = subprocess.Popen([sys.executable, SPARK, "setup", "--model", "none", *args], stdin=s, stdout=s, stderr=s, env=e,
+            q = subprocess.Popen([sys.executable, SPARK, "setup", *(() if "--model" in args else ("--model", "none")), *args], stdin=s, stdout=s, stderr=s, env=e,
                                  start_new_session=True)
             os.close(s)
             got, end, typed, seen_ = b"", time.time() + 60, list(typed), 0
@@ -15387,6 +15387,21 @@ def main():
         rc, out = screens(sh8, args=("--yes", "--plain"))
         t.ok(rc == 0 and out.startswith("note   license ") and "\nok     settings     saved\n" in out and "\u2588" not in out,
              "setup --yes --plain at a terminal: a pipe's rows, no screen", out[-600:])
+        # read aloud left out is turned off, on both ways through setup
+        for more in ((), ("--plain",)):
+            with open(sh8 + "/.config/spark/spark.env", "w") as f:
+                f.write("SPARK_VOICE=clear\n")
+            rc, out = screens(sh8, *([("your name [", b"\r"), ("Enter", b"\r")] if more else []), args=(*more, "--without", "read-aloud,keys", "--name", "m",
+                              "--user", "u", *(() if more else ("--yes",))))
+            t.ok(rc == 0 and "SPARK_VOICE=off\n" in kread(sh8 + "/.config/spark/spark.env"),
+                 "setup --without read-aloud%s: a voice that was on is off" % "".join(" " + m for m in more), out[-600:])
+        # a model whose server is off: the last page and the rows say so first
+        rc, out = screens(sh8, args=("--yes", "--no-serve", "--model", "qwen3-5-2b"))
+        t.ok(rc == 0 and "sk is installed. The model is off." in out and "sk serve on" in out and "sk is ready." not in out,
+             "setup, the model's server off: the last page says so and how to start it", out[-900:])
+        rc, out = screens(sh8, args=("--yes", "--plain", "--no-serve", "--model", "qwen3-5-2b"))
+        t.ok(rc == 0 and "\ntodo   serve        the model is off -- sk serve on starts it\nnext   try " in out,
+             "setup, the model's server off: a row says so before what is next", out[-600:])
         sh3 = os.path.join(home, "setup-pipe")
         os.makedirs(sh3 + "/.config/spark")
         rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none",
