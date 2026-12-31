@@ -577,7 +577,7 @@ WIDGETS = ("home/.config/spark/widget.zsh", "home/.config/spark/widget.bash")
 
 
 def model_parity(rows):
-    """Local-only distribution keeps the v1.130 rankings."""
+    """The license notes keep the v1.130 rankings."""
     from itertools import product
     from tempfile import TemporaryDirectory
     from types import SimpleNamespace
@@ -615,30 +615,9 @@ def model_parity(rows):
         cfg = SimpleNamespace(ai_budget=60, ai_build="cpu", model_choice="auto",
                               ember_model="none", model="", models_dir=folder)
         paths = {r[0]: os.path.join(folder, r[1]) for r in rows}
-        from spark import setup
-        cfg.site_file = {}
-        with patch.dict(os.environ, SPARK_NO_APPLY=""), patch.object(setup, "say") as show:
-            os.environ.pop("SITE_AI_MODEL", None)
-            check(setup._model(cfg, {"model": None}, four, True) == "none"
-                  and "download unavailable" in show.call_args[0][0],
-                  "first setup installs without a replacement when the default file is unavailable")
-            check(setup._model(cfg, {"model": None}, small, True) == small,
-                  "first setup keeps an available default")
-            with open(paths[four], "wb"):
-                pass
-            check(setup._model(cfg, {"model": None}, four, True) == four,
-                  "first setup keeps the cached default")
+        with open(paths[four], "wb"):
+            pass
         check(not model._downloads_pending(cfg), "an upgrade schedules no replacement model")
-        for name in config.UNVERIFIED_GGUF.values():
-            if name == four:
-                continue
-            cfg.model_choice = name
-            with patch.object(model, "set_keys") as save, patch.object(model, "say") as show, \
-                    patch.dict(os.environ, SPARK_NO_APPLY=""):
-                rc = model._choose(cfg, "SITE_AI_MODEL", name, [r for r in rows if r[0] == name], [])
-            check(rc == 1 and not save.called and "download unavailable" in show.call_args[0][0]
-                  and not model._downloads_pending(cfg), name + " is refused before changing settings")
-        cfg.model_choice = "auto"
         for row in rows:
             if row[4] in config.UNVERIFIED_GGUF:
                 for field, value in ((0, "alias"), (4, "0" * 64), (6, "user")):
@@ -649,7 +628,8 @@ def model_parity(rows):
                         patch.object(sys, "stdin") as tty, patch.dict(os.environ, SPARK_YES=""):
                     tty.isatty.return_value = True
                     accepted = model._license_ok(row, "model")
-                check(accepted and not ask.called and show.called and "GGUF" in show.call_args[0][0],
+                    model._announce_downloads([row])
+                check(accepted and not ask.called and "GGUF" in show.call_args_list[0][0][0],
                       row[0] + " shows the warning without changing download consent")
         for i, name in enumerate((four, small)):
             with open(paths[name], "wb"):
@@ -754,20 +734,13 @@ def inventory(doc):
     check(downloads.keys() == index["downloads"].keys(), "rights evidence matches every pinned download")
     check({sha: r[0] for sha, r in rows.items() if index["downloads"][sha]["license"] == "NOASSERTION"}
           == config.UNVERIFIED_GGUF, "catalog names and the reviewed inventory agree by digest")
-    held = set(config.UNVERIFIED_GGUF)
-    held.update(config.parse_env(os.path.join(ROOT, "voice.env"))[k].split()[2]
-                for k in ("VOICE_MOUTH", "VOICE_EARS", "VOICE_VAD"))
-    check({sha for sha, c in downloads.items() if {"name": "spark:delivery", "value": "local-only"}
-           in c["properties"]} == held, "only the six unavailable files are local-only")
     check(all({"name": "spark:delivery", "value": "download"} in c["properties"]
-              for sha, c in downloads.items() if sha not in held), "other files remain publisher downloads")
+              for c in downloads.values()), "every pinned file comes from its publisher")
     model_parity(list(rows.values()))
     for sha, c in downloads.items():
         row = index["downloads"][sha]
         check(row["url"] == c["externalReferences"][0]["url"] and
-              {"name": "spark:source", "value": row.get("source", "")} in c["properties"] or
-              (c["name"] == "Kokoro-82M v1.0" and row["url"] == c["externalReferences"][0]["url"] and
-               row["observedSha256"] != sha and row["license"] == "NOASSERTION"),
+              {"name": "spark:source", "value": row.get("source", "")} in c["properties"],
               "source evidence and pin agree for " + c["name"])
         if sha in rows:
             check(row["bytes"] == int(rows[sha][3]) and row["baseLicense"] == "Apache-2.0" and

@@ -357,6 +357,7 @@ def run(cfg, ask, answers=None):
         kept = None
         if answers["voice"] == "on":
             if not os.environ.get("SPARK_NO_APPLY"):
+                voice.terms(voice.missing())
                 try:
                     voice.fetch(cfg, again="spark awaken")
                 except voice.VoiceError as e:

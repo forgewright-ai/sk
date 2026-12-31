@@ -4131,8 +4131,7 @@ New executable examples use AGPL-3.0-only.
 Before release, review each `spark:review` and `NOASSERTION` entry.
 Stop if distribution rights, required notices or source for a shipped
 work are unresolved. A declared upstream license does not clear a
-download. A `spark:delivery` value of `local-only` identifies a file
-that spark can use from an existing installation but cannot fetch.
+download.
 The release job uses `--require-index` to compare every signed path
 with the rights index. Earlier signed inventories remain verifiable.
 The index records no permission to redistribute third-party binaries.

@@ -1,5 +1,15 @@
 # Changelog
 
+## v1.134
+
+- S2: a new install could not download the voice, or the models Qwen3
+  4B, 14B and 30B-A3B. Both download again, with the license notes
+  shown first. The voice's new file is pinned. An installed voice
+  stays as it is. Setup ends with how to add the voice later (#237)
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
 ## v1.133
 
 - S4: the guides linked to the old repository address. Install,

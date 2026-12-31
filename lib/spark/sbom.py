@@ -166,7 +166,7 @@ def _terms(item, delivery, evidence):
     props = item.setdefault("properties", [])
     props.append(_prop("spark:delivery", delivery))
     for key in ("source", "base", "baseLicense", "member", "notice", "noticeSha256",
-                "upstream", "observedSha256", "observedBytes", "review"):
+                "upstream", "review"):
         if key in evidence:
             props.append(_prop("spark:" + key, evidence[key]))
     if "bytes" in evidence and not any(p["name"] == "spark:bytes" for p in props):

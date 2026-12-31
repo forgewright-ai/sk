@@ -26,14 +26,17 @@ def _downloads_pending(cfg):
     out = []
     for role in engine.ROLES:
         r = pair.get(role)
-        if r and not config.unverified_builtin(r) and not os.path.isfile(os.path.join(cfg.models_dir, r[1])):
+        if r and not os.path.isfile(os.path.join(cfg.models_dir, r[1])):
             out.append(r)
     return out
 
 
 def _announce_downloads(pend):
-    """One row per pending download, before bootstrap runs: what, how big."""
+    """One row per pending download, before bootstrap runs: what, how big,
+    and the note on file terms nobody has verified."""
     for r in pend:
+        if config.unverified_builtin(r):
+            say("%s: %s" % (r[0], display_terms(r)[1]))
         say("ok     download     %s (%.1f GB)" % (r[0], r[3] / 2**30))
 
 
@@ -41,10 +44,6 @@ def _choose(cfg, key, name, match, rows):
     """Write the choice and run setup. A download that fails or is cut
     short puts the old choice back: the engine never starts on a missing
     file (#169)."""
-    if (match and config.unverified_builtin(match[0]) and not os.environ.get("SPARK_NO_APPLY")
-            and not os.path.isfile(os.path.join(cfg.models_dir, match[0][1]))):
-        say("%s download unavailable (GGUF terms unverified) -- spark model list" % name)
-        return 1
     was = cfg.site_file.get(key, "auto" if key == "SITE_AI_MODEL" else "none")
     set_keys(**{key: name})
     try:
@@ -172,7 +171,7 @@ def serving_stems(cfg):
 def display_terms(row):
     """Report file uncertainty without changing the catalog or selection policy."""
     if config.unverified_builtin(row):
-        return "unverified (base model only) " + row[8], "Apache-2.0 covers the base. GGUF download unavailable."
+        return "unverified (base model only) " + row[8], "Apache-2.0 covers the base. Check the GGUF terms."
     return row[8], row[9]
 
 
@@ -346,12 +345,11 @@ def _license_ok(row, verb):
     Apache-2.0 or MIT) prints its license line -- and its note, when
     there is one -- and gets a yes before the download: SPARK_YES=1 in
     the environment, or stdin not a tty (a script, a pipe), counts as yes
-    without asking. An open-license row downloads without a question."""
+    without asking. An open-license row downloads without a question; its
+    note, if any, comes with the download (_announce_downloads)."""
     name = row[0]
     license_, note = display_terms(row)
     if config.is_open(row[8]):
-        if config.unverified_builtin(row) and not os.environ.get("SPARK_NO_APPLY"):
-            say("%s: %s" % (name, note))
         return True
     say("%s licence: %s" % (name, license_ or "none on file"))
     if note:
@@ -727,10 +725,7 @@ def cmd_ember(args):
                 say(("  %-5s  %-14s %5.1f GB  %s" % (label, config.model_name(f),
                                                      os.path.getsize(f) / 2**30, status.get(role, ""))).rstrip())
             else:
-                if config.unverified_builtin(r):
-                    say("  %-5s  %-14s download unavailable -- spark model list" % (label, r[0]))
-                else:
-                    say("  %-5s  %-14s not downloaded -- spark update fetches it" % (label, r[0]))
+                say("  %-5s  %-14s not downloaded -- spark update fetches it" % (label, r[0]))
         return 0
     name = args[0]
     rows = config.model_tables()

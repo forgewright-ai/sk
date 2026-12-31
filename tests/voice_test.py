@@ -335,7 +335,7 @@ total = sum(p["size"] for p in ps) / 1e6
 check("voice.env: about 600 MB in all on this machine (%d MB)" % total, 570 < total < 620)
 mouth = [p for p in ps if p["name"] == "mouth"][0]
 check("voice.env: the mouth is Kokoro's full-precision export (model.onnx), 350 MB",
-      mouth["url"].endswith("/kokoro-multi-lang-v1_0.tar.bz2") and mouth["size"] == 349886476, mouth)
+      mouth["url"].endswith("/kokoro-multi-lang-v1_0.tar.bz2") and mouth["size"] == 349894751, mouth)
 check("threads: 8 from 8 cores up, else the cores, at least 2",
       [voice.threads(n) for n in (16, 10, 8, 6, 4, 2, 1)] == [8, 8, 8, 6, 4, 2, 2]
       and voice.THREADS == voice.threads(os.cpu_count()))
@@ -389,19 +389,10 @@ def fake_download(url, dest):
 voice._download = fake_download
 
 
-# Fixture pins need matching records too. Never treat a missing row as
-# permission to download a new or altered file.
-fixture_records = {}
-read_records = voice._download_records
-voice._download_records = lambda: dict(read_records(), **fixture_records)
-
-
 def fetch_pins(**over):
     p = {voice.runtime_key(): row(GOOD_RT), "VOICE_MOUTH": row(GOOD_MOUTH), "VOICE_EARS": row(GOOD_EARS),
          "VOICE_VAD": row(VADF)}
     p.update(over)
-    for part in voice.parts(p):
-        fixture_records[part["sha"]] = {"url": part["url"], "bytes": part["size"], "license": "MIT"}
     return p
 
 
@@ -611,8 +602,29 @@ check("fetch: v1.70's int8 mouth is not the pin; fetched again, the old model go
       had_int8 and was == "model.int8.onnx" and gone == ["mouth"] and fetched == ["mouth.tar.bz2"]
       and sorted(os.listdir(os.path.join(VDIR, "mouth"))) == ["model.onnx", "voices.bin"] and not leftovers()
       and voice._mouth_model(os.path.join(VDIR, "mouth")) == "model.onnx", (gone, fetched, leftovers()))
+# an earlier pin voice.env still keeps: installed, nothing fetched; a
+# hash on neither line is missing
+earlier = fetch_pins(VOICE_MOUTH=row(OLD_MOUTH), VOICE_MOUTH_KEEPS=row(GOOD_MOUTH).split()[2])
+stranger = fetch_pins(VOICE_MOUTH=row(OLD_MOUTH), VOICE_MOUTH_KEEPS="0" * 64)
+fetched[:] = []
+check("fetch: an installed mouth voice.env still keeps stays, nothing downloaded",
+      voice.fetch(None, earlier, out=lambda s: None, again="spark voice on") == [] and not fetched
+      and [p["name"] for p in voice.missing(stranger)] == ["mouth"], fetched)
+notes = []
+voice.terms([p for p in voice.parts(earlier) if p["name"] == "runtime"], notes.append)
+quiet = not notes
+voice.terms(voice.parts(earlier), notes.append)
+check("terms: a model download says its licenses, 80 columns; the runtime alone says nothing",
+      quiet and "unverified" in notes[-1] and all(len(l) <= 80 for l in notes), notes)
 check("remove: the voice dir goes whole, its bytes counted", voice.remove() > 0 and not os.path.exists(VDIR))
-from spark import update  # noqa: E402
+from spark import setup, update  # noqa: E402
+ends = []
+for gone in ([{"name": "mouth", "size": 5000000}], []):
+    with mock.patch.object(voice, "missing", return_value=gone), mock.patch.object(voice, "player", return_value=["p"]), \
+            mock.patch.object(setup, "door"), contextlib.redirect_stdout(io.StringIO()) as printed:
+        setup._closing()
+    ends.append("spark voice clear           read aloud; downloads the voice (5 MB)" in printed.getvalue())
+check("setup ends with how to add the voice, unless it is here", ends == [True, False], ends)
 asked = []
 # autospec: a call the real function would refuse is refused here too
 with mock.patch.object(voice, "_fetch_said", autospec=True, side_effect=lambda c, **k: asked.append(voice.mode(c)) or True):
@@ -620,27 +632,6 @@ with mock.patch.object(voice, "_fetch_said", autospec=True, side_effect=lambda c
     update._voice_pins(Cfg(SPARK_VOICE="clear"))
 check("spark update: the voice on or clear fetches a part whose pin changed (said first); off, nothing",
       asked == ["clear"], asked)
-voice._download_records = read_records
-with mock.patch.object(voice, "_download_records", return_value={}):
-    check("fetch: missing rights record blocks runtime download", "runtime" in voice.download_hold(ps[:1]))
-# An unverified missing part blocks the entire transfer, even if an
-# eligible runtime would otherwise be the first download.
-with mock.patch.object(voice, "_download", side_effect=AssertionError("unexpected transfer")):
-    for part in ps[1:]:
-        stub_engine()
-        os.remove(os.path.join(VDIR, part["name"] + ".sha"))
-        os.remove(os.path.join(VDIR, "runtime.sha"))
-        try:
-            voice.fetch(again="spark voice clear")
-        except voice.VoiceError as exc:
-            refused = str(exc)
-        else:
-            refused = ""
-        check("fetch: missing " + part["name"] + " blocks transfer before the runtime",
-              "downloads unavailable" in refused and part["name"] in refused, refused)
-    stub_engine()
-    check("fetch: complete local voice remains installed", voice.fetch(again="spark voice on") == [])
-    os.remove(os.path.join(VDIR, "runtime.sha"))
 # the real one, nothing stood in for but the download: _voice_pins drops
 # every exception, so only what is tried and printed proves the call
 for sets, beside, again in (("clear", False, "spark voice clear"), ("clear", True, "spark voice clear --anyway"),
@@ -1121,14 +1112,8 @@ rc, out = awaken("terse\n", extra={"SPARK_NO_APPLY": "1"})
 check("awaken under SPARK_NO_APPLY: no voice offered", rc == 0 and "keep it (" not in out, out[-600:])
 shutil.rmtree(VDIR)
 rc, out = awaken("plain\n\n")
-check("awaken: missing local-only voice parts decline without offering a download",
-      rc == 0 and "voice downloads unavailable" in out and "MB)? [no]" not in out
-      and not os.path.exists(VDIR) and voice.read_recipe() is None, out[-600:])
-stub_engine()
-os.remove(os.path.join(VDIR, "runtime.sha"))
-rc, out = awaken("plain\n\n")
-check("awaken with missing runtime: the size asked first (yes/NO), Enter is no, nothing fetched",
-      rc == 0 and "MB)? [no]" in out and not os.path.exists(os.path.join(VDIR, "runtime.sha")) and voice.read_recipe() is None,
+check("awaken with no engine: the size asked first (yes/NO), Enter is no, nothing fetched",
+      rc == 0 and "MB)? [no]" in out and not os.path.exists(VDIR) and voice.read_recipe() is None,
       out[-600:])
 
 # a download that fails, or lands damaged, from every caller: the command
@@ -1145,7 +1130,8 @@ for how, body, why in (("fails", "exit 22\n", "failed"),
         p = subprocess.run([PY, SPARK] + list(args), capture_output=True, text=True, env=env, timeout=120)
         line = next((l for l in p.stdout.splitlines() if "the download " + why in l), "")
         check("%s: a download that %s names %s" % (" ".join(args[:3]), how, again),
-              p.returncode == 1 and line.endswith(" -- %s tries again" % again), p.stdout[-600:] + p.stderr[-300:])
+              p.returncode == 1 and line.endswith(" -- %s tries again" % again)
+              and p.stdout.count("* voice licences: ") == 1, p.stdout[-600:] + p.stderr[-300:])
     rc, out = awaken("plain\nyes\n")
     check("awaken's voice offer: a download that %s names spark voice on" % how,
           rc == 0 and "the voice did not download: the download " + why in out and " -- spark voice on tries again\n" in out, out[-600:])

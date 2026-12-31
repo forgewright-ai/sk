@@ -63,7 +63,6 @@ def facts():
         ("ENGINE_HOME", engine.engine_dir(cfg)),
         ("SPARK_PICK", row_line(pair["spark"]) if pair.get("spark") else ""),
         ("EMBER_PICK", row_line(pair["ember"]) if pair.get("ember") else ""),
-        ("LOCAL_ONLY_MODELS", " ".join(r[0] for r in pair.values() if r and config.unverified_builtin(r))),
         ("CAP_NOTE", engine.cap_note(cfg)),
         ("MODEL_ROWS", rows),
         ("LOCAL_TOKEN_FILE", cfg.local_token_file),
