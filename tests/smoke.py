@@ -12259,14 +12259,25 @@ def main():
         p = subprocess.Popen([sys.executable, SPARK, "edit", "--watch", draft],
                              stdout=subprocess.PIPE, stderr=subprocess.PIPE, text=True,
                              env=dict(env, SPARK_EDIT_WATCH_POLL="0.1"))
+        def lines(n, seconds=20):
+            # wait for what it prints, never for a guessed time: a busy
+            # runner can take a second to start it
+            got, end = b"", time.monotonic() + seconds
+            while got.count(b"\n") < n and select.select([p.stdout], [], [], max(0, end - time.monotonic()))[0]:
+                more = os.read(p.stdout.fileno(), 4096)
+                if not more:
+                    break
+                got += more
+            return got.decode()
         try:
-            time.sleep(0.4)
+            wout = lines(1)
             with open(draft, "a") as f:
                 f.write("\nA second paragraph about the gate.\n")
-            time.sleep(0.6)
+            wout += lines(1)
         finally:
             p.terminate()
-        wout, werr = p.communicate(timeout=10)
+        rest, werr = p.communicate(timeout=10)
+        wout += rest
         t.ok("edit --watch" in wout and len(wout.splitlines()) >= 2,
              "edit --watch: it announces the draft and comments on a saved stanza", repr(wout[:200]) + werr[:200])
         # a rotated token mid-run ends the companion the same way: one
