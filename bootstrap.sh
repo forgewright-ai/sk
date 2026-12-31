@@ -68,11 +68,6 @@ model_pick() {
     if [ "${1:-spark}" = ember ]; then _row=$EMBER_PICK; else _row=$SPARK_PICK; fi
     [ -z "$_row" ] || printf '%s\n' "$_row"
 }
-# Keep the chosen row and any installed file. Never fetch a replacement
-# for a built-in weight with unverified terms.
-local_model_only() {
-    case " $LOCAL_ONLY_MODELS " in *" $1 "*) return 0 ;; *) return 1 ;; esac
-}
 # every model row (the list, then yours), trailing mark: - the list, u yours
 model_rows_all() { [ -z "$MODEL_ROWS" ] || printf '%s\n' "$MODEL_ROWS"; }
 # the package family and its names: brew on macOS; on Linux the distro's
@@ -111,7 +106,7 @@ list_models() {
             printf ' %s %-20s %6s GB  %s\n' "$src" "$name" "$ram" "$file"
         done
         echo "u = yours"
-        echo "? = GGUF terms unverified (Apache-2.0 base only), local files only"
+        echo "? = GGUF terms unverified (Apache-2.0 base only)"
         return
     fi
     total=$MEM_GB; budget=$(( total * ${SITE_AI_BUDGET:-60} / 100 ))
@@ -126,7 +121,7 @@ list_models() {
         [ "$src" = - ] && src=' '
         printf '%s%s %-20s %6s GB  %s  %s\n' "$mark" "$src" "$name" "$ram" "$v" "$file"
     done
-    echo "? = GGUF terms unverified (Apache-2.0 base only), local files only"
+    echo "? = GGUF terms unverified (Apache-2.0 base only)"
     printf 'spark: %s\n' "${spick:-none}"
     printf 'ember: %s\n' "${epick:-none}"
     if [ -n "$spick" ]; then
@@ -581,8 +576,6 @@ for role in spark ember; do
         skip "$rname" "nothing chosen"
     elif [ -f "$MODELS_DIR/$2" ]; then
         ok "$rname" "$1"
-    elif local_model_only "$1"; then
-        row todo "$rname" "$1 download unavailable (GGUF terms unverified) -- spark model list"
     elif need "$rname" "download $1 ($(( $4 / 1048576 )) MB)"; then
         mkdir -p "$MODELS_DIR"
         fetch "$3" "$MODELS_DIR/$2.part" "$5"

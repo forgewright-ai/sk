@@ -167,13 +167,6 @@ def _model(cfg, opts, default, yes):
             raise Abort("no model named %s -- %s" % (name, choices), 2)
         _announce_license(rows, name)
         return name
-    # A fresh setup can still install the shell without fetching or
-    # choosing a different model. Leave the usual auto fallback intact.
-    pick = next((r for r in rows if r[0] == default), None)
-    if (pick and config.unverified_builtin(pick) and not os.environ.get("SPARK_NO_APPLY")
-            and not cfg.model and not os.path.isfile(os.path.join(cfg.models_dir, pick[1]))):
-        default = "auto" if engine.model_file(cfg) else "none"
-        say("* %s download unavailable -- default %s, spark model list for other choices" % (pick[0], default))
     while True:
         name = _ask("model", default, yes)
         if name in valid:
@@ -346,6 +339,10 @@ def _closing():
     say("  spark check                 what needs attention")
     say("  spark chat                  ask a harmless question, such as What is 2 + 2?")
     say("  ? how many files are here   a command lands in your line; Enter runs it")
+    from . import voice
+    gone = voice.missing()
+    if gone and voice.player():
+        say("  spark voice clear           read aloud; downloads the voice (%d MB)" % voice._mb(sum(x["size"] for x in gone)))
     door(line=NEW_SHELL_DOOR)
 
 
@@ -433,11 +430,6 @@ def _voice_question(cfg, yes):
     asked when SPARK_VOICE is already set, or nobody is there to answer."""
     global ASKED
     if yes or os.environ.get("SPARK_VOICE") or "SPARK_VOICE" in cfg.spark_file:
-        return False
-    from . import voice
-    hold = voice.download_hold(voice.missing())
-    if hold and not os.environ.get("SPARK_NO_APPLY"):
-        say("* " + hold)
         return False
     ASKED = True
     return question(VOICE_QUESTION, "no").lower() in ("y", "yes")
@@ -686,18 +678,10 @@ def _run(opts):
         say()          # one blank line after the questions; none when there were none
     default = _table(cfg, quiet=yes and not opts["demo"])
     model = _model(cfg, opts, default, yes)
-    if not os.environ.get("SPARK_NO_APPLY") and not cfg.model:
-        # Check the proposed choice, even when --model auto replaces
-        # a named setting. An existing fallback is valid only for auto.
-        class Proposed(config.Config):
-            model_choice = model
-
-        proposed = Proposed()
-        chosen = engine.chosen_rows(proposed)["spark"]
-        if (chosen and config.unverified_builtin(chosen)
-                and not os.path.isfile(os.path.join(cfg.models_dir, chosen[1]))
-                and (model != "auto" or not engine.model_file(proposed))):
-            raise Abort("download unavailable for %s -- spark setup --model NAME or --model none" % chosen[0])
+    if model == "auto" and not cfg.model:
+        pick = engine.chosen_rows(cfg)["spark"]
+        if pick and config.unverified_builtin(pick):
+            _announce_license([pick], pick[0])
     say()
     _step(2)
     _write(name, user, model, keys_off, opts["demo"])

@@ -102,9 +102,8 @@ spark chat                      talk with the model
   Add a project path to review an independent change separately.
 - `spark ask`, `spark read`, `spark drill`, `spark watch`: work with a
   text.
-- `spark model` lists models and licenses.
-  `spark model NAME` selects one. Models with unverified file terms
-  work from an existing local copy only.
+- `spark model` lists models and licenses. `spark model NAME` selects
+  one. Three models have unverified file terms, and the list marks them.
 - `spark client` shows the server. `spark client URL` changes it.
 - `spark mcp`: the tools of the MCP servers you put on its list, such
   as the parts of a desktop. A tool that can destroy asks you first.
@@ -119,8 +118,7 @@ spark chat                      talk with the model
   Other servers may only check the size when answering.
 - `spark serve on`: use this machine's model from a browser or another
   machine. [Read about network access](#on-this-machine) before sharing.
-- `spark voice on` reads aloud with an installed voice. New voice
-  model downloads are unavailable.
+- `spark voice on` reads aloud. It downloads the voice first.
 - `spark setup --yes --no-demo` sets up spark without asking you
   questions or sending the first example to the model.
 - `spark awaken` gives spark a personality and a look. To give the

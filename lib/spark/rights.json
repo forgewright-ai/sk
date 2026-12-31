@@ -455,7 +455,6 @@
       "notice": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "2fde00ce69dd4899c70d020845e2638353015bba0fdf161b3eb965f2bca4464e": {
-      "acquisition": "local-only",
       "license": "NOASSERTION",
       "url": "https://huggingface.co/bartowski/Qwen_Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
       "bytes": 2497280736,
@@ -502,7 +501,6 @@
       "notice": "https://www.apache.org/licenses/LICENSE-2.0"
     },
     "915913e22399475dbe6c968ac014d9f1fbe08975e489279aede9d5c7b2c98eb6": {
-      "acquisition": "local-only",
       "license": "NOASSERTION",
       "url": "https://huggingface.co/bartowski/Qwen_Qwen3-14B-GGUF/resolve/main/Qwen_Qwen3-14B-Q4_K_M.gguf",
       "bytes": 9001753632,
@@ -513,7 +511,6 @@
       "review": "No quantizer license declaration; Apache-2.0 describes the base only"
     },
     "382b4f5a164d200f93790ee0e339fae12852896d23485cfb203ce868fea33a95": {
-      "acquisition": "local-only",
       "license": "NOASSERTION",
       "url": "https://huggingface.co/bartowski/Qwen_Qwen3-30B-A3B-Instruct-2507-GGUF/resolve/main/Qwen_Qwen3-30B-A3B-Instruct-2507-Q4_K_M.gguf",
       "bytes": 18632183808,
@@ -1316,15 +1313,14 @@
       ],
       "notice": "https://github.com/k2-fsa/sherpa-onnx/tree/11afbd009a7f8c08f4bcf2fc1b265d0df4670fbf/cmake"
     },
-    "60703707bc05ccd48d60e1eb723f38b07d6e474795a0b6a588d7220400e0f7a4": {
-      "acquisition": "local-only",
+    "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c": {
       "license": "NOASSERTION",
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/tts-models/kokoro-multi-lang-v1_0.tar.bz2",
       "base": "https://huggingface.co/hexgrad/Kokoro-82M/tree/f3ff3571791e39611d31c381e3a41a3af07b4987",
       "baseLicense": "Apache-2.0",
-      "review": "Published archive differs from pin; verify export, voice bank, dictionaries and eSpeak data before use or redistribution",
-      "observedSha256": "554078e536e7f426be00f3bda601307dbc26b3baa3607af962abe61fe167c25c",
-      "observedBytes": 349894751,
+      "source": "https://huggingface.co/csukuangfj/kokoro-multi-lang-v1_0/tree/8da34122463e59320677a45b8b86ff182ba07c82",
+      "bytes": 349894751,
+      "review": "Archive files match the source revision; no declaration for the export, voice bank, dictionaries or eSpeak data",
       "dependencies": {
         "espeak-ng-data": {
           "license": "NOASSERTION",
@@ -1335,7 +1331,6 @@
       }
     },
     "911b2083efd7c0dca2ac3b358b75222660dc09fb716d64fbfc417ba6c99ff3de": {
-      "acquisition": "local-only",
       "license": "MIT",
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-whisper-base.tar.bz2",
       "bytes": 207557382,
@@ -1355,7 +1350,6 @@
       }
     },
     "9e2449e1087496d8d4caba907f23e0bd3f78d91fa552479bb9c23ac09cbb1fd6": {
-      "acquisition": "local-only",
       "license": "MIT",
       "url": "https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/silero_vad.onnx",
       "bytes": 643854,

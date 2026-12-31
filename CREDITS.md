@@ -1,13 +1,12 @@
 # spark -- credits and licenses
 
-spark vendors none of the projects below but the three fonts, which
-sit in `lib/spark/forge/fonts/` for the page. Available downloads come
-from their publishers and are checked against pinned hashes.
-Models marked local-only stay on your machine. apt, pacman, xbps, dnf
+spark vendors none of the projects below but the three fonts, which sit
+in `lib/spark/forge/fonts/` for the page. Downloads come from their
+publishers and are checked against pinned hashes. apt, pacman, xbps, dnf
 and zypper install the rest from their own repositories. spark's own
-code is AGPL-3.0-only (`LICENSE`). Earlier MIT grants remain in
-force. See `NOTICE` and `LICENSES/MIT.txt`.
-The banner in `home/.config/spark/banner` is spark's own artwork.
+code is AGPL-3.0-only (`LICENSE`). Earlier MIT grants remain in force.
+See `NOTICE` and `LICENSES/MIT.txt`. The banner in
+`home/.config/spark/banner` is spark's own artwork.
 
 ## The engine
 
@@ -27,17 +26,15 @@ Release v1.13.8 (`VOICE_RUNTIME_VERSION` in `voice.env`), 3 flavours,
 each pinned by size and sha256: Linux x64, Linux arm64 and macOS. Each
 carries onnxruntime -- https://github.com/microsoft/onnxruntime -- MIT.
 
-`spark voice on` and `clear` can use a local installation in
-`~/.local/share/spark/voice`. The sizes and hashes in `voice.env`
-identify the files. Downloads of these three models are unavailable.
-The upstream terms below cover the original works. The terms for
-the converted files and related data still need verification.
+`spark voice on` or `clear` downloads the models into
+`~/.local/share/spark/voice`, each pinned by size and sha256 in
+`voice.env`. The upstream terms below cover the original works. The
+terms for the converted files and related data still need verification.
 
 - Kokoro-82M v1.0 -- https://huggingface.co/hexgrad/Kokoro-82M --
   Apache-2.0 for the base model. The voice needs espeak-ng-data --
   https://github.com/espeak-ng/espeak-ng -- GPL-3.0-or-later for
-  the upstream project. Check the data files separately. The current
-  Kokoro download differs from the pin. Keep the checksum check on.
+  the upstream project. Check the data files separately.
 - Whisper base -- https://github.com/openai/whisper -- MIT, the ears,
   in sherpa-onnx's int8 export.
 - Silero VAD -- https://github.com/snakers4/silero-vad -- MIT: where a
@@ -107,9 +104,9 @@ sha256 come from Hugging Face's file metadata, and every row in
 and unsloth, and IBM's own for Granite.
 
 These are base model terms. Three bartowski model cards omit a
-license at the recorded revisions. The quantized files for Qwen3 4B,
-14B and 30B-A3B are local-only. `spark ver --sbom` lists both
-sources, the exact file hashes and unresolved terms.
+license at the recorded revisions. Check the quantized files for
+Qwen3 4B, 14B and 30B-A3B before redistribution. `spark ver --sbom`
+lists both sources, the exact file hashes and unresolved terms.
 
 - Gemma 4 (E2B, E4B, 26B-A4B) -- https://huggingface.co/google --
   Apache-2.0.
