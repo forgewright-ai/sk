@@ -118,6 +118,10 @@ def check_documentation(groups, hashes):
         "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "CHANGELOG.md"}),
         "documentation-examples": (EXAMPLES, {"docs/INSTALL.md", "docs/REFERENCE.md"}),
     }
+    if "docs/CHANGELOG.md" in groups.get("documentation-prose", {}).get("paths", ()):
+        # The layout through v1.134. The offline check still rebuilds those releases.
+        expected["documentation"][1].add("CLAUDE.md")
+        expected["documentation-prose"] = (PROSE, {"CREDITS.md", "README.md", "docs/CHANGELOG.md"})
     scopes = {
         "documentation-prose": "MIT for inherited v1.130 material and CC BY-SA 4.0 for new project prose. See NOTICE.",
         "documentation-examples": ("MIT for inherited v1.130 material, CC BY-SA 4.0 for new project prose "

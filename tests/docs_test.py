@@ -654,6 +654,11 @@ def documentation_terms(groups):
     cc = release["CC_TEXT"]
     digest = hashlib.sha256(read(cc).encode()).hexdigest()
     check_terms(groups, {cc: digest})
+    older = deepcopy(groups)    # the layout through v1.134, which the offline check still reads
+    older["documentation"]["paths"] = ["CLAUDE.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"]
+    older["documentation-prose"]["paths"] = ["CREDITS.md", "README.md", "docs/CHANGELOG.md"]
+    older["documentation-examples"]["paths"] = ["docs/INSTALL.md", "docs/REFERENCE.md"]
+    check_terms(older, {cc: digest})
     for label, role, field, value in (
             ("missing terms", None, None, None),
             ("changed terms", None, None, "0" * 64),
