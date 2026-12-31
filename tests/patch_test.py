@@ -115,7 +115,7 @@ def scratch_env(home):
     return env
 
 
-VERSION_LINE = re.compile(r"^spark \S+(?= [·|] AGPL-3\.0-only$)", re.M)
+VERSION_LINE = re.compile(r"^(?:spark|sk) \S+(?= [·|] AGPL-3\.0-only$)", re.M)
 
 
 def help_at(tree, env):

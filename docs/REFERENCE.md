@@ -4266,7 +4266,7 @@ ssh-keygen (openssh). `get` asks for both before it clones.
    Deploy is `spark update` everywhere. A main checkout pulls, and a
    checkout on a tag moves to the new one. Either way it converges:
    bootstrap.sh, then `spark check`, must both come back clean. `spark
-   ver` there prints exactly `spark X.Y` at the tag, and `spark X.Y+N` N
+   ver` piped prints exactly `sk X.Y` at the tag, and `sk X.Y+N` N
    commits past it on a developer clone (`main`, via `SPARK_REF=main`).
 
 Author metadata (the name and e-mail on commits) is outside the privacy

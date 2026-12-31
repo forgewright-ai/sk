@@ -5,6 +5,9 @@
 - `sk` and `fsk` are two more names for `spark`, with the same
   commands and Tab completion. If another program is already called
   `sk`, setup leaves it alone and says to use `fsk`.
+- The banner says SK. `sk ver` shows the version, the license and the
+  address beside it. In a pipe it prints one line, `sk 1.135`, for a
+  script.
 - The installer and the version line use the current address,
   github.com/forgewright-ai/sk.
 - Every document except the README, changelog and credits is now in

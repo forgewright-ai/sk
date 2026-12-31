@@ -1,6 +1,6 @@
 # spark
 
-<img src="assets/banner.svg" alt="spark" width="400">
+<img src="assets/banner.svg" alt="sk" width="160">
 
 A local AI for your shell. It runs a model on your own machine by
 default, with no account or telemetry. If you configure another model

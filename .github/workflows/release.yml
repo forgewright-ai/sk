@@ -96,12 +96,9 @@ jobs:
       - name: the tag agrees with spark ver
         run: |
           v=${GITHUB_REF_NAME#v}
-          # `spark X.Y · AGPL-3.0-only`, or `spark X.Y | AGPL-3.0-only` where the terminal is ASCII
-          line=$(python3 bin/spark ver | grep '^spark ')
-          case $line in
-            "spark $v · AGPL-3.0-only"|"spark $v | AGPL-3.0-only") ;;
-            *) echo "release: tag $GITHUB_REF_NAME but spark ver says: $line"; exit 1 ;;
-          esac
+          line=$(python3 bin/spark ver)   # in a pipe, one line: `sk X.Y`
+          [ "$line" = "sk $v" ] \
+            || { echo "release: tag $GITHUB_REF_NAME but spark ver says: $line"; exit 1; }
       - name: build reproducible assets from the signed tree
         run: |
           python3 .github/release-assets.py build "$GITHUB_REF_NAME" "$RUNNER_TEMP/spark-release" --require-index \

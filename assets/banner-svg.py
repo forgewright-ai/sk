@@ -35,7 +35,7 @@ lines = [re.sub(r"\\033\[[0-9;]*m", "", l.rstrip("\n")) for l in open(sys.argv[1
 lines = [l for l in lines if l.strip()][:6]
 width = max(len(l) for l in lines) * CELL_W
 height = len(lines) * CELL_H
-out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="spark">'
+out = ['<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 %d %d" width="%d" height="%d" role="img" aria-label="sk">'
        % (width, height, width, height)]
 for row, line in enumerate(lines):
     colour = COLOURS[row % len(COLOURS)]

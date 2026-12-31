@@ -193,9 +193,9 @@ def tests_gated():
     check("sh tests/land.sh --passed" in read(".github/workflows/release.yml"),
           "release.yml asks tests/land.sh --passed before it releases")
     release = read(".github/workflows/release.yml")
-    check('"spark $v · AGPL-3.0-only"|"spark $v | AGPL-3.0-only")' in release
+    check('[ "$line" = "sk $v" ]' in release
           and 'build "$GITHUB_REF_NAME" "$RUNNER_TEMP/spark-release" --require-index' in release,
-          "release checks both signed version lines and requires the current rights index")
+          "release checks the signed version line and requires the current rights index")
     for guide in ("docs/INSTALL.md", "docs/REFERENCE.md"):
         text = re.sub(r"\\\n[ \t]*", "", read(guide))
         commands = list(re.finditer(r"(?m)^ *python3 \.github/release-assets\.py verify (.+)$", text))
@@ -867,19 +867,20 @@ def shell_keys():
 
 
 def quiet():
-    """v1.72, less noise, as the docs state it: `spark ver` prints the
-    logo, the version and (v1.112) its license and repo, and no credits
-    line; `spark ver --credits` adds them; `spark check`'s usage names
+    """v1.72, less noise, as the docs state it: `spark ver` piped prints
+    `sk X.Y` alone (v1.135); `spark ver --credits` adds the license, the
+    repo and the credits; `spark check`'s usage names
     --all, and the cheatsheet and INSTALL name `spark check --all` and
     `spark ver --credits`."""
     import subprocess
     spark = [sys.executable, os.path.join(ROOT, "bin", "spark")]
     ver = subprocess.run(spark + ["ver"], capture_output=True, text=True).stdout
     cred = subprocess.run(spark + ["ver", "--credits"], capture_output=True, text=True).stdout
-    last = [l for l in ver.split("\n") if l.strip()][-2:]
-    check(len(last) == 2 and re.match(r"^spark \S+ [·|] AGPL-3\.0-only$", last[0]) is not None
-          and urlsplit("https://" + last[1]).netloc == "github.com" and "CREDITS.md" not in ver,
-          "spark ver ends with spark X.Y · AGPL-3.0-only and the repo, and prints no credits line")
+    check(re.fullmatch(r"sk \S+\n", ver) is not None, "spark ver in a pipe prints one line, sk X.Y")
+    lines = cred.split("\n")
+    check(re.match(r"^sk \S+ [·|] AGPL-3\.0-only$", lines[0]) is not None
+          and urlsplit("https://" + lines[1]).netloc == "github.com",
+          "spark ver --credits starts with sk X.Y · AGPL-3.0-only and the repo")
     check("CREDITS.md" in cred, "spark ver --credits names CREDITS.md")
     from spark import check as checkmod
     check(re.search(r"(?m)^  spark check --all\b", checkmod.USAGE) is not None,
