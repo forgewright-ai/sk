@@ -61,6 +61,16 @@ class ServiceSafety(unittest.TestCase):
             if (self.home / "log").exists():
                 self.assertNotRegex((self.home / "log").read_text(), r"disable|restart|reset-failed| stop ")
 
+    def test_restart_outlasts_an_answer(self):
+        # systemd gives an engine in the middle of an answer 90 s to stop
+        from spark import engine
+        with patch.object(engine.subprocess, "run") as run:
+            for args in (["stop", "x"], ["try-restart", "x"], ["disable", "--now", "x"]):
+                engine.sysctl(args)
+                self.assertGreater(run.call_args.kwargs["timeout"], 90, args)
+            engine.sysctl(["show", "x"], timeout=5)
+            self.assertEqual(run.call_args.kwargs["timeout"], 5)
+
     def test_client_never_restarts(self):
         self.call(sys.executable, "bin/spark", "update", "--converge",
                   SITE_AI_MODEL="none", SITE_PEER_AI_URL="http://127.0.0.1:39112")

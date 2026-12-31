@@ -351,7 +351,7 @@ def disable(name):
     else:
         return
     try:
-        if sysctl(cmd, timeout=60)[0] or sysctl(["show-environment"])[0]:
+        if sysctl(cmd)[0] or sysctl(["show-environment"])[0]:
             raise ValueError("could not confirm shutdown of " + name)
         verify_stopped(name)
     except (ValueError, OSError):

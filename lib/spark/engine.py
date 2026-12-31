@@ -9,7 +9,7 @@ import re
 import signal
 import subprocess
 import time
-from contextlib import contextmanager
+from contextlib import contextmanager, nullcontext
 
 from . import (CONFIG_DIR, HOME, IS_MAC, LOCK_FILE, PID_FILE, REPO, SERVE_LOG, SERVE_URL_FILE, STATE_DIR, TOKEN_FILE, config,
                init_shape, is_musl, run, state_dir)
@@ -1407,12 +1407,24 @@ def user_bus_env():
     return env
 
 
+# systemctl's verbs that wait for a unit to stop. An engine in the middle
+# of an answer goes on until systemd ends it, 90 s by default: a shorter
+# wait calls a restart that is under way a failure
+SYSTEMD_WAIT = 120
+SYSTEMD_WAITING = ("stop", "restart", "try-restart", "start", "enable", "disable")
+
+
 def sysctl(args, timeout=20):
     """(rc, stdout, stderr) of `systemctl --user ARGS`, with the bus env;
-    never raises (rc -1 when systemctl is missing or hangs)."""
+    never raises (rc -1 when systemctl is missing or hangs). A verb that
+    waits (SYSTEMD_WAITING) is allowed SYSTEMD_WAIT, under the pulse."""
+    from . import text
+    args = list(args)
+    waits = bool(args) and args[0] in SYSTEMD_WAITING
     try:
-        p = subprocess.run(["systemctl", "--user"] + list(args), capture_output=True, text=True,
-                           timeout=timeout, env=user_bus_env())
+        with text.pulse() if waits else nullcontext():
+            p = subprocess.run(["systemctl", "--user"] + args, capture_output=True, text=True,
+                               timeout=SYSTEMD_WAIT if waits else timeout, env=user_bus_env())
         return p.returncode, p.stdout, p.stderr
     except (OSError, subprocess.SubprocessError):
         return -1, "", ""
@@ -1497,7 +1509,7 @@ def service_stop(noreload, unit="serve"):
     if noreload:
         lifecycle.disable(name)
         return undo
-    sysctl(["stop", name], timeout=30)
+    sysctl(["stop", name])
     return "systemctl --user start " + short
 
 
@@ -1554,7 +1566,7 @@ def service_start(cfg, unit="serve"):
     from . import lifecycle
     if not lifecycle.owned(unit_name(unit)) or lifecycle.conflict(unit_name(unit)):
         return False
-    rc, out, err = sysctl(["enable", "--now", name], timeout=30)
+    rc, out, err = sysctl(["enable", "--now", name])
     if rc == 0:
         return True
     why = ((err or out).strip().splitlines() or ["systemctl exited %d" % rc])[0]
@@ -1592,7 +1604,7 @@ def kickstart(cfg, unit="serve", restart=False, *, only_running=False):
     if not lifecycle.owned(unit_name(unit)) or lifecycle.conflict(unit_name(unit)):
         return False
     verb = "try-restart" if only_running else "restart" if restart else "start"
-    rc, out, err = sysctl([verb, unit_name(unit)], timeout=30)
+    rc, out, err = sysctl([verb, unit_name(unit)])
     if rc == 0:
         return True
     # a start that did not happen is not a start: the unit keeps serving
