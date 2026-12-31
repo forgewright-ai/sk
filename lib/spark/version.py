@@ -195,4 +195,4 @@ def source_url(v, configured="", repo=REPO):
             or git("status", "--porcelain", "--untracked-files=normal") != ""
             or update.verified(tag, repo)[0] != "spark-release"):
         return ""
-    return "https://" + upstream + "/tree/" + sha
+    return "https://github.com/forgewright-ai/sk/tree/" + sha      # an older origin redirects there

@@ -269,6 +269,10 @@ the keys spark can add to your shell and what each one replaces there.
 Answer `n` and spark binds none of them. `? words`, `TAB` completion
 and the row above your prompt work the same.
 
+`sk` and `fsk` are the same command as `spark`: `sk ver` is `spark ver`.
+Setup and `spark update` link both. Where another program already has a
+name, such as skim's `sk`, it stays and setup says so.
+
 A shell that is not interactive does not load the rc line. In a script,
 a cron job or `ssh HOST 'spark ...'`, call `~/.local/bin/spark` in full.
 

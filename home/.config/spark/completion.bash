@@ -90,3 +90,8 @@ _spark_complete() {
 }
 
 complete -F _spark_complete spark
+# sk and fsk, where they are spark's own links (skim has an sk too)
+for _spark_n in sk fsk; do
+    [ ! "$HOME/.local/bin/$_spark_n" -ef "$HOME/.local/bin/spark" ] || complete -F _spark_complete "$_spark_n"
+done
+unset _spark_n

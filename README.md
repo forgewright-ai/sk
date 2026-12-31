@@ -68,6 +68,9 @@ than the model file. It works without a GPU.
    spark check
    ```
 
+`sk` and `fsk` are the same command as `spark`. Where another program,
+such as skim, already has `sk`, spark leaves it alone and `fsk` works.
+
 spark adds one line to your rc file. Setup asks before it adds its
 keys. `spark keys` lists them, moves one, or turns them all off. With
 the keys off, `? words` still works.

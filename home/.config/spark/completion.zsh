@@ -85,4 +85,7 @@ _spark() {
 
 if (( $+functions[compdef] )); then
     compdef _spark spark
+    # sk and fsk, where they are spark's own links (skim has an sk too)
+    [[ ! ~/.local/bin/sk -ef ~/.local/bin/spark ]] || compdef _spark sk
+    [[ ! ~/.local/bin/fsk -ef ~/.local/bin/spark ]] || compdef _spark fsk
 fi

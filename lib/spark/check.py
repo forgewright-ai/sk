@@ -176,6 +176,7 @@ def row_configs(ctx):
 
 @row("SOFTWARE")
 def row_tools(ctx):
+    from . import lifecycle
     rc, out = ctx.sh(["sh", os.path.join(ctx.repo, "bootstrap.sh"), "--list-tools"], 30)
     if rc != 0:
         return fail("could not list the tools", "spark update")
@@ -184,8 +185,12 @@ def row_tools(ctx):
         if "\t" not in line:
             continue
         rel, name = line.split("\t", 1)
-        names.append(name)
         link = os.path.join(BIN_DIR, name)
+        # another program's sk or fsk stays, and spark does without that name
+        if name in lifecycle.ALIASES and not os.path.realpath(link) == os.path.realpath(os.path.join(ctx.repo, rel)) \
+                and (os.path.lexists(link) or shutil.which(name)):
+            continue
+        names.append(name)
         if not os.path.islink(link) or os.path.realpath(link) != os.path.realpath(os.path.join(ctx.repo, rel)):
             bad.append(name)
     if bad:
@@ -193,7 +198,7 @@ def row_tools(ctx):
     found = shutil.which("spark")
     if found and os.path.realpath(found) != os.path.realpath(os.path.join(BIN_DIR, "spark")):
         return warn("another spark comes first on PATH: %s" % found, "put ~/.local/bin first on PATH")
-    return ok("%s in ~/.local/bin" % " and ".join(names))
+    return ok("%s in ~/.local/bin" % " and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:]))
 
 
 ENGINE_FLAVOURS = ("macos-arm64", "macos-x64", "ubuntu-vulkan-x64", "ubuntu-x64", "ubuntu-vulkan-arm64", "ubuntu-arm64")

@@ -90,6 +90,8 @@ build_home() {
     printf '{"colorscheme": "spark", "tabsize": 2}\n' > "$HOME/.config/micro/settings.json"
     sh "$HOME/.spark/install.sh" >/dev/null
     for f in spark explain; do ln -s "$HOME/.spark/bin/$f" "$HOME/.local/bin/$f"; done
+    ln -s "$HOME/.spark/bin/spark" "$HOME/.local/bin/fsk"
+    printf '#!/bin/sh\n' > "$HOME/.local/bin/sk"     # another program's sk
     printf '#!/bin/sh\n' > "$HOME/.local/bin/starship"; chmod +x "$HOME/.local/bin/starship"
     # state, config, data
     printf 'tok\n' > "$HOME/.local/state/spark/api-token"; printf '{}' > "$HOME/.local/state/spark/check.json"
@@ -187,6 +189,7 @@ else
 fi
 grep -q tabsize "$HOME/.config/micro/settings.json" && grep -q colorscheme "$HOME/.config/micro/settings.json" && ok "micro's settings.json is not spark's, left alone" || bad "settings.json: $(cat "$HOME/.config/micro/settings.json")"
 [ ! -e "$HOME/.local/bin/spark" ] && [ ! -e "$HOME/.local/bin/explain" ] && ok "~/.local/bin/spark and explain are gone" || bad "bin links survived"
+[ ! -e "$HOME/.local/bin/fsk" ] && [ -f "$HOME/.local/bin/sk" ] && ok "fsk is gone, another program's sk stays" || bad "alias links"
 [ ! -e "$HOME/.local/share/spark" ] && ok "the data dir (engine, models, .part) is gone" || bad "data dir survived: $(ls -R "$HOME/.local/share/spark")"
 [ -e "$HOME/.terminfo/74/tmux-256color" ] && ok "the terminfo entry is not spark's, left alone" || bad "terminfo removed"
 [ -e "$HOME/.local/share/fonts/SomeEmulatorFace" ] && ok "a user's font dir stays (never spark's to delete)" || bad "the font dir removed"

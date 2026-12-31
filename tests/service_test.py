@@ -85,6 +85,20 @@ class ServiceSafety(unittest.TestCase):
             self.assertTrue(dest.is_symlink())
             self.assertEqual(backup.read_text(), "changed")
 
+    def test_second_names(self):
+        from spark import lifecycle
+        bin_dir = self.home / ".local/bin"
+        (bin_dir / "sk").write_text("skim")
+        with patch.object(lifecycle, "BIN_DIR", str(bin_dir)), patch.object(lifecycle, "STATE_DIR", str(self.home)):
+            lifecycle.tool("fsk", "install")
+            self.assertEqual(os.readlink(bin_dir / "fsk"), os.path.join(REPO, "bin", "spark"))
+            with self.assertRaises(ValueError):
+                lifecycle.tool("sk", "install")
+            self.assertFalse(lifecycle.tool("sk", "remove"))
+            self.assertEqual((bin_dir / "sk").read_text(), "skim")
+            self.assertTrue(lifecycle.tool("fsk", "remove"))
+            self.assertFalse(os.path.lexists(bin_dir / "fsk"))
+
     def test_unrelated_symlink(self):
         path = self.units / "spark-serve.service"
         path.symlink_to(self.home / "elsewhere")

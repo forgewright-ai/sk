@@ -432,16 +432,22 @@ def _identity(path):
     return [st.st_dev, st.st_ino, st.st_mode, st.st_mtime_ns, digest.hexdigest()]
 
 
+TOOLS = ("spark", "explain", "sk", "fsk")
+ALIASES = ("sk", "fsk")         # two more names for bin/spark; another program's file is never replaced
+
+
 def tool(name, action):
-    if name not in ("spark", "explain"):
+    if name not in TOOLS:
         raise ValueError("unknown tool")
-    dest, src = Path(BIN_DIR, name), Path(REPO, "bin", name)
+    dest, src = Path(BIN_DIR, name), Path(REPO, "bin", "spark" if name in ALIASES else name)
     backup = dest.with_name(name + ".before-spark")
     receipt = Path(STATE_DIR, name + ".backup.json")
     ours = linked(dest, src)
     if action == "install":
         if ours:
             return
+        if name in ALIASES and os.path.lexists(dest):
+            raise ValueError("another %s is here -- %s" % (name, dest))
         if os.path.lexists(dest):
             identity = _identity(dest)
             if os.path.lexists(receipt) or os.path.lexists(backup):

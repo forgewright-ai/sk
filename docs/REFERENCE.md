@@ -747,7 +747,9 @@ State is `~/.local/state/spark/`, 0700:
   are recovered through the token too; their bytes are never trusted.
 
 Data is `~/.local/share/spark/{engine,models,voice}`, `voice` only
-once the voice was turned on. Tools are linked into `~/.local/bin`.
+once the voice was turned on. Tools are linked into `~/.local/bin`:
+`spark`, `explain`, and `sk` and `fsk`, two more names for `spark`.
+Another program's `sk` or `fsk` is never replaced.
 `spark uninstall` (`lib/spark/uninstall.py`) removes all of it but the
 sealed stores, the account keys and your prose. The soul and its
 personality stay. The faces and voice files go, and an older awaken's

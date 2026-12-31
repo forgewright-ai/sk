@@ -27,7 +27,7 @@
 #
 # spark get -- the one-liner: clone spark to ~/.spark, then spark setup.
 #
-#   curl -fsSL https://github.com/forgewright-ai/spark/releases/latest/download/get | sh
+#   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
 #   sh get [--clone-only]          the same from a file you read first
 #
 # SPARK_HOME is where the clone goes (default ~/.spark); SPARK_URL where it
@@ -110,7 +110,7 @@ main() {
     dir=${SPARK_HOME:-$HOME/.spark}
     # A trailing slash would make rename require an existing directory.
     while [ "$dir" != / ] && [ "${dir%/}" != "$dir" ]; do dir=${dir%/}; done
-    url=${SPARK_URL:-https://github.com/forgewright-ai/spark.git}
+    url=${SPARK_URL:-https://github.com/forgewright-ai/sk.git}
     ref=${SPARK_REF:-}
     clone_only=0
     for a in "$@"; do

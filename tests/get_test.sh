@@ -107,7 +107,7 @@ for slug in ("spark", "sk"):
     for transport, separator, suffix in transports:
         address = transport + host + separator + project + suffix
         git("remote", "set-url", "origin", address)
-        assert offer() == "https://github.com/forgewright-ai/" + slug + "/tree/" + git("rev-parse", "HEAD")
+        assert offer() == "https://github.com/forgewright-ai/sk/tree/" + git("rev-parse", "HEAD")
 for address in ("https://github.com/example/sk.git", "https://github.com/forgewright-ai/sk-fork.git"):
     git("remote", "set-url", "origin", address)
     assert not offer()

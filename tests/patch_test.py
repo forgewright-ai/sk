@@ -171,7 +171,7 @@ def judge(root):
         archive = subprocess.run(["git", "-C", root, "archive", base], capture_output=True, check=True)
         subprocess.run(["tar", "-x", "-C", before], input=archive.stdout, check=True)
         # Credits depend on origin. Give both help commands the same
-        # empty repository, synthetic fork and canonical SSH origin.
+        # empty repository, synthetic fork and SSH fork: the canonical one is the fallback.
         # Keep the caller's Git configuration out and the working tree in.
         env = scratch_env(os.path.join(tmp, "home"))
         env = {k: v for k, v in env.items() if not k.startswith("GIT_")}
@@ -180,7 +180,7 @@ def judge(root):
         subprocess.run(["git", "init", "-q", "--bare", "--template=", repo], env=env, check=True)
         env["GIT_DIR"] = repo
         for origin in (None, "https://github.com/example/fork.git",
-                       "git@" + "github.com:forgewright-ai/sk.git"):
+                       "git@" + "github.com:example-org/sk-fork.git"):
             if origin:
                 subprocess.run(["git", "config", "remote.origin.url", origin], env=env, check=True)
             rc0, help0 = help_at(before, env)
@@ -291,7 +291,7 @@ def selftest():
         with open(fix, encoding="utf-8") as f:
             cli = f.read()
         changes = (
-            ("fallback", '("forgewright-ai", "spark")', '("example", "other")'),
+            ("fallback", '("forgewright-ai", "sk")', '("example", "other")'),
             ("credit", 'return "github.com/%s/%s" % (org, repo)', 'return "github.com/forgewright-ai/spark"'),
             ("license", "AGPL-3.0-only", "MIT"),
             ("hyphenated owner", "([^/]+)/(.+?)", r"(\w+)/(.+?)"),

@@ -2170,7 +2170,9 @@ def credits():
     from . import run
     rc, out = run(["git", "-C", REPO, "remote", "get-url", "origin"], timeout=2)
     m = _ORIGIN_RE.search(out.strip()) if rc == 0 else None
-    org, repo = m.groups() if m else ("forgewright-ai", "spark")
+    org, repo = m.groups() if m else ("forgewright-ai", "sk")
+    if (org, repo) == ("forgewright-ai", "spark"):
+        repo = "sk"         # an older clone's origin: the repository's name before v1.133
     return "github.com/%s/%s" % (org, repo)
 
 
