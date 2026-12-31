@@ -1198,8 +1198,12 @@ and may change freely.
    `wire.gbnf(schema)` rides the request as `grammar`. Every request a
    schema shapes sends it, and none sends `response_format`. Each one
    streams, `wire.chat_json` and `wire.chat_grammar` too. So
-   `SPARK_TIMEOUT` is the wait for the next token, never for the whole
-   reply: a long here-document at 20 tokens a second still arrives.
+   `SPARK_TIMEOUT` is the wait for the next sign of life, never for
+   the whole reply: a long here-document at 20 tokens a second still
+   arrives. A token is one. So is the line the engine sends every 10
+   seconds (`--sse-ping-interval`), which a long read of the prompt
+   needs. An engine that hangs but still sends it is cut off after 30
+   minutes (`wire.BODY_SECONDS`).
    llama-server binds a `response_format` schema only after the
    template's thought channel closes. So a model could open a thought,
    spend the whole cap there and answer nothing. A grammar binds from

@@ -1,5 +1,12 @@
 # Changelog
 
+## v1.136.1
+
+- S3: the first question on a computer without a graphics card stopped
+  after 20 seconds, while the model was still reading it; the engine now
+  says every 10 seconds that it is working, and the answer comes. Your
+  own llama.cpp build must be b9478 or newer (#250)
+
 ## v1.136
 
 - Setup has new screens in English, Brazilian Portuguese and Spanish:
