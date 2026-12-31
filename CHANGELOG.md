@@ -10,8 +10,10 @@
   script.
 - The installer and the version line use the current address,
   github.com/forgewright-ai/sk.
-- Every document except the README, changelog and credits is now in
-  `docs/`, and the README is shorter.
+- Every document except the README, changelog, credits and `AGENTS.md`
+  is now in `docs/`, and the README is shorter. `AGENTS.md` has the
+  rules for an AI agent, and `docs/CONTRIBUTING.md` has the steps to
+  send a change from a fork.
 - spark no longer trusts the release key of a retired test computer.
   It signed patches from v1.89.1 to v1.119.2. The release key signs
   every release now.
