@@ -7,8 +7,8 @@
   license, a moving line for each step, and what to type first.
 - One command installs sk with no questions, for a script: add
   `sh -s -- --yes` to the install line. `--lang`, `--model`, `--with`,
-  `--without` and `--quiet` work there too. In a pipe, setup prints one
-  short row a step.
+  `--without` and `--quiet` work there too. In a pipe, or with
+  `--plain`, setup prints one short row a step.
 - The new screens never print the account's token. `sk user token --new`
   makes one for another device.
 - `sk update` ends with what is new since your version, ten changes at

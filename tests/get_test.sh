@@ -463,7 +463,7 @@ out=$(SPARK_HOME="$T/handoff" SPARK_REF="$ref" SPARK_NO_APPLY=1 sh "$REPO/get" -
     && ok "get --yes --quiet --model none --user 'Ana B': setup takes them, and prints nothing" || bad "get with setup's options: $out $(cat "$site" 2>&1)"
 for a in --nope '--lang'; do
     rc=0; out=$(SPARK_HOME="$T/never" sh "$REPO/get" $a 2>&1 < /dev/null) || rc=$?
-    [ "$rc" -eq 1 ] && [ ! -e "$T/never" ] && ok "get $a: refused, nothing fetched" || bad "get $a: rc $rc $out"
+    [ "$rc" -eq 2 ] && [ ! -e "$T/never" ] && ok "get $a: refused with 2, nothing fetched" || bad "get $a: rc $rc $out"
 done
 
 # 10. sudo was never called, anywhere above

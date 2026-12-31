@@ -115,9 +115,14 @@ def language(named=None):
     return "en"
 
 
+def drawn():
+    """A terminal, and no --plain: SPARK_PLAIN carries the word to update's new version."""
+    return sys.stdout.isatty() and not os.environ.get("SPARK_PLAIN")
+
+
 def able():
-    """The screens fit: a real terminal of MIN_COLS columns or more."""
-    return sys.stdout.isatty() and os.environ.get("TERM", "dumb") != "dumb" and shutil.get_terminal_size((80, 24)).columns >= MIN_COLS
+    """The screens fit: a real terminal of MIN_COLS columns or more, no --plain."""
+    return drawn() and os.environ.get("TERM", "dumb") != "dumb" and shutil.get_terminal_size((80, 24)).columns >= MIN_COLS
 
 
 def title(row):

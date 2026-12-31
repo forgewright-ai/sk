@@ -31,9 +31,9 @@
 #   curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh -s -- --yes
 #   sh get [--clone-only]          the same from a file you read first
 #
-# The other options go to setup as they are: --yes, --quiet, --lang,
-# --with, --without, --model, --name, --user, --engine, --no-serve and
-# --no-demo. An unknown one is refused before anything is fetched.
+# The other options go to setup as they are: --yes, --quiet, --plain,
+# --lang, --with, --without, --model, --name, --user, --engine, --no-serve
+# and --no-demo. An unknown one is refused before anything is fetched.
 #
 # SPARK_HOME is where the clone goes (default ~/.spark); SPARK_URL where it
 # comes from (default the public https URL); SPARK_REF checks out a ref
@@ -63,6 +63,7 @@ spark-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCRdVeOd7uKx
 
 notice() { printf 'NOTICE: %s\n' "$*"; }
 refuse() { printf 'spark get: %s\n' "$*" >&2; exit 1; }
+wrong() { printf 'spark get: %s\n' "$*" >&2; exit 2; }
 # Read, verify and check out release objects without Git's local replacements.
 release_git() {
     repo=$1; shift
@@ -134,12 +135,12 @@ main() {
         case $a in
             --clone-only) clone_only=1 ;;
             --quiet) say_clone=0 ;;
-            --yes|--no-serve|--no-demo) ;;
+            --yes|--plain|--no-serve|--no-demo) ;;
             --lang|--with|--without|--model|--name|--user|--engine) value=$a ;;
-            *) refuse "no option $a (--clone-only, or one of setup's: --yes --quiet --lang --with --without --model --name --user --engine --no-serve --no-demo)" ;;
+            *) wrong "no option $a (--clone-only, or one of setup's: --yes --quiet --plain --lang --with --without --model --name --user --engine --no-serve --no-demo)" ;;
         esac
     done
-    [ -z "$value" ] || refuse "$value needs a value"
+    [ -z "$value" ] || wrong "$value needs a value"
     if [ "$clone_only" = 1 ]; then say_clone=1; elif [ -t 1 ]; then say_clone=0; fi
     case $dir in "$HOME"/*) show="~${dir#"$HOME"}" ;; *) show=$dir ;; esac
     # setup says the terms and the warning itself; alone, this script does
@@ -237,7 +238,8 @@ main() {
         parent=$(CDPATH='' cd "$parent" && pwd -P) || refuse "cannot open the parent of $show"
         stage=$(mktemp -d "$parent/.spark-get.XXXXXXXX") || refuse "cannot stage the clone beside $show"
         trap 'rm -rf -- "$stage"' EXIT
-        trap 'exit 1' HUP INT TERM
+        trap 'exit 1' HUP TERM
+        trap 'exit 130' INT
         checkout=$stage/clone
         mkdir -m 700 -- "$checkout" || refuse "cannot stage the clone beside $show"
         # Fetch history for signature and ancestry checks, but leave old
@@ -309,4 +311,5 @@ main() {
     exec "$dir/bin/spark" setup "$@"
 }
 
-main "$@"
+# in braces, so a download cut inside this line runs nothing
+{ main "$@"; }

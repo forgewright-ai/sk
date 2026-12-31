@@ -33,6 +33,7 @@ USAGE = SIGN + """
   spark setup --with NAMES    add parts: keys, read-aloud
   spark setup --without NAMES leave parts out
   spark setup --quiet         say only what goes wrong
+  spark setup --plain         plain lines, no drawn screens
   spark setup --no-serve      set up, but leave the model off
   spark setup --no-demo       skip the first question and the closing hint
 """
@@ -70,6 +71,8 @@ def _parse(args):
             opts["serve"] = False
         elif a == "--quiet":
             opts["quiet"] = True
+        elif a == "--plain":
+            os.environ["SPARK_PLAIN"] = "1"
         elif a in ("--with", "--without"):
             for part in (next(it, None) or "").replace(",", " ").split() or [""]:
                 if part not in wizard.PARTS:
@@ -883,7 +886,7 @@ def _run(opts):
     cfg = config.load()
     if opts["engine"] is not None:
         _engine_probe(cfg, opts["engine"], opts["demo"])
-    if wizard.able() or not sys.stdout.isatty() or opts["quiet"]:
+    if wizard.able() or not sys.stdout.isatty() or opts["quiet"] or yes and not wizard.drawn():
         return _guided(cfg, opts, yes)
     if opts["demo"]:
         cli.cmd_ver([])

@@ -68,11 +68,11 @@ _spark() {
             do)      comp=(--sandbox --detach --porcelain --review --accept --discard) ;;
             soul)    comp=(show edit reset) ;;
             bench)   comp=(--line) ;;
-            ver)     comp=(--credits --sbom) ;;
+            ver)     comp=(--credits --plain --sbom) ;;
             stats)   comp=(--week --all --sends --porcelain) ;;
             clear)   comp=(--history) ;;
             client)  comp=(off status --key-file --ca --pin) ;;
-            setup)   comp=(--yes --model --engine --name --user --no-serve --no-demo) ;;
+            setup)   comp=(--yes --model --engine --name --user --lang --with --without --quiet --plain --no-serve --no-demo) ;;
             awaken)  comp=(--answer) ;;
             user)    comp=(list add invite remove login logout token claim status) ;;
             mcp)     comp=(add rm trust call read status ${(f)"$(_spark_mcp_names)"}) ;;

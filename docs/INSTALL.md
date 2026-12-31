@@ -260,10 +260,13 @@ These options work there and at a terminal, after `sh -s --` too:
 - `--with` and `--without` take `keys` and `read-aloud`.
 - `--name` and `--user` name the machine and you.
 - `--quiet` says only what goes wrong.
+- `--plain` prints plain lines at a terminal, with no drawn screens.
 - `--no-demo` leaves out the test question and the last screen.
 
-If something fails, setup shows the end of its log and exits 1. A
-terminal narrower than 56 columns, or one that cannot draw, gets plain
+If something fails, setup shows the end of its log and exits 1. A wrong
+option exits 2, and Ctrl+C exits 130.
+
+A terminal narrower than 56 columns, or one that cannot draw, gets plain
 questions in four steps. The screens and a script's rows never print
 your account's token. Use `spark user token --new` to sign in from
 another device.

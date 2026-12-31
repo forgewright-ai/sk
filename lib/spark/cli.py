@@ -75,7 +75,7 @@ CLEAR_USAGE = """spark clear -- remove the history this machine keeps
 VER_USAGE = """spark ver -- the version
 
   spark ver                   the logo, the version, the license, the repo
-                              (in a pipe, one line: sk X.Y)
+                              (in a pipe or with --plain, one line: sk X.Y)
   spark ver --credits         what spark uses and the notice
   spark ver --sbom            what spark depends on, as CycloneDX JSON
 """
@@ -2232,8 +2232,8 @@ def cmd_ver(args):
         sys.stdout.write(sbom.dumps())
         sys.stdout.flush()
         return 0
-    more = args[:1] == ["--credits"]
-    if not sys.stdout.isatty():
+    more = "--credits" in args
+    if not sys.stdout.isatty() or "--plain" in args or os.environ.get("SPARK_PLAIN"):
         if not more:
             say("sk " + version.version())
             return 0

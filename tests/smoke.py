@@ -15334,13 +15334,13 @@ def main():
              "setup where the rc file has spark's line: no question, no keys.env", out)
         # the screens (wizard.py): the language, a part taken off with a
         # space, then a line a step; q leaves everything as it was
-        def screens(home_, *typed):
+        def screens(home_, *typed, args=()):
             os.makedirs(home_, exist_ok=True)
             e = dict(env, **off)
             e.update(HOME=home_, XDG_CONFIG_HOME=home_ + "/.config", XDG_STATE_HOME=home_ + "/.local/state",
                      XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_PORT="9", NO_COLOR="1", LANG="C.UTF-8")
             m, s = _pty.openpty()
-            q = subprocess.Popen([sys.executable, SPARK, "setup", "--model", "none"], stdin=s, stdout=s, stderr=s, env=e,
+            q = subprocess.Popen([sys.executable, SPARK, "setup", "--model", "none", *args], stdin=s, stdout=s, stderr=s, env=e,
                                  start_new_session=True)
             os.close(s)
             got, end, typed, seen_ = b"", time.time() + 60, list(typed), 0
@@ -15358,7 +15358,11 @@ def main():
                     break
                 if typed and typed[0][0].encode() in got[seen_:]:
                     seen_ = len(got)
-                    os.write(m, typed.pop(0)[1])
+                    key = typed.pop(0)[1]
+                    if key == b"\x03":      # no controlling terminal here to turn it into the signal
+                        q.send_signal(signal.SIGINT)
+                    else:
+                        os.write(m, key)
             try:
                 rc_ = q.wait(timeout=5)
             except subprocess.TimeoutExpired:
@@ -15378,6 +15382,11 @@ def main():
         t.ok(rc == 0 and out.rstrip().endswith("* nothing changed -- sk setup when you are ready")
              and not kread(sh8 + "/.config/spark/site.env"),
              "setup on the screens: q leaves, nothing written", out[-600:])
+        rc, out = screens(sh8, ("> English", b"\x03"))
+        t.ok(rc == 130 and not kread(sh8 + "/.config/spark/site.env"), "setup on the screens: Ctrl+C exits 130, nothing written", out[-600:])
+        rc, out = screens(sh8, args=("--yes", "--plain"))
+        t.ok(rc == 0 and out.startswith("note   license ") and "\nok     settings     saved\n" in out and "\u2588" not in out,
+             "setup --yes --plain at a terminal: a pipe's rows, no screen", out[-600:])
         sh3 = os.path.join(home, "setup-pipe")
         os.makedirs(sh3 + "/.config/spark")
         rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none",

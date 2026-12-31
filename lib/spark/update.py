@@ -39,6 +39,7 @@ USAGE = """%s update -- get the newest spark and set it up
 
   spark update             the newest signed release, or main on a branch
   spark update --dry-run   preview the release and check server settings
+  spark update --plain     plain lines, as in a pipe
 
   Ends with what is new since your version, from the changelog.
   If asked, choose local access, keep the current address or cancel.
@@ -171,14 +172,14 @@ def skipped_line(skipped):
 
 def _style(code, s):
     """`s` in an SGR code at a terminal, plain in a pipe or with NO_COLOR."""
-    if not sys.stdout.isatty() or os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+    if not wizard.drawn() or os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
         return s
     return "\033[%sm%s\033[0m" % (code, s)
 
 
 def _row(word, name, text):
     """One step: a line for the eye at a terminal, bootstrap's shape in a pipe."""
-    if sys.stdout.isatty():
+    if wizard.drawn():
         mark = _style("33", "! ") if word == "todo" else _style("32", word)
         say("  %s  %s%s" % (mark, name.capitalize().ljust(19), text))
     else:
@@ -252,7 +253,7 @@ def _list(old, new, repo):
     fresh = [(v, c) for v, changes in _notes(new, repo) if v not in had for c in changes]
     if not fresh:
         return
-    tty, last = sys.stdout.isatty(), ""
+    tty, last = wizard.drawn(), ""
     if tty:
         say("\n  " + _style("1", "What's new"))
     for v, change in fresh[:NEWS_MAX]:
@@ -593,6 +594,9 @@ def cmd_update(args):
         if a == "--dry-run":
             dry = True
             continue
+        if a == "--plain":
+            os.environ["SPARK_PLAIN"] = "1"
+            continue
         say("%s update -- no word %s; spark update -h lists them" % (MARK, a))
         return 2
     lock = None if dry else _lock()
@@ -710,9 +714,9 @@ def _release(repo, lock, origin=None):
             say("sk %s is the newest release." % newest[1:])
         else:
             was = cur[1:] if cur else "an untagged commit"
-            if sys.stdout.isatty():
+            if wizard.drawn():
                 say("\n  %s  %s > %s\n" % (_style("1", "Updating sk"), was, newest[1:]))
-            signed = "signature verified" + ("" if sys.stdout.isatty() else "; was " + was)
+            signed = "signature verified" + ("" if wizard.drawn() else "; was " + was)
             if dry:
                 _row("would", "release", "%s, %s" % (newest[1:], signed))
                 _news(at.strip(), newest, repo)

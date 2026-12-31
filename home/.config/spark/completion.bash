@@ -74,11 +74,11 @@ _spark_complete() {
         do)      words="--sandbox --detach --porcelain --review --accept --discard" ;;
         soul)    words="show edit reset" ;;
         bench)   words="--line" ;;
-        ver)     words="--credits --sbom" ;;
+        ver)     words="--credits --plain --sbom" ;;
         stats)   words="--week --all --sends --porcelain" ;;
         clear)   words="--history" ;;
         client)  words="off status --key-file --ca --pin" ;;
-        setup)   words="--yes --model --engine --name --user --no-serve --no-demo" ;;
+        setup)   words="--yes --model --engine --name --user --lang --with --without --quiet --plain --no-serve --no-demo" ;;
         awaken)  words="--answer" ;;
         user)    words="list add invite remove login logout token claim status" ;;
         mcp)     words="add rm trust call read status $(_spark_mcp_names)" ;;
