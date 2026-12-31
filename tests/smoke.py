@@ -15334,12 +15334,17 @@ def main():
              "setup where the rc file has spark's line: no question, no keys.env", out)
         # the screens (wizard.py): the language, a part taken off with a
         # space, then a line a step; q leaves everything as it was
+        import fcntl
+        import struct
+        import termios
+
         def screens(home_, *typed, args=()):
             os.makedirs(home_, exist_ok=True)
             e = dict(env, **off)
             e.update(HOME=home_, XDG_CONFIG_HOME=home_ + "/.config", XDG_STATE_HOME=home_ + "/.local/state",
-                     XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_PORT="9", NO_COLOR="1", LANG="C.UTF-8")
+                     XDG_DATA_HOME=home_ + "/.local/share", SHELL="/bin/zsh", SPARK_PORT="9", NO_COLOR="1", LANG="C.UTF-8", TERM="xterm")
             m, s = _pty.openpty()
+            fcntl.ioctl(s, termios.TIOCSWINSZ, struct.pack("HHHH", 24, 80, 0, 0))    # Python before 3.11 reads a size of 0 as 0 columns
             q = subprocess.Popen([sys.executable, SPARK, "setup", *(() if "--model" in args else ("--model", "none")), *args], stdin=s, stdout=s, stderr=s, env=e,
                                  start_new_session=True)
             os.close(s)
