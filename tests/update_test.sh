@@ -10,6 +10,7 @@
 # untagged HEAD past every release refused with HEAD unmoved, a new
 # release key trusted only once an old key's release brings it, the signed
 # row flipping with the tag, --dry-run changing nothing in every case,
+# the changelog since the version before, listed last,
 # and a run that moved nothing restarting the units only when the page
 # runs another version.
 set -eu
@@ -223,18 +224,18 @@ r=$(row "$RELSPARK")
 git -C "$T/rel" update-ref -d refs/tags/v1.1
 refs=$(git -C "$T/rel" show-ref)
 out=$("$RELSPARK" update --dry-run 2>&1) && ok "detached --dry-run exits 0" || bad "detached --dry-run: rc $? $out"
-printf '%s\n' "$out" | grep -q 'would move to v1.1 (signed by spark-release; was v1.0)' && ok "detached --dry-run says it would move, signed" || bad "detached --dry-run: $out"
+printf '%s\n' "$out" | grep -qx 'would  release      1.1, signature verified; was 1.0' && ok "detached --dry-run says it would move, signed" || bad "detached --dry-run: $out"
 [ "$(git -C "$T/rel" describe --tags --exact-match)" = v1.0 ] && ok "detached --dry-run stayed at v1.0" || bad "detached --dry-run moved"
 
 [ "$(git -C "$T/rel" show-ref)" = "$refs" ] && ok "preview kept tag refs" || bad "preview changed tag refs"
 out=$("$RELSPARK" update 2>&1) && ok "detached move exits 0" || bad "detached move: rc $? $out"
-printf '%s\n' "$out" | grep -q 'v1.1 (signed by spark-release; was v1.0)' && ok "detached move names old, new and the signer" || bad "detached move: $out"
+printf '%s\n' "$out" | grep -qx 'ok     release      1.1, signature verified; was 1.0' && ok "detached move names old and new, signature verified" || bad "detached move: $out"
 [ "$(git -C "$T/rel" describe --tags --exact-match)" = v1.1 ] && ok "detached move landed on v1.1" || bad "detached move: $(git -C "$T/rel" describe --tags --exact-match 2>&1)"
 r=$(row "$RELSPARK")
 [ "$r" = "ok: v1.1 signed by spark-release" ] && ok "signed row: ok at a signed tag, naming the signer" || bad "signed row at v1.1: $r"
 
 out=$("$RELSPARK" update 2>&1) && ok "at the newest tag: exits 0" || bad "at newest: rc $? $out"
-printf '%s\n' "$out" | grep -q 'already at v1.1' && ok "at the newest tag: says so" || bad "at newest: $out"
+printf '%s\n' "$out" | grep -qx 'sk 1.1 is the newest release.' && ok "at the newest tag: says so" || bad "at newest: $out"
 
 # 6. an unsigned tag on origin is no release: skipped in one line, never a
 #    freeze -- the walk goes on to the newest tag that passes (here the
@@ -245,7 +246,7 @@ git -C "$T/origin.git" tag v1.2 "$c3"
 rc=0; out=$("$RELSPARK" update 2>&1) || rc=$?
 [ "$rc" -eq 0 ] && ok "unsigned tag: skipped, not a freeze (exit 0)" || bad "unsigned tag: rc $rc: $out"
 printf '%s\n' "$out" | grep -qx '! skipped v1.2 (not signed by a known key)' && ok "unsigned tag: one line names it and why" || bad "unsigned tag: $out"
-printf '%s\n' "$out" | grep -q 'update -- already at v1.1' && ok "unsigned tag: the walk lands on v1.1, where it is" || bad "unsigned tag: $out"
+printf '%s\n' "$out" | grep -qx 'sk 1.1 is the newest release.' && ok "unsigned tag: the walk lands on v1.1, where it is" || bad "unsigned tag: $out"
 [ "$(at)" = v1.1 ] && ok "unsigned tag: HEAD unmoved" || bad "unsigned tag: HEAD moved to $(at)"
 rc=0; out=$("$RELSPARK" update --dry-run 2>&1) || rc=$?
 [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx '! skipped v1.2 (not signed by a known key)' && ok "unsigned tag: --dry-run says the same" || bad "unsigned tag --dry-run: rc $rc: $out"
@@ -273,7 +274,7 @@ git -C "$T/origin.git" update-ref refs/tags/v9.9 "$(git -C "$T/origin.git" rev-p
 rc=0; out=$("$RELSPARK" update 2>&1) || rc=$?
 [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx '! skipped v9.9 (named v1.1 inside)' \
     && ok "a renamed old release: skipped, its inner name said" || bad "renamed tag: rc $rc: $out"
-printf '%s\n' "$out" | grep -q 'update -- already at v1.4' && [ "$(at)" = v1.4 ] \
+printf '%s\n' "$out" | grep -qx 'sk 1.4 is the newest release.' && [ "$(at)" = v1.4 ] \
     && ok "a renamed old release: the clone stays at v1.4, never moved back" || bad "renamed tag: at $(at): $out"
 r=$(row "$RELSPARK")
 [ "$r" = "ok: v1.4 signed by spark-release" ] && ok "signed row: still ok beside a renamed tag" || bad "signed row beside v9.9: $r"
@@ -287,7 +288,7 @@ rc=0; out=$("$RELSPARK" update 2>&1) || rc=$?
     && ok "a signed tag behind HEAD: skipped, behind this checkout" || bad "behind: rc $rc: $out"
 [ "$(at)" = v1.4 ] && ok "a signed tag behind HEAD: HEAD unmoved" || bad "behind: HEAD moved to $(at)"
 rc=0; out=$("$RELSPARK" update --dry-run 2>&1) || rc=$?
-printf '%s\n' "$out" | grep -q 'v2.0 (behind this checkout)' && ! printf '%s\n' "$out" | grep -q 'would move' \
+printf '%s\n' "$out" | grep -q 'v2.0 (behind this checkout)' && ! printf '%s\n' "$out" | grep -q '^would' \
     && ok "a signed tag behind HEAD: --dry-run would not move" || bad "behind --dry-run: $out"
 
 # 11. the newest good tag below the bad ones is taken, the bad ones named
@@ -295,7 +296,7 @@ c6=$(git -C "$T/origin.git" commit-tree "$rtree" -p "$c5" -m "update_test: v1.5"
 sign v1.5 "$c6"
 out=$("$RELSPARK" update 2>&1) && ok "past the bad tags to v1.5: exits 0" || bad "v1.5: rc $? $out"
 printf '%s\n' "$out" | grep -qx '! skipped v9.9 (named v1.1 inside), v2.0 (behind this checkout)' \
-    && printf '%s\n' "$out" | grep -q 'update -- v1.5 (signed by spark-release; was v1.4)' \
+    && printf '%s\n' "$out" | grep -qx 'ok     release      1.5, signature verified; was 1.4' \
     && [ "$(at)" = v1.5 ] && ok "past the bad tags: moved to v1.5, the skipped ones named" || bad "v1.5: at $(at): $out"
 
 # 12. a detached clone ahead of every signed tag (an untagged commit past
@@ -325,11 +326,76 @@ printf '%s\n' "$out" | grep -qF 'v1.7 (not signed by a known key)' && [ "$(at)" 
 sign v1.6 "$j6"
 out=$("$RELSPARK" update 2>&1) && ok "a key joins: the old key's release exits 0" || bad "v1.6: rc $? $out"
 printf '%s\n' "$out" | grep -qF 'v1.7 (not signed by a known key)' \
-    && printf '%s\n' "$out" | grep -qF 'update -- v1.6 (signed by spark-release; was v1.5)' \
+    && printf '%s\n' "$out" | grep -qxF 'ok     release      1.6, signature verified; was 1.5' \
     && [ "$(at)" = v1.6 ] && ok "a key joins: moved to v1.6, v1.7 named as skipped" || bad "v1.6: at $(at): $out"
 cmp -s "$T/rel/allowed-signers" "$T/two-signers" && ok "a key joins: the clone now holds both lines" || bad "v1.6: allowed-signers is not the new file"
 out=$("$RELSPARK" update 2>&1) && ok "a key joins: the new key's release exits 0" || bad "v1.7: rc $? $out"
-printf '%s\n' "$out" | grep -qF 'update -- v1.7 (signed by spark-release; was v1.6)' \
+printf '%s\n' "$out" | grep -qxF 'ok     release      1.7, signature verified; was 1.6' \
     && [ "$(at)" = v1.7 ] && ok "a key joins: moved to v1.7, signed by the new key" || bad "v1.7: at $(at): $out"
+
+# 14. what is new: v1.8's changelog has two versions more than v1.7's
+#     (numbered past every real one).
+#     --dry-run and the move list the same changes, newest first, without
+#     the severity mark, the issue number or a terminal code, in the
+#     version either; an output of ASCII alone gets the list too; a run
+#     with nothing new lists none; past ten changes one line counts the rest
+notes() { # notes PARENT NAME: a commit on PARENT whose CHANGELOG.md is stdin over the parent's
+    { cat; git -C "$T/origin.git" show "$1:CHANGELOG.md"; } > "$T/notes"
+    nb=$(git -C "$T/origin.git" hash-object -w "$T/notes")
+    nt=$(GIT_INDEX_FILE="$T/notes-index" sh -c 'git -C "$1" read-tree "$2" && git -C "$1" update-index --add --cacheinfo "100644,$3,CHANGELOG.md" && git -C "$1" write-tree' sh "$T/origin.git" "$1^{tree}" "$nb")
+    git -C "$T/origin.git" commit-tree "$nt" -p "$1" -m "update_test: $2"
+}
+j8=$(printf '## v1.998\033]0;title\007\033[31m\n\n- S2: the first change is long enough to\n  fill two lines (#12)\n- the \033[31msecond \342\200\256caf\303\251\n\nRelease notes by nobody.\n\n## v1.997\n\n- an older change\n\n' | notes "$j7" v1.8)
+sign v1.8 "$j8" "$T/joined"
+want=$(printf 'new    1.998        The first change is long enough to fill two lines.\nnew    1.998        The second caf\303\251.\nnew    1.997        An older change.')
+out=$("$RELSPARK" update --dry-run 2>&1) || true
+[ "$(printf '%s\n' "$out" | grep '^new ')" = "$want" ] && [ "$(at)" = v1.7 ] \
+    && ok "what is new: --dry-run lists the changes and moves nothing" || bad "news --dry-run: at $(at): $out"
+rc=0; out=$(PYTHONUTF8=0 PYTHONIOENCODING=ascii "$RELSPARK" update --dry-run 2>&1) || rc=$?
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx 'new    1.998        The second caf?' && printf '%s\n' "$out" | grep -q '^new    1.997 ' \
+    && ok "what is new: an output of ASCII alone gets the whole list" || bad "news in ASCII: rc $rc: $out"
+out=$("$RELSPARK" update 2>&1) || true
+[ "$(printf '%s\n' "$out" | grep '^new ')" = "$want" ] && [ "$(at)" = v1.8 ] \
+    && ok "what is new: the move lists them, newest first, plain" || bad "news: at $(at): $out"
+out=$("$RELSPARK" update 2>&1) || true
+printf '%s\n' "$out" | grep -q '^new ' && bad "nothing new, yet a list: $out" || ok "what is new: nothing listed when nothing moved"
+# an older updater moved the tree and knows nothing of this list: the new
+# tree's converge finds the version before it in git's own log of HEAD
+git -C "$T/rel" checkout -q --detach v1.7 && git -C "$T/rel" checkout -q --detach v1.8
+out=$("$RELSPARK" update --converge 2>&1) || true
+[ "$(printf '%s\n' "$out" | grep '^new ')" = "$want" ] && ok "what is new: listed after an older updater's move too" || bad "news after an old updater: $out"
+j9=$( { printf '## v1.999\n\n'; i=0; while [ "$i" -lt 13 ]; do echo "- change $i"; i=$((i + 1)); done; echo; } | notes "$j8" v1.9)
+sign v1.9 "$j9" "$T/joined"
+out=$("$RELSPARK" update 2>&1) || true
+[ "$(printf '%s\n' "$out" | grep -c '^new ')" -eq 10 ] \
+    && printf '%s\n' "$out" | grep -qxF "note   changelog    3 more in $T/rel/CHANGELOG.md" \
+    && ok "what is new: ten changes, then the count and the file" || bad "news past ten: $out"
+# the drawn screen, at a pty and with NO_COLOR
+draw() { python3 - "$RELSPARK" <<'PY'
+import os, pty, sys
+out = b""
+pid, fd = pty.fork()
+if pid == 0:
+    os.environ["TERM"] = "xterm"
+    os.execv(sys.argv[1], [sys.argv[1], "update", "--dry-run"])
+while True:
+    try:
+        chunk = os.read(fd, 4096)
+    except OSError:
+        break
+    if not chunk:
+        break
+    out += chunk
+os.waitpid(pid, 0)
+sys.stdout.buffer.write(out.replace(b"\r", b""))
+PY
+}
+git -C "$T/rel" checkout -q --detach v1.7
+drawn=$(NO_COLOR=1 draw)
+printf '%s\n' "$drawn" | grep -qxF '  Updating sk  1.7 > 1.9' && printf '%s\n' "$drawn" | grep -qxF "  What's new" \
+    && printf '%s\n' "$drawn" | grep -qx '  - Change 0\.' && ! printf '%s' "$drawn" | grep -q "$(printf '\033')\[[0-9;]*m" \
+    && ok "at a terminal: the versions, then what is new; NO_COLOR draws no color" || bad "drawn: $drawn"
+drawn=$(unset NO_COLOR; draw)
+printf '%s' "$drawn" | grep -qF "$(printf '\033[1;33m1.999')" && ok "at a terminal: the version in color" || bad "drawn in color: $drawn"
 
 [ "$fail" -eq 0 ] && echo "update_test: all ok" || { echo "update_test: FAILED"; exit 1; }

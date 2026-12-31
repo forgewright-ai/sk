@@ -986,8 +986,10 @@ Update:
 spark update
 ```
 
-It moves to the newest signed release, sets it up and runs `spark
-check`. `spark update --dry-run` says what it would do. On the page,
+It moves to the newest signed release, sets it up, runs `spark check`
+and ends with what is new since your version, ten changes at most.
+`spark update --dry-run` shows the same list and changes nothing. In a
+pipe each step and each change is one plain line. On the page,
 `update` under machine runs it. The page restarts at the end, so log
 in again.
 

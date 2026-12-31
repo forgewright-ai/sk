@@ -1,5 +1,14 @@
 # Changelog
 
+## v1.136
+
+- `sk update` ends with what is new since your version, ten changes at
+  most. `sk update --dry-run` shows the same list and changes nothing.
+  It now shows one short line for each step, in a pipe too.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
 ## v1.135
 
 - `sk` and `fsk` are two more names for `spark`, with the same

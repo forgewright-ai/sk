@@ -23,9 +23,11 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import textwrap
 
 from . import MARK, REPO, STATE_DIR, run, say, state_dir
 from . import vault
+from .text import scrub
 from .text import pulse as _pulse   # the fetch, the pull, the move
 
 UPDATE_LOCK = os.path.join(STATE_DIR, "update.lock")
@@ -36,6 +38,7 @@ USAGE = """%s update -- get the newest spark and set it up
   spark update             the newest signed release, or main on a branch
   spark update --dry-run   preview the release and check server settings
 
+  Ends with what is new since your version, from the changelog.
   If asked, choose local access, keep the current address or cancel.
 """ % MARK
 
@@ -162,6 +165,124 @@ def skipped_line(skipped):
     shown = ", ".join("%s (%s)" % tw for tw in skipped[:3])
     more = len(skipped) - 3
     return shown + (" and %d more" % more if more > 0 else "")
+
+
+def _style(code, s):
+    """`s` in an SGR code at a terminal, plain in a pipe or with NO_COLOR."""
+    if not sys.stdout.isatty() or os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb":
+        return s
+    return "\033[%sm%s\033[0m" % (code, s)
+
+
+def _row(word, name, text):
+    """One step: a line for the eye at a terminal, bootstrap's shape in a pipe."""
+    if sys.stdout.isatty():
+        say("  %s%s%s%s" % (_style("33" if word == "todo" else "32", word), " " * max(2, 4 - len(word)), name.capitalize().ljust(18), text))
+    else:
+        say("%-6s %-12s %s" % (word, name, text))
+
+
+NEWS_MAX = 10
+
+
+def _notes(rev, repo=None):
+    """[(version, [change])] of the changelog at `rev`, newest first; []
+    when git has none. It moved out of docs/ after v1.134."""
+    for path in ("CHANGELOG.md", "docs/CHANGELOG.md"):
+        rc, text = run(["git", "-C", repo or REPO, "show", "%s:%s" % (rev, path)], timeout=15)
+        if rc == 0:
+            break
+    else:
+        return []
+    found, item = [], None
+    for line in text.splitlines():
+        if line.startswith("## "):
+            found.append((_plain(line[3:]).lstrip("v"), []))
+            item = None
+        elif found and line.startswith("- "):
+            item = found[-1][1]
+            item.append(line[2:])
+        elif item and line.startswith("  "):
+            item[-1] += " " + line
+        else:
+            item = None
+    return [(v, [_change(c) for c in changes]) for v, changes in found]
+
+
+def _plain(text):
+    """`text` on one line, without a terminal code or a control character,
+    in letters the output can write."""
+    enc = sys.stdout.encoding or "utf-8"
+    return " ".join(scrub(text, " ").split()).encode(enc, "replace").decode(enc)
+
+
+def _change(text):
+    """One change on one line: no severity mark, no issue number."""
+    text = re.sub(r"\s*\(#\d+(?:, #\d+)*\)$", "", re.sub(r"^S\d: ", "", _plain(text)))
+    if text[-1:].isalnum():
+        text += "."
+    return text[:1].upper() + text[1:]
+
+
+def _news(old, new, repo=None):
+    """The list of what is new; it never fails an update."""
+    try:
+        _list(old, new, repo)
+    except Exception:       # noqa: BLE001 -- the release is in place by now
+        pass
+
+
+def _list(old, new, repo):
+    """What is new at `new` for someone at `old`: the versions the older
+    changelog does not have, NEWS_MAX changes at most."""
+    had = {v for v, _ in _notes(old, repo)}
+    if not had:
+        return
+    fresh = [(v, c) for v, changes in _notes(new, repo) if v not in had for c in changes]
+    if not fresh:
+        return
+    tty, last = sys.stdout.isatty(), ""
+    if tty:
+        say("\n  " + _style("1", "What's new"))
+    for v, change in fresh[:NEWS_MAX]:
+        if not tty:
+            _row("new", v, change)
+            continue
+        if v != last:
+            say("\n  " + _style("1;33", v))
+            last = v
+        width = max(20, min(74, shutil.get_terminal_size((80, 24)).columns - 2))
+        say(textwrap.fill(change, width, initial_indent="  - ", subsequent_indent="    ",
+                          break_long_words=False, break_on_hyphens=False))
+    more = len(fresh) - NEWS_MAX
+    if more > 0:
+        text = "%d more in %s" % (more, os.path.join(REPO, "CHANGELOG.md"))
+        say("\n  " + text) if tty else _row("note", "changelog", text)
+    if tty:
+        say()
+
+
+def _checked():
+    """The check's verdict in one row; its snapshot is the fresh one."""
+    from . import check
+    if os.environ.get("SPARK_NO_REFRESH"):
+        return
+    try:
+        with _pulse():
+            p = subprocess.run([sys.executable, os.path.join(REPO, "bin", "spark"), "check", "--porcelain", "--fresh"],
+                               stdin=subprocess.DEVNULL, capture_output=True, text=True, errors="replace", timeout=120)
+    except (OSError, subprocess.TimeoutExpired):
+        p = None
+    rows = [ln.split("\t") for ln in p.stdout.splitlines()] if p else []
+    rows = [r for r in rows if len(r) > 2]
+    if not rows:
+        _row("todo", "check", "did not finish -- spark check")
+        return
+    n = sum(1 for r in rows if r[1] in check.NEEDS_YOU)
+    if n:
+        _row("todo", "check", "%d thing%s to look at -- spark check" % (n, "" if n == 1 else "s"))
+    else:
+        _row("ok", "check", "all is well")
 
 
 def _door():
@@ -414,6 +535,15 @@ def _finish(moved):
     except (ValueError, OSError) as exc:
         say("! %s" % (exc if isinstance(exc, ValueError) else "cannot read service settings"))
         return _pending()
+    if moved:
+        if not os.environ.get("SPARK_NO_APPLY"):
+            _row("ok", "setup", "applied")
+            _checked()
+        _door()
+        # the move was HEAD's last step, so its reflog knows the version
+        # before it, whichever version's updater made the move
+        _news("HEAD@{1}", "HEAD")
+        return 0
     if not os.environ.get("SPARK_NO_APPLY"):
         check.refresh()
     _door()
@@ -512,6 +642,7 @@ def _release(repo, lock, origin=None):
             say("%s update -- up to date" % MARK)
         elif dry:
             say("%s update -- would pull %s: %d new commit%s" % (MARK, branch, n, "" if n == 1 else "s"))
+            _news("HEAD", upstream.strip(), repo)
         else:
             with _pulse():
                 rc, _ = _git(["pull", "-q", "--ff-only"])
@@ -531,7 +662,7 @@ def _release(repo, lock, origin=None):
         # tag that fails one moves nothing and the walk goes on to the
         # next newest, so a bad tag is skipped, never a freeze; a dry run
         # says the same
-        newest, who, skipped = pick(tags, repo)
+        newest, _who, skipped = pick(tags, repo)
         if skipped and skipped[-1][1].startswith("unverifiable"):
             say("%s update -- %s is %s: refused" % ((MARK,) + skipped[-1]))
             return 1
@@ -544,18 +675,22 @@ def _release(repo, lock, origin=None):
         _, at = _git(["rev-parse", "HEAD"])
         _, there = _git(["-C", repo, "rev-parse", newest + "^{commit}"])
         if at.strip() == there.strip():
-            say("%s update -- already at %s" % (MARK, newest))
+            say("sk %s is the newest release." % newest[1:])
         else:
+            was = cur[1:] if cur else "an untagged commit"
+            if sys.stdout.isatty():
+                say("\n  %s  %s > %s\n" % (_style("1", "Updating sk"), was, newest[1:]))
+            signed = "signature verified" + ("" if sys.stdout.isatty() else "; was " + was)
             if dry:
-                say("%s update -- would move to %s (signed by %s; was %s)"
-                    % (MARK, newest, who, cur or "an untagged commit"))
+                _row("would", "release", "%s, %s" % (newest[1:], signed))
+                _news(at.strip(), newest, repo)
             else:
                 with _pulse():
                     rc, _ = _git(["checkout", "-q", "--detach", newest])
                 if rc != 0:
                     say("%s update -- could not move to %s (git checkout failed)" % (MARK, newest))
                     return 1
-                say("%s update -- %s (signed by %s; was %s)" % (MARK, newest, who, cur or "an untagged commit"))
+                _row("ok", "release", "%s, %s" % (newest[1:], signed))
                 moved = True
 
     if dry:

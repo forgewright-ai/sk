@@ -417,7 +417,8 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 version (the version, from git, cached: spark ver, check's
                 header, forgeserve)
                 update (spark update: the newest release tag signed by a key in
-                allowed-signers, or main; converges; with the voice on or
+                allowed-signers, or main; converges, then lists the
+                changelog since the version before; with the voice on or
                 clear, a voice part whose pin changed is fetched again;
                 `verified` is the one signature check, check's signed row
                 reuses it)
