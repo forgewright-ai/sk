@@ -354,7 +354,7 @@ assert bom["metadata"]["component"]["version"] == "9.9"
 assert {"name": "spark:inventory", "value": "declared"} in bom["metadata"]["properties"]
 app = bom["metadata"]["component"]
 assert app["licenses"] == [{"license": {"id": "AGPL-3.0-only"}}]
-assert app["externalReferences"] == [{"type": "vcs", "url": "https://github.com/forgewright-ai/sk/tree/" + commit}]
+assert app["externalReferences"] == [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
 texts = {p["name"]: p["value"] for p in app["properties"]}
 for name in ("LICENSE", "NOTICE", "LICENSES/MIT.txt", "LICENSES/CC-BY-SA-4.0.txt", "CREDITS.md",
              "lib/spark/forge/fonts/OFL-Atkinson.txt", "lib/spark/forge/fonts/OFL-Monaspace.txt"):

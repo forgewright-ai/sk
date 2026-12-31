@@ -99,6 +99,29 @@ class ServiceSafety(unittest.TestCase):
             self.assertTrue(lifecycle.tool("fsk", "remove"))
             self.assertFalse(os.path.lexists(bin_dir / "fsk"))
 
+    def test_taken_name_said(self):
+        # A plain run of the link step names the program that has sk, and setup and update show it.
+        from pathlib import Path
+        from spark import site
+        boot = Path(REPO, "bootstrap.sh").read_text()
+        rows = boot[boot.index("row() {"):boot.index("\n}\n", boot.index("need() {")) + 3]
+        step = boot[boot.index("section tools\n"):boot.index("\ndone\n", boot.index("section tools\n")) + 6]
+        taken = self.home / "taken"
+        taken.mkdir()
+        (taken / "sk").write_text("#!/bin/sh\n")
+        (taken / "sk").chmod(0o755)
+        p = subprocess.run(["sh", "-euc", "section() { :; }\nlifecycle() { :; }\nneeds=0 todo=0 acting=0\n" + rows + step],
+                           text=True, capture_output=True, env=dict(self.env, REPO=REPO, MODE="apply", VERBOSE="0",
+                                                                    PATH="%s:/usr/bin:/bin" % taken))
+        said = "skip   sk           another sk is here: %s -- use fsk" % (taken / "sk")
+        self.assertEqual([line for line in p.stdout.splitlines() if line.startswith("skip")], [said], p.stderr)
+        for options in ({"setup_tmp": str(self.home), "setup_quiet": True}, {"updating": True}):
+            with patch.dict(os.environ), patch.object(site, "say") as say, \
+                    patch("subprocess.run", return_value=subprocess.CompletedProcess([], 0, p.stdout + "skip   other        no\n", "")):
+                os.environ.pop("SPARK_NO_APPLY", None)
+                self.assertEqual(site.apply(["nothing"], **options), 0)
+            say.assert_called_once_with(said)
+
     def test_unrelated_symlink(self):
         path = self.units / "spark-serve.service"
         path.symlink_to(self.home / "elsewhere")

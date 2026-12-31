@@ -146,7 +146,8 @@ def attach_source(bom, tree, hashes, commit, require_index=False):
         return
     rights = json.loads(index.read_bytes())
     app = bom["metadata"]["component"]
-    app["externalReferences"] = [{"type": "vcs", "url": "https://github.com/forgewright-ai/sk/tree/" + commit}]
+    # The old address stays: the offline check rebuilds this file for every release. GitHub redirects it.
+    app["externalReferences"] = [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
     # An older index may predate the separate documentation terms.
     app["properties"].extend({"name": "spark:text:" + name, "value": (tree / name).read_bytes().decode("utf-8")}
                              for name in NOTICES if name != CC_TEXT or name in hashes)

@@ -692,7 +692,7 @@ sh "$REPO/bootstrap.sh" --list-tools | while IFS='	' read -r rel name; do
         [ -n "$other" ] || { [ ! -e "$link" ] && [ ! -L "$link" ]; } || other=$link
         if [ -n "$other" ]; then
             case $name in sk) use=fsk ;; *) use=spark ;; esac
-            skip "$name" "another $name is here: $other -- use $use"
+            row skip "$name" "another $name is here: $other -- use $use"
             continue
         fi ;;
     esac
