@@ -6,7 +6,7 @@
 # model row's license upstream is in CREDITS.md; the check-row count the
 # docs state is the count in check.py; the model count they state is the
 # count in models.env; every docs/X a doc names exists, every document in
-# docs/ is pointed to and the root holds three; no doc names the lists that
+# docs/ is pointed to and the root holds four; no doc names the lists that
 # are gone; the living prompt's verbs, keys and temperaments are in the
 # cheatsheet and INSTALL, and nothing calls awaken minting;
 # no doc but the CHANGELOG and no line of `spark help` names a spelling
@@ -44,11 +44,11 @@ sys.path.insert(0, os.path.join(ROOT, "lib"))
 from spark import config  # noqa: E402
 
 fails = []
-# the three documents at the root; the core docs that live in docs/ since
+# the four documents at the root; the core docs that live in docs/ since
 # v1.38 (still release-gated by the landing rule); the documents beside the
 # core (docs/, not tied to a release); what docs/ holds, exactly; the docs a
 # new user reads (the voice checks below); and every doc
-ROOT_DOCS = ("README.md", "CHANGELOG.md", "CREDITS.md")
+ROOT_DOCS = ("README.md", "CHANGELOG.md", "CREDITS.md", "AGENTS.md")
 # lib/spark/forge/fonts/, each file by the sha256 of upstream's bytes
 FONTS = {"atkinson-hyperlegible-next-latin-ext.woff2": "7dae0c6c66af1aec82e096186aeb1f0e6fa36ab8061ed65422f2b7daf4dd93f3",
          "atkinson-hyperlegible-next-latin.woff2": "18b2a1a39a2fa298b0ba5390aca68462669826c90925656f1c1f6796e0e1bbaf",
@@ -691,7 +691,7 @@ def documentation_terms(groups):
     notice = read("NOTICE")
     check("v1.130" in notice and "LICENSES/MIT.txt" in notice and cc in notice and
           all(p in notice for key in ("documentation-prose", "documentation-examples")
-              for p in groups[key]["paths"]), "the notice identifies the baseline and all six mixed documents")
+              for p in groups[key]["paths"]), "the notice identifies the baseline and all seven mixed documents")
     notes = read("CHANGELOG.md").split("## v1.131\n", 1)[1].split("\n## ", 1)[0]
     check("Release notes by forgewright-ai" in notes and
           "https://creativecommons.org/licenses/by-sa/4.0/" in notes,
@@ -1367,11 +1367,11 @@ def main():
             text = text.replace(layout, "")
         m = old.search(text)
         check(m is None, "%s: no old root path%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
-    # the root holds only the three (the check that would have caught a
+    # the root holds only the four (the check that would have caught a
     # stray folder), the page's source is named by no doc but the CHANGELOG,
     # and neither it nor the old folder exists
     loose = sorted(f for f in os.listdir(ROOT) if f.endswith((".md", ".txt")) and f not in ROOT_DOCS)
-    check(not loose, "the root holds only README.md, CHANGELOG.md, CREDITS.md%s"
+    check(not loose, "the root holds only README.md, CHANGELOG.md, CREDITS.md, AGENTS.md%s"
           % ("" if not loose else " (found %s)" % ", ".join(loose)))
     stale = [d for d in live if "www/" in read(d)]
     check(not stale, "www/ is gone%s" % ("" if not stale else " (named in %s)" % ", ".join(stale)))

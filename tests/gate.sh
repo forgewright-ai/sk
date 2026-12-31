@@ -225,7 +225,7 @@ ascii() {
     tab=$(printf '\t')
     # Name the required docs, including the cheatsheet. A missing file
     # fails the check even when the glob finds the rest.
-    for f in README.md CHANGELOG.md CREDITS.md LICENSE get \
+    for f in README.md CHANGELOG.md CREDITS.md AGENTS.md LICENSE get \
              docs/INSTALL.md docs/CHEATSHEET.txt docs/CONTRIBUTING.md docs/REFERENCE.md \
              docs/*.md \
              lib/spark/forge/index.html lib/spark/forge/spark.css lib/spark/forge/spark.js \

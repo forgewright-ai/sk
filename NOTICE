@@ -19,7 +19,7 @@ Project text and command examples carried over from spark v1.130
 keep their MIT terms. The reference tree is commit
 1707db79cad845d55cfb742ebe639c2827de565c.
 
-In CREDITS.md, README.md, CHANGELOG.md, docs/INSTALL.md
+In CREDITS.md, README.md, CHANGELOG.md, AGENTS.md, docs/INSTALL.md
 and docs/REFERENCE.md, new project prose since v1.130 is offered under
 Creative Commons Attribution-ShareAlike 4.0 International
 (CC BY-SA 4.0). Credit forgewright-ai, identify the release, indicate

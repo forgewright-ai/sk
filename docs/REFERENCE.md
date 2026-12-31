@@ -622,6 +622,7 @@ assets/         banner.svg -- the banner as rectangles, for the README and the p
 CREDITS.md      every third-party project spark downloads or installs,
                 with its license; spark's own code is LICENSE
 CHANGELOG.md    every release; release.yml reads its top section as the notes
+AGENTS.md       the rules an AI agent follows here, for GitHub Copilot and others
 docs/           every other document. With a release (the
                 landing rule): REFERENCE.md (this file, the maintainer's
                 reference), INSTALL.md (every step and every key),
@@ -3255,10 +3256,10 @@ and measure grounding for every model `auto` can pick.
   `FORGE`, `ember` or `brain` as a noun there, no "smart app", and
   nothing private named anywhere in the tree's docs. docs_test holds the
   word list. This file keeps the contracts' names. Every document but
-  `README.md`, `CHANGELOG.md` and `CREDITS.md` lives in `docs/`. Each is
-  in the Layout and is pointed to, because a doc nobody is sent to is
-  dead. `docs/CONTRIBUTING.md`, "Voice", is the style sheet every
-  document, help and usage text follows.
+  `README.md`, `CHANGELOG.md`, `CREDITS.md` and `AGENTS.md` lives in
+  `docs/`. Each is in the Layout and is pointed to, because a doc nobody
+  is sent to is dead. `docs/CONTRIBUTING.md`, "Voice", is the style
+  sheet every document, help and usage text follows.
 - **A package.** Linux: the right `PKG_*` group in every
   `distro/<id>.env`, with a comment saying why, under the name that
   family's manager knows. Its credit goes in `CREDITS.md` (docs_test

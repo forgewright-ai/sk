@@ -57,6 +57,7 @@
       "license": "MIT AND CC-BY-SA-4.0 AND AGPL-3.0-only",
       "scope": "MIT for inherited v1.130 material, CC BY-SA 4.0 for new project prose and AGPL-3.0-only for new executable examples. See NOTICE.",
       "paths": [
+        "AGENTS.md",
         "docs/INSTALL.md",
         "docs/REFERENCE.md"
       ]

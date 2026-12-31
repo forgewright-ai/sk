@@ -39,10 +39,36 @@ again once at most, only to tell a flake from a fault.
 
 A push to a branch runs CI, and its pull request shows the result. From
 a fork, the maintainer runs it. The maintainer approves the pull
-request. Its text is three lines: what, test, run. With push rights, `sh
-tests/land.sh` then moves `main` to the commit that passed. On red
-`main` is untouched: fix the commit, amend it and run it again. A push
-to `main` that CI has not passed is refused.
+request. Its text is three lines: what, test, run.
+
+## Send a change from a fork
+
+1. Pick an issue, or open one that says what you want to change.
+2. Press Fork on https://github.com/forgewright-ai/sk.
+3. Clone your fork, turn the hooks on and make a branch. Use your GitHub
+   name for YOU:
+
+   ```sh
+   git clone https://github.com/YOU/sk.git
+   cd sk
+   git config core.hooksPath .githooks
+   git switch -c my-change
+   ```
+
+4. Make the change, then run `sh tests/gate.sh fast`.
+5. Commit, then run `git push -u origin my-change`.
+6. Open the pull request from the link that the push prints.
+
+An AI agent can help. `AGENTS.md` holds its rules, and GitHub Copilot
+reads that file in VS Code and in its command line. In another editor,
+ask it to read `AGENTS.md` first. Read every line it changed, and run
+the commands yourself: the change is yours.
+
+## Land a change
+
+With push rights, `sh tests/land.sh` moves `main` to the commit that
+passed. On red `main` is untouched: fix the commit, amend it and run it
+again. A push to `main` that CI has not passed is refused.
 
 shellcheck is a contributor's tool, not a user's package: `apt-get
 install shellcheck`, `pacman -S shellcheck`, `xbps-install shellcheck`,
