@@ -16,6 +16,9 @@ prove is named as a skip ("Validation boundaries" below).
 git clone https://github.com/forgewright-ai/sk.git spark
 cd spark
 git config core.hooksPath .githooks
+python3 bin/spark help        # run this checkout: there is no build step
+sh tests/gate.sh fast         # what a commit runs, in seconds
+python3 tests/docs_test.py    # one suite alone
 ```
 
 A commit runs the fast half of the gate, in seconds: privacy, secrets,
@@ -23,14 +26,49 @@ syntax, shellcheck and the docs. The full gate runs in CI, once for
 each commit, on Ubuntu and macOS. CI also runs the one-liner in Debian
 13, Arch, Void, Fedora and openSUSE Tumbleweed containers. `sh
 tests/gate.sh full` runs the full gate on your own machine, in about
-10 minutes. `docs/REFERENCE.md`, "The gate", lists every step.
+7 minutes on 4 cores. Add `lint`, `smoke`, `serve` or `rest` to run one
+of its four groups. `docs/REFERENCE.md`, "The gate", lists every step.
+
+The full gate uses shellcheck, zsh, bubblewrap and mandoc beside Python
+and git. Test `bootstrap.sh` or `install.sh` with a scratch `HOME` and
+scratch `XDG_*` directories, never your own. When a CI job fails, run it
+again once at most, only to tell a flake from a fault.
+
+`docs/REFERENCE.md` is long. Read the section you need, such as
+"Layout", "Contracts", "Adding things" or "Never".
 
 A push to a branch runs CI, and its pull request shows the result. From
 a fork, the maintainer runs it. The maintainer approves the pull
-request. Its text is three lines: what, test, run. With push rights, `sh
-tests/land.sh` then moves `main` to the commit that passed. On red
-`main` is untouched: fix the commit, amend it and run it again. A push
-to `main` that CI has not passed is refused.
+request. Its text is three lines: what, test, run.
+
+## Send a change from a fork
+
+1. Pick an issue, or open one that says what you want to change.
+2. Press Fork on https://github.com/forgewright-ai/sk.
+3. Clone your fork, turn the hooks on and make a branch. Use your GitHub
+   name for YOU:
+
+   ```sh
+   git clone https://github.com/YOU/sk.git
+   cd sk
+   git config core.hooksPath .githooks
+   git switch -c my-change
+   ```
+
+4. Make the change, then run `sh tests/gate.sh fast`.
+5. Commit, then run `git push -u origin my-change`.
+6. Open the pull request from the link that the push prints.
+
+An AI agent can help. `AGENTS.md` holds its rules, and GitHub Copilot
+reads that file in VS Code and in its command line. In another editor,
+ask it to read `AGENTS.md` first. Read every line it changed, and run
+the commands yourself: the change is yours.
+
+## Land a change
+
+With push rights, `sh tests/land.sh` moves `main` to the commit that
+passed. On red `main` is untouched: fix the commit, amend it and run it
+again. A push to `main` that CI has not passed is refused.
 
 shellcheck is a contributor's tool, not a user's package: `apt-get
 install shellcheck`, `pacman -S shellcheck`, `xbps-install shellcheck`,

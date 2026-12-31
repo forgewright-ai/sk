@@ -10221,24 +10221,34 @@ def main():
         rc, out, _ = spark("line", stdin="x?", extra={"SPARK_BASE_URL": "http://127.0.0.1:9"})
         t.ok(rc == 1 and "no answer from SPARK_BASE_URL" in out, "down -> hint names the URL", out)
 
-        # spark ver (v1.112): the logo, `spark X.Y · AGPL-3.0-only` and the repo, then
-        # one blank line; --credits adds the engine, its repo and the
+        # spark ver piped (v1.135): `sk X.Y` alone, for a script; --credits
+        # gives the version with its license, the repo, the engine, its repo and the
         # notice with CREDITS.md before its last line, and spark help ends
         # with the same lines
         _ver = r"(\d+\.\d+(\.\d+)?(\+\d+)?|0\+[0-9a-f]+|dev)"
         rc, out, _ = spark("ver", "--credits")
         rc2, out2, _ = spark("ver")
         from spark import engine as _veng, setup as _nsu
-        _tail = out2.split("\n")[-4:]
-        t.ok(rc2 == 0 and re.match(r"^spark %s [·|] AGPL-3\.0-only$" % _ver, _tail[0]) is not None
-             and re.match(r"^github\.com/\S+/\S+$", _tail[1]) is not None and _tail[2:] == ["", ""]
-             and "CREDITS.md" not in out2 and "llama.cpp" not in out2 and "no warranty" not in out2,
-             "spark ver: the logo, spark X.Y with AGPL-3.0-only, the repo, one blank line; no credits", out2)
-        # out ends "...NOTICE[-1]\n\n": the details are its last 9 lines
-        _det = out.split("\n")[-11:-2]
+        t.ok(rc2 == 0 and re.fullmatch(r"sk %s\n" % _ver, out2) is not None,
+             "spark ver in a pipe: one line, sk X.Y", out2)
+        # at a terminal: the logo with four facts beside it, below it when
+        # narrow; NO_COLOR draws it without one escape
+        _facts = [out2.strip(), "Local AI for your terminal", "AGPL-3.0-only, no warranty"]
+        for _cols, _more in ((90, {}), (60, {}), (90, {"NO_COLOR": "1"})):
+            _vrc, _drawn = pty_run([sys.executable, os.path.join(REPO, "bin", "spark"), "ver"],
+                                   dict(env, TERM="xterm-256color", **_more), home, size=(24, _cols))
+            _drawn = _drawn.decode("utf-8", "replace")
+            _text = re.sub(r"\x1b\[[0-9;]*m", "", _drawn).replace("\r", "")
+            _lines = _text.split("\n")
+            t.ok(_vrc == 0 and all(f in _text for f in _facts) and re.search(r"github\.com/\S+/\S+", _text)
+                 and ("\x1b[" in _drawn) == (not _more)
+                 and any("\u2588" in l and _facts[1] in l for l in _lines) == (_cols == 90)
+                 and max(len(l) for l in _lines) < 60,
+                 "spark ver at %d columns%s: the logo and four facts" % (_cols, ", NO_COLOR" if _more else ""), _drawn)
+        _det = out.split("\n")[:-2]
         t.ok(rc == 0 and out.endswith("\n\n") and not out.endswith("\n\n\n")
-             and out.startswith(out2.rstrip("\n") + "\n\n") and _det[:2] == out2.split("\n")[-4:-2]
-             and _det[2] == "" and _det[4:6] == ["github.com/ggml-org/llama.cpp", ""]
+             and re.match(r"^%s [·|] AGPL-3\.0-only$" % re.escape(out2.strip()), _det[0]) is not None
+             and re.match(r"^github\.com/\S+/\S+$", _det[1]) is not None and _det[2] == "" and _det[4:6] == ["github.com/ggml-org/llama.cpp", ""]
              and re.match(r"^llama\.cpp %s [·|] MIT$" % re.escape(_veng.pinned_version()), _det[3]) is not None
              and _det[6:] == list(_nsu.NOTICE[:-1]) + ["* additional information -- see CREDITS.md", _nsu.NOTICE[-1]]
              and "by forgewright" not in out and not os.path.exists(home + "/.local/state/spark/notice-shown"),
@@ -12480,9 +12490,8 @@ def main():
             sha = rp.stdout.strip()
             version = ("0+" + sha) if rp.returncode == 0 and sha else "dev"   # dev: a branch with no commit yet
         rc, out, err = spark("ver")
-        t.ok(rc == 0 and err == "" and re.search(r"^spark %s [·|] AGPL-3\.0-only$" % re.escape(version), out, re.M),
+        t.ok(rc == 0 and err == "" and out == "sk %s\n" % version,
              "ver: the version line matches git describe", out + err)
-        t.ok("\u2588" in out and "\033" not in out and "\\033" not in out, "ver: the logo is drawn, without escapes, when piped", out)
         t.ok("CREDITS.md" in spark("ver", "--credits")[1], "ver --credits: names CREDITS.md for the rest of the licenses", out)
         # a patch release is a three-part tag (docs/REFERENCE.md, Releasing): the
         # version reads it, and counts commits past it. A scratch repository
@@ -12499,15 +12508,15 @@ def main():
                 subprocess.run(["git", "-C", tree] + args, check=True, capture_output=True, env=genv)
             p = subprocess.run([sys.executable, os.path.join(tree, "bin", "spark"), "ver"],
                                capture_output=True, text=True, env=env, timeout=30)
-            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1 [·|] AGPL-3\.0-only$", p.stdout, re.M) is not None,
-                 "ver: a patch tag v9.9.1 reads as spark 9.9.1", p.stdout + p.stderr)
+            t.ok(p.returncode == 0 and p.stdout == "sk 9.9.1\n",
+                 "ver: a patch tag v9.9.1 reads as sk 9.9.1", p.stdout + p.stderr)
             open(os.path.join(tree, "two"), "w").write("two\n")
             for args in (["add", "-A"], ["commit", "-q", "-m", "two"]):
                 subprocess.run(["git", "-C", tree] + args, check=True, capture_output=True, env=genv)
             p = subprocess.run([sys.executable, os.path.join(tree, "bin", "spark"), "ver"],
                                capture_output=True, text=True, env=env, timeout=30)
-            t.ok(p.returncode == 0 and re.search(r"^spark 9\.9\.1\+1 [·|] AGPL-3\.0-only$", p.stdout, re.M) is not None,
-                 "ver: one commit past a patch tag reads as spark 9.9.1+1", p.stdout + p.stderr)
+            t.ok(p.returncode == 0 and p.stdout == "sk 9.9.1+1\n",
+                 "ver: one commit past a patch tag reads as sk 9.9.1+1", p.stdout + p.stderr)
         rc, out, _ = spark("memory", "add", "-h")
         t.ok(rc == 0 and out.startswith("spark memory -- "), "remember -h is help, not a fact", out)
         rc, out, _ = spark("memory", "forget", "-h")
@@ -14887,9 +14896,9 @@ def main():
         t.ok(rc == 2 and "no word --theme" in out, "setup --theme: no option any more (v1.62), exit 2", out)
         rc, out, _ = spark("setup", "--yes", "--no-serve", "--model", "none", extra=off)
         t.ok(_nsu.NOTICE[0] not in out, "setup a second time with no terminal: the notice stays silent", out)
-        t.ok("\u2588" in out and "GB for models" in out and "SITE_AI_MODEL=none" in out and "open a new shell" in out
+        t.ok(out.startswith("sk ") and "\u2588" not in out and "GB for models" in out and "SITE_AI_MODEL=none" in out and "open a new shell" in out
              and "spark chat" in out,
-             "setup printed the logo, the table header, the model line and the closing block", out)
+             "setup in a pipe printed the version and no logo, the table header, the model line and the closing block", out)
         t.ok("no model chosen" in out, "setup with none says how to choose later", out)
         t.ok("skip   account      no model here" in out and "the token, shown once" not in out
              and "spark user login NAME" in out,

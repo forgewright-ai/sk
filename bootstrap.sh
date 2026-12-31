@@ -24,7 +24,7 @@ usage() { sed -n '2,15p' "$0" | sed 's/^# \{0,1\}//'; exit "${1:-0}"; }
 case ${1:-} in
     --dry-run) MODE=dry ;;
     --verbose|-v) VERBOSE=1 ;;
-    --list-tools) printf 'bin/spark\tspark\nbin/explain\texplain\n'; exit 0 ;;
+    --list-tools) printf 'bin/spark\tspark\nbin/explain\texplain\nbin/spark\tsk\nbin/spark\tfsk\n'; exit 0 ;;
     --list-packages|--list-models) MODE=${1#--list-} ;;
     # the download primitive on its own, so a failed download can be
     # rehearsed (spark check --chaos) without a machine to bootstrap
@@ -684,8 +684,19 @@ fi
 section tools
 sh "$REPO/bootstrap.sh" --list-tools | while IFS='	' read -r rel name; do
     link="$HOME/.local/bin/$name"
-    if [ -L "$link" ] && [ "$(readlink "$link")" = "$REPO/$rel" ]; then ok "$name" "$link"
-    elif need "$name" "link $link -> $REPO/$rel"; then lifecycle install "$name"; ok "$name" "$link"; fi
+    if [ -L "$link" ] && [ "$(readlink "$link")" = "$REPO/$rel" ]; then ok "$name" "$link"; continue; fi
+    # sk and fsk are more names for spark. Another program may own one
+    # (skim installs an sk): leave it, and say which name works
+    case $name in sk|fsk)
+        other=$(command -v "$name" 2>/dev/null || true)
+        [ -n "$other" ] || { [ ! -e "$link" ] && [ ! -L "$link" ]; } || other=$link
+        if [ -n "$other" ]; then
+            case $name in sk) use=fsk ;; *) use=spark ;; esac
+            row skip "$name" "another $name is here: $other -- use $use"
+            continue
+        fi ;;
+    esac
+    if need "$name" "link $link -> $REPO/$rel"; then lifecycle install "$name"; ok "$name" "$link"; fi
 done
 found=$(command -v spark 2>/dev/null || true)
 [ -z "$found" ] || [ "$found" = "$HOME/.local/bin/spark" ] || skip PATH "another spark comes first on PATH: $found"

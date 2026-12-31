@@ -1,5 +1,28 @@
 # Changelog
 
+## v1.135
+
+- `sk` and `fsk` are two more names for `spark`, with the same
+  commands and Tab completion. If another program is already called
+  `sk`, setup leaves it alone and says to use `fsk`.
+- The banner says SK. `sk ver` shows the version, the license and the
+  address beside it. In a pipe it prints one line, `sk 1.135`, for a
+  script.
+- The installer and the version line use the current address,
+  github.com/forgewright-ai/sk.
+- Every document except the README, changelog, credits and `AGENTS.md`
+  is now in `docs/`, and the README is shorter. `AGENTS.md` has the
+  rules for an AI agent, and `docs/CONTRIBUTING.md` has the steps to
+  send a change from a fork.
+- Stopping the page always works. Before, a stop that arrived at the
+  wrong instant could be lost, and the page kept running.
+- spark no longer trusts the release key of a retired test computer.
+  It signed patches from v1.89.1 to v1.119.2. The release key signs
+  every release now.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
 ## v1.134
 
 - S2: a new install could not download the voice, or the models Qwen3

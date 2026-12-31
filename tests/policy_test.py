@@ -448,7 +448,35 @@ def main():
                 p.wait(timeout=10)
             except subprocess.TimeoutExpired:
                 p.kill()
-                ok(False, "foreground forge ignored SIGTERM")
+                ok(False, "foreground forge ignored SIGTERM", p.communicate()[0][-2000:])
+        # a stop that lands in a weakref's callback, where Python drops the
+        # exit it raises: the page ends all the same
+        lost = ("import os, signal, sys, weakref; sys.path.insert(0, sys.argv[1])\n"
+                "from spark import forgeserve\n"
+                "class Held: pass\n"
+                "def refuse(srv, request, address):\n"
+                "    held = Held()\n"
+                "    srv.held = weakref.ref(held, lambda _: os.kill(os.getpid(), signal.SIGTERM))\n"
+                "    del held\n"
+                "    return False\n"
+                "forgeserve.ForgeServer.verify_request = refuse\n"
+                "sys.exit(forgeserve._serve_page(['--port', sys.argv[2]]))\n")
+        port = free_port()
+        p = subprocess.Popen([sys.executable, "-c", lost, os.path.join(REPO, "lib"), str(port)], env=env,
+                             stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)
+        deadline = time.time() + 20
+        while time.time() < deadline and p.poll() is None:
+            try:
+                socket.create_connection(("127.0.0.1", port), 1).close()
+                break
+            except OSError:
+                time.sleep(0.1)
+        try:
+            out, _ = p.communicate(timeout=10)
+        except subprocess.TimeoutExpired:
+            p.kill()
+            out = p.communicate()[0]
+        ok(p.returncode == 0 and "Exception ignored" in out, "a stop whose exit Python drops still ends the page", (p.returncode, out[-600:]))
         # v1.91: the same table over TLS. A scratch pair from the openssl
         # binary (skipped with a notice where there is none); every row as
         # nobody answers what it answered over plain HTTP, the off-table

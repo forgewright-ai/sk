@@ -27,11 +27,6 @@
     "development": {
       "license": "AGPL-3.0-only",
       "paths": [
-        ".claude/hooks/session-start.sh",
-        ".claude/settings.json",
-        ".claude/skills/spark-add-check-row/SKILL.md",
-        ".claude/skills/spark-land/SKILL.md",
-        ".claude/skills/spark-release/SKILL.md",
         ".githooks/commit-msg",
         ".githooks/pre-commit",
         ".githooks/pre-push",
@@ -54,7 +49,6 @@
     "documentation": {
       "license": "MIT",
       "paths": [
-        "CLAUDE.md",
         "docs/CHEATSHEET.txt",
         "docs/CONTRIBUTING.md"
       ]
@@ -63,6 +57,7 @@
       "license": "MIT AND CC-BY-SA-4.0 AND AGPL-3.0-only",
       "scope": "MIT for inherited v1.130 material, CC BY-SA 4.0 for new project prose and AGPL-3.0-only for new executable examples. See NOTICE.",
       "paths": [
+        "AGENTS.md",
         "docs/INSTALL.md",
         "docs/REFERENCE.md"
       ]
@@ -73,7 +68,7 @@
       "paths": [
         "CREDITS.md",
         "README.md",
-        "docs/CHANGELOG.md"
+        "CHANGELOG.md"
       ]
     },
     "fixtures": {
@@ -366,17 +361,17 @@
   },
   "bundled": {
     "assets/banner-light.svg": {
-      "sha256": "3a8521fcf5168644397d1e114ccc91ace77c99e43e627a9d8084d00bee0ff97f",
+      "sha256": "68d6867129370cc8b4e2451e9c86fdd3e893e9c7d13a957e33761d10882da49c",
       "license": "MIT",
       "notice": "LICENSES/MIT.txt"
     },
     "assets/banner.svg": {
-      "sha256": "c6db17b59c0115a23b727158bbc36946b45f64f88b08cfab49195dce77317a07",
+      "sha256": "f225196357fb57fd62e6d8c4796a7e626bb265a3e5bd66eda4db6d8338703fae",
       "license": "MIT",
       "notice": "LICENSES/MIT.txt"
     },
     "home/.config/spark/banner": {
-      "sha256": "e485d0a7320e593f1584135640ff57f17e804a4842432e29a4d0caf3ff0f1e84",
+      "sha256": "55bd377fdaa08f01b0062e1de186b36a37013b7a989e17095a868d72c4b2c79b",
       "license": "MIT",
       "notice": "LICENSES/MIT.txt"
     },

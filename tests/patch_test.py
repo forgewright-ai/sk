@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """spark tests/patch_test.py -- the limits a patch release keeps.
 
-main holds a patch release when docs/CHANGELOG.md's top heading has three
+main holds a patch release when CHANGELOG.md's top heading has three
 parts, `## vX.Y.Z` (docs/REFERENCE.md, Releasing and Patches).
 Between the tag it patches (`vX.Y` for Z = 1, else `vX.Y.Z-1`) and this
 tree, only a patch's shape may differ:
@@ -32,7 +32,7 @@ PROTECTED = (".github/", ".githooks/", "allowed-signers", "get", "tests/land.sh"
              "bootstrap.sh", "lib/spark/update.py", "lib/spark/version.py", "lib/spark/facts.py",
              "lib/spark/forge/fonts/",
              "home/.config/spark/completion.bash", "home/.config/spark/completion.zsh")
-FREE = ("tests/", "docs/CHANGELOG.md")       # not counted against the size cap
+FREE = ("tests/", "CHANGELOG.md")       # not counted against the size cap
 PATCH_MAX_LINES = 400
 HEADING = re.compile(r"^## v(\d+)\.(\d+)(?:\.(\d+))?$", re.M)
 BULLET = re.compile(r"^- S[1-4]: \S.* \(#\d+\)$")
@@ -115,7 +115,7 @@ def scratch_env(home):
     return env
 
 
-VERSION_LINE = re.compile(r"^spark \S+(?= [·|] AGPL-3\.0-only$)", re.M)
+VERSION_LINE = re.compile(r"^(?:spark|sk) \S+(?= [·|] AGPL-3\.0-only$)", re.M)
 
 
 def help_at(tree, env):
@@ -130,11 +130,11 @@ def judge(root):
     """The findings for the working tree at `root`: [] when it is a patch
     in shape, or when the top heading is a major. Raises on a tree it
     cannot judge."""
-    with open(os.path.join(root, "docs", "CHANGELOG.md"), encoding="utf-8") as f:
+    with open(os.path.join(root, "CHANGELOG.md"), encoding="utf-8") as f:
         changelog = f.read()
     t = top(changelog)
     if t is None:
-        raise RuntimeError("docs/CHANGELOG.md has no '## vX.Y' heading")
+        raise RuntimeError("CHANGELOG.md has no '## vX.Y' heading")
     major, minor, patch, heading = t
     if patch is None:
         return None
@@ -171,7 +171,7 @@ def judge(root):
         archive = subprocess.run(["git", "-C", root, "archive", base], capture_output=True, check=True)
         subprocess.run(["tar", "-x", "-C", before], input=archive.stdout, check=True)
         # Credits depend on origin. Give both help commands the same
-        # empty repository, synthetic fork and canonical SSH origin.
+        # empty repository, synthetic fork, SSH fork and the old official address.
         # Keep the caller's Git configuration out and the working tree in.
         env = scratch_env(os.path.join(tmp, "home"))
         env = {k: v for k, v in env.items() if not k.startswith("GIT_")}
@@ -180,7 +180,8 @@ def judge(root):
         subprocess.run(["git", "init", "-q", "--bare", "--template=", repo], env=env, check=True)
         env["GIT_DIR"] = repo
         for origin in (None, "https://github.com/example/fork.git",
-                       "git@" + "github.com:forgewright-ai/sk.git"):
+                       "git@" + "github.com:example-org/sk-fork.git",
+                       "https://github.com/forgewright-ai/spark.git"):
             if origin:
                 subprocess.run(["git", "config", "remote.origin.url", origin], env=env, check=True)
             rc0, help0 = help_at(before, env)
@@ -241,7 +242,7 @@ def selftest():
 
         # the scratch CHANGELOG is its own: the tree's top heading may be a
         # patch's, and this test must not read it
-        log = os.path.join(clone, "docs", "CHANGELOG.md")
+        log = os.path.join(clone, "CHANGELOG.md")
         base_log = "# Changelog\n\n## v9.9\n\n- the release.\n"
         with open(log, "w", encoding="utf-8") as f:
             f.write(base_log)
@@ -291,8 +292,9 @@ def selftest():
         with open(fix, encoding="utf-8") as f:
             cli = f.read()
         changes = (
-            ("fallback", '("forgewright-ai", "spark")', '("example", "other")'),
+            ("fallback", '("forgewright-ai", "sk")', '("example", "other")'),
             ("credit", 'return "github.com/%s/%s" % (org, repo)', 'return "github.com/forgewright-ai/spark"'),
+            ("old address", 'repo = "sk"', 'repo = "spark"'),
             ("license", "AGPL-3.0-only", "MIT"),
             ("hyphenated owner", "([^/]+)/(.+?)", r"(\w+)/(.+?)"),
             ("SSH origin", r"github\.com[:/]", r"github\.com/"),

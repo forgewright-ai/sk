@@ -440,7 +440,7 @@ def step_headless_leftovers(ctx):
 
 
 def step_bin(ctx):
-    for name in ("spark", "explain"):
+    for name in lifecycle.TOOLS:
         if lifecycle.tool(name, "plan" if ctx.dry else "remove"):
             ctx.row("would" if ctx.dry else "ok", "tools", _tilde(os.path.join(BIN_DIR, name)))
 

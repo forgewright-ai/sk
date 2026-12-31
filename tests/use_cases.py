@@ -113,7 +113,7 @@ REPLAY_LIMIT = 120       # seconds a replayed case may take: no model waits
 TOKEN = "replay-token"
 TIMINGS = {"prompt_n": 40, "prompt_per_second": 96.5, "predicted_n": 12, "predicted_per_second": 12.3, "cache_n": 30}
 TIMEOUT = 300
-DOCS = ("README.md", "docs/INSTALL.md", "docs/CHANGELOG.md", "docs/CHEATSHEET.txt")
+DOCS = ("README.md", "docs/INSTALL.md", "CHANGELOG.md", "docs/CHEATSHEET.txt")
 # files too big to copy for every case: made once, hard-linked into each
 # copy (a symlink would hide them from du and find)
 BIG = ("big.log", "minified.js", "history.txt")

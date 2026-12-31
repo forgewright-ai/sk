@@ -199,6 +199,9 @@ def _package_failure(stderr):
             return
 
 
+SAID = re.compile(r"skip +(migration|sk|fsk) ")     # skip rows a person needs whatever they changed
+
+
 def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_quiet=False, updating=False):
     """Run bootstrap.sh and show the rows that matter for this change.
     stream=True at a terminal hands bootstrap the terminal unfiltered, so
@@ -228,13 +231,13 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
         return 1
     if setup_tmp:
         for line in p.stdout.splitlines():
-            if (not setup_quiet and line.startswith("todo ")) or re.match(r"^skip +migration ", line):
+            if (not setup_quiet and line.startswith("todo ")) or SAID.match(line):
                 say(line)
     elif not live:
         if rows:
             pattern = r"^(ok|would|skip|todo)\s+(%s)\b" % "|".join(rows)
             for line in p.stdout.splitlines():
-                if re.match(pattern, line) or re.match(r"^skip +migration ", line):
+                if re.match(pattern, line) or SAID.match(line):
                     say(line)
         else:
             for line in p.stdout.splitlines():

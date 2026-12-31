@@ -7,6 +7,7 @@
 import json
 import os
 import re
+import shutil
 import signal
 import stat
 import sys
@@ -74,6 +75,7 @@ CLEAR_USAGE = """spark clear -- remove the history this machine keeps
 VER_USAGE = """spark ver -- the version
 
   spark ver                   the logo, the version, the license, the repo
+                              (in a pipe, one line: sk X.Y)
   spark ver --credits         what spark uses and the notice
   spark ver --sbom            what spark depends on, as CycloneDX JSON
 """
@@ -2170,15 +2172,17 @@ def credits():
     from . import run
     rc, out = run(["git", "-C", REPO, "remote", "get-url", "origin"], timeout=2)
     m = _ORIGIN_RE.search(out.strip()) if rc == 0 else None
-    org, repo = m.groups() if m else ("forgewright-ai", "spark")
+    org, repo = m.groups() if m else ("forgewright-ai", "sk")
+    if (org, repo) == ("forgewright-ai", "spark"):
+        repo = "sk"         # an older clone's origin: the repository's name before v1.133
     return "github.com/%s/%s" % (org, repo)
 
 
 def details(more=False):
-    """The lines under the logo: `spark X.Y · AGPL-3.0-only` and the repo. With more
-    (`spark ver --credits` and the end of `spark help`), the engine and its
-    repo, then the notice with CREDITS.md before its last line."""
-    lines = ["%s %s%sAGPL-3.0-only" % (MARK, version.version(), glyph("sep")), credits()]
+    """The lines that end `spark help`: `sk X.Y · AGPL-3.0-only` and the
+    repo. With more (`spark ver --credits` too), the engine and its repo,
+    then the notice with CREDITS.md before its last line."""
+    lines = ["sk %s%sAGPL-3.0-only" % (version.version(), glyph("sep")), credits()]
     if more:
         from . import setup
         lines += ["", "llama.cpp %s%sMIT" % (engine.pinned_version(), glyph("sep")),
@@ -2219,7 +2223,7 @@ def logo_names():
 
 def cmd_ver(args):
     """the logo, the version, the license and the repo; --credits adds the
-    engine and the notice"""
+    engine and the notice. In a pipe: `sk X.Y` alone, for a script"""
     if _help(args, VER_USAGE):
         return 0
     if args[:1] == ["--sbom"]:
@@ -2228,34 +2232,54 @@ def cmd_ver(args):
         sys.stdout.write(sbom.dumps())
         sys.stdout.flush()
         return 0
-    banner(details(more=args[:1] == ["--credits"]))
+    more = args[:1] == ["--credits"]
+    if not sys.stdout.isatty():
+        if not more:
+            say("sk " + version.version())
+            return 0
+        say("\n".join(details(more=True)))
+    else:
+        banner()
+        if more:
+            say("\n" + "\n".join(details(more=True)[3:]))
     # one blank line before the prompt gives spark its room
     say()
     return 0
 
 
-def banner(lines=None):
-    """The logo, then `spark X.Y` (the setup offer's) or the lines given
-    (spark ver's details)."""
+def banner():
+    """The logo at a terminal, with the name, the version, the license and
+    the repo beside it, or below it in a narrow window."""
+    # the version is the cached one (lib/spark/version.py): no blocking
+    # git call on the common path
+    facts = ["sk " + version.version(), "Local AI for your terminal", "AGPL-3.0-only, no warranty", credits()]
+    logo = ""
     for path in (os.path.join(CONFIG_DIR, "banner"), os.path.join(REPO, "home", ".config", "spark", "banner")):
         try:
             with open(path, encoding="utf-8") as f:
-                logo = f.read()
+                logo = f.read().rstrip("\n")
             break
         except OSError:
-            logo = ""
+            pass
+    names = logo_names()
+    if names:
+        logo = recolour(names, logo)
+    code = r"\\033\[[0-9;]*m"
+    plain = os.environ.get("NO_COLOR") or os.environ.get("TERM") == "dumb"
+    rows = logo.split("\n") if logo else []
+    wide = max([len(re.sub(code, "", r)) for r in rows] or [0])
+    beside = len(rows) > len(facts) and shutil.get_terminal_size((80, 24)).columns >= 72
+    shown = [facts[0] if plain else "\033[1m%s\033[0m" % facts[0]] + facts[1:]
     say()
-    if logo:
-        names = logo_names()
-        if names:
-            logo = recolour(names, logo)
-        logo = logo.replace("\\033", "\033") if sys.stdout.isatty() else re.sub(r"\\033\[[0-9;]*m", "", logo)
-        say(logo.rstrip("\n"))
-        say()
-    # the version is the cached one (lib/spark/version.py): no blocking
-    # git call on the common path
-    for line in lines or ["%s %s" % (MARK, version.version())]:
-        say(line)
+    for i, row in enumerate(rows):
+        pad = " " * (wide - len(re.sub(code, "", row)) + 3)
+        row = re.sub(code, "", row) if plain else row.replace("\\033", "\033")
+        say("  " + (row + pad + shown[i - 1] if beside and 1 <= i <= len(facts) else row).rstrip())
+    if not beside:
+        if rows:
+            say()
+        for line in shown:
+            say("  " + line)
 
 
 # ---------------------------------------------------- soul and memory

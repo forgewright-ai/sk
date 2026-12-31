@@ -1,6 +1,6 @@
 # spark
 
-<img src="assets/banner.svg" alt="spark" width="400">
+<img src="assets/banner.svg" alt="sk" width="160">
 
 A local AI for your shell. It runs a model on your own machine by
 default, with no account or telemetry. If you configure another model
@@ -18,21 +18,13 @@ marked `!`.
 
 ## Install
 
-Use a computer you already use; installing spark does not reinstall its
-OS or erase a disk. It supports Debian/Ubuntu, Arch, Void (glibc),
-Fedora and openSUSE Tumbleweed Linux, macOS, and Windows through WSL 2
-with Ubuntu. Use zsh or bash 4 or newer (zsh on macOS), on an x86-64
-or ARM64 machine with a supported engine. You need `git`, `curl`,
-Python 3.9 or newer and `ssh-keygen`, and `sudo` unless the machine is
-a client of another machine's model.
+spark installs on a computer you already use. It does not reinstall the
+OS or erase a disk. You need zsh, or bash 4 or newer. [Where it
+runs](#where-it-runs) lists the systems.
 
-Before starting, allow room for a model download: the listed files
-range from 1.3 to 17.4 GB and need a separate 3 to 21 GB model memory
-budget. That budget is not the whole machine's RAM. Leave more
-free disk space than the model file for the engine and setup. A CPU
-works without a GPU; download and setup time depend on your connection
-and machine. On Linux, spark checks available CPU cores and can use
-Intel graphics with shared memory.
+Allow room for a model: the files range from 1.3 to 17.4 GB and need
+3 to 21 GB of memory for the model alone. Leave more free disk space
+than the model file. It works without a GPU.
 [Model sizes and choices](docs/INSTALL.md#4-models) has details.
 
 1. Install the basics:
@@ -62,8 +54,7 @@ Intel graphics with shared memory.
    ```
 
    This is the signed-release installer. It asks setup questions and
-   downloads a model. Time varies with the download and your machine.
-   To read the script first:
+   downloads a model. To read the script first:
 
    ```sh
    curl -fsSLO https://github.com/forgewright-ai/sk/releases/latest/download/get
@@ -77,14 +68,12 @@ Intel graphics with shared memory.
    spark check
    ```
 
+`sk` and `fsk` are the same command as `spark`. Where another program,
+such as skim, already has `sk`, spark leaves it alone and `fsk` works.
+
 spark adds one line to your rc file. Setup asks before it adds its
 keys. `spark keys` lists them, moves one, or turns them all off. With
-the keys off, `? words` still works. `docs/INSTALL.md` has the
-details.
-
-Config files use `KEY=value`. Non-empty environment values win over
-`spark.env`, then `site.env`, then defaults. Within each file, the first
-non-empty value wins. See `docs/INSTALL.md` for quoting and comments.
+the keys off, `? words` still works.
 
 ## Use it
 
@@ -94,48 +83,26 @@ cmd 2>&1 | explain              what went wrong, and the fix
 spark chat                      talk with the model
 ```
 
-- For help, name the device if it differs from the one running spark.
-  If a detail matters, the model may ask for it.
 - `spark do WORDS`: a task, one confirmed command at a time.
-  Check the final result. A skipped check can leave work incomplete.
-  If a sandbox apply stops, `spark do --review ID` shows what remains.
-  Add a project path to review an independent change separately.
+  Check the final result.
 - `spark ask`, `spark read`, `spark drill`, `spark watch`: work with a
   text.
 - `spark model` lists models and licenses. `spark model NAME` selects
   one. Three models have unverified file terms, and the list marks them.
 - `spark client` shows the server. `spark client URL` changes it.
-- `spark mcp`: the tools of the MCP servers you put on its list, such
-  as the parts of a desktop. A tool that can destroy asks you first.
-  Invalid inputs are refused before the tool runs.
-- `spark steps`: give the local model a list of tools and a request.
-  It returns proposed calls as JSON and checks each tool's constraints.
-  A refused step leaves no partial plan. Missing choices get a question.
-  The caller checks current targets and decides what to run.
-  `spark steps --preflight < tools.json` checks catalog limits without
-  running tools or contacting a model. When you ask for a plan, the
-  local engine checks that the request and a 400-token reply fit.
-  Other servers may only check the size when answering.
+- `spark mcp`: the tools of the MCP servers you put on its list. A tool
+  that can destroy asks you first.
+- `spark steps`: tool calls as JSON, from a list of tools and a request.
 - `spark serve on`: use this machine's model from a browser or another
-  machine. [Read about network access](#on-this-machine) before sharing.
+  machine. [Read about network access](#where-it-runs) before sharing.
 - `spark voice on` reads aloud. It downloads the voice first.
-- `spark setup --yes --no-demo` sets up spark without asking you
-  questions or sending the first example to the model.
-- `spark awaken` gives spark a personality and a look. To give the
-  three answers without a terminal, repeat `--answer KEY=VALUE` for
-  temperament, pace and voice. See `spark awaken -h`.
-- `spark check`: is spark ok, and what to fix. Your prompt says when
-  something breaks. Its engine check reads spark's own running engine.
-  `spark status` is the full report.
+- `spark awaken` gives spark a personality and a look.
+- `spark check`: is spark ok, and what to fix.
+- `spark update` moves to the newest signed release.
 - `spark uninstall` removes spark from this machine.
 
-Every command is in `docs/CHEATSHEET.txt`.
-
-A proposed command keeps its spaces. A paste waits for your own Enter,
-even across a pause. In an editor, byte offsets mark UTF-8 boundaries;
-moving a selection sends the new part with your next question.
-When `??` reads the last command, quoted file names stay arguments,
-even when they hold `|` or `;`.
+`docs/CHEATSHEET.txt` lists every command. `docs/INSTALL.md`, section 3,
+explains each one.
 
 ## A first hour
 
@@ -149,33 +116,7 @@ No editor app, other service account or second device is needed:
    `Enter`. Read the proposed command in your line. Press `Ctrl-C` to
    discard it, or press `Enter` again only if you want to run it.
 
-More to try later (some need an app from the next section; `Alt-s` is
-Option-s on a Mac):
-
-1. Run a command with a typo, such as `git pushh`. Press `Esc s` on the
-   empty line for the reason, and again for the fix.
-2. `?? how do I change the model`: follow up on the last answer.
-3. In micro with spark-micro, open an empty file, press `Alt-s` and
-   type `a short poem about this machine`.
-4. Press `Alt-s`, then `?` alone: a review opens beside your text.
-5. Select a stanza, press `Alt-s` and type `make it rhyme`. `Ctrl-Z`
-   undoes it.
-6. `spark edit --watch poem.md` in a second terminal comments on each
-   save.
-7. `man ls | spark read how do I sort by size`: an answer that quotes
-   the page.
-8. `spark drill --name spark < ~/.spark/docs/CHEATSHEET.txt`: practise
-   the commands.
-9. `journalctl -f | spark watch anything that fails`, on Linux: one
-    line when a line matches.
-10. `spark awaken`: a personality, and a face that waits, answers and
-    rests above your prompt. `spark look off` turns them off.
-11. `spark memory add "short answers"`, then `spark chat`. In the chat,
-    `/read @notes.txt what is due` answers from the file.
-12. See [Phone use](docs/INSTALL.md#5-other-machines-and-your-phone)
-    before using `spark user invite NAME`. Phones need HTTPS.
-    Keep the admin login on the computer.
-    `spark serve https` only reports certificate status.
+`docs/INSTALL.md`, section 3, has more to try.
 
 ## Apps
 
@@ -208,24 +149,37 @@ Tasks:
   Skip. A client set to approve on its own runs commands with no
   person checking.
 
-## Documents
+## Where it runs
 
-- [Install guide](docs/INSTALL.md): requirements, models and updates.
-- [Cheatsheet](docs/CHEATSHEET.txt): commands at a glance.
-- [Changelog](docs/CHANGELOG.md): changes in each release.
-- [Contributing](docs/CONTRIBUTING.md): how to send a change.
-- [Reference](docs/REFERENCE.md): the maintainer's reference.
+- Linux: Debian/Ubuntu, Arch, Void (glibc), Fedora and openSUSE
+  Tumbleweed.
+- macOS, with zsh.
+- Windows, through WSL 2 with Ubuntu.
 
-## Bugs
+The machine is x86-64 or ARM64, with a supported engine. You need `git`,
+`curl`, Python 3.9 or newer and `ssh-keygen`. You also need `sudo`,
+unless the machine is a client of another machine's model. On Linux,
+spark can use Intel graphics with shared memory.
 
-Something does not match what spark promises? Open an issue with the
-steps to reproduce: https://github.com/forgewright-ai/sk/issues.
-GitHub issues are public. Share your version, OS and steps with made-up
-names and paths. Prefer `spark check --report` for status. Review any
-other output and remove private prompts, names, paths, addresses and
-tokens. Never share a login QR screenshot.
-We follow your steps and answer there. Questions and
-ideas go to https://github.com/forgewright-ai/sk/discussions.
+Setup starts the model engine, the page server and a health check. The
+engine and the page answer on this machine only by default. Other
+devices need HTTPS for the page. [Configure
+HTTPS](docs/INSTALL.md#https-for-the-page) before sharing a personal
+login. `spark serve https` only reports certificate status.
+[Family phone setup](docs/INSTALL.md#invite-a-phone) also needs an
+approved Wi-Fi network and a model on this computer.
+
+- An ordinary user's token opens that user's chat and store. The admin
+  token can run commands on this machine. With passwordless sudo, that
+  means root. Keep tokens and login QR codes private.
+- Conversations are kept for 30 days in `~/.local/state/spark/`.
+  `SPARK_HISTORY=off` stops new regular history and leaves old files in
+  place. See the [retention table](docs/REFERENCE.md#retention).
+- Each user has an encrypted store. Keep a personal login, a remembered
+  phone or a private recovery card. The owner cannot reset access to old
+  conversations.
+- Your own login keeps its key next to its store. Encrypt the disk to
+  protect it.
 
 ## What leaves this machine
 
@@ -292,13 +246,6 @@ link token. The checks can miss secrets. Ordinary editor authoring and
 rewriting send your supplied text as written. Approving a local command
 lets it run as approved. Its feedback goes through the checks.
 
-Setup starts the model engine, the page server and a health check. The
-page answers on this machine only by default. Other devices need HTTPS
-for the page. [Family phone setup](docs/INSTALL.md#invite-a-phone)
-also needs an approved Wi-Fi network and a model on this computer.
-[Configure HTTPS](docs/INSTALL.md#https-for-the-page) before sharing
-a personal login. `spark serve https` only reports certificate status.
-
 spark downloads itself, the llama.cpp engine and the voice from
 github.com, and your model from huggingface.co. The engine, the voice
 and the model are checked by sha256. Your package manager installs the
@@ -314,27 +261,24 @@ moves forward. A clone on `main` is not checked.
 Before running `get`, you can check the installer, software inventory
 and file hashes [offline](docs/INSTALL.md#check-a-release-offline).
 
-## On this machine
+## Documents
 
-- The engine and page listen on loopback by default. For other
-  machines use the HTTPS page. If an update asks about engine access,
-  choose `local` for this machine or `keep` for the current address. See
-  [server upgrades](docs/INSTALL.md#server-upgrades).
-- An ordinary user's token opens that user's chat and store. The admin
-  token can run commands on this machine. With passwordless sudo, that
-  means root. Keep tokens and login QR codes private.
-- Conversations are kept for 30 days in `~/.local/state/spark/`.
-  `SPARK_HISTORY=off` stops automatic continuation and new regular
-  history. It leaves old files in place. Explicitly kept threads
-  still take messages through the API. Older conversations without
-  source attribution remain available locally for display and export.
-  To send any of that material again, attach the file or paste the
-  part you need. See the [retention table](docs/REFERENCE.md#retention).
-- Each user has an encrypted store. Keep a personal login, a remembered
-  phone or a private recovery card. The owner cannot reset access to old
-  conversations. [Phone setup](docs/INSTALL.md#invite-a-phone).
-- Your own login keeps its key next to its store. Encrypt the disk to
-  protect it.
+- [Install guide](docs/INSTALL.md): requirements, models and updates.
+- [Cheatsheet](docs/CHEATSHEET.txt): commands at a glance.
+- [Changelog](CHANGELOG.md): changes in each release.
+- [Contributing](docs/CONTRIBUTING.md): how to send a change.
+- [Reference](docs/REFERENCE.md): the maintainer's reference.
+
+## Bugs
+
+Something does not match what spark promises? Open an issue with the
+steps to reproduce: https://github.com/forgewright-ai/sk/issues.
+GitHub issues are public. Share your version, OS and steps with made-up
+names and paths. Prefer `spark check --report` for status. Review any
+other output and remove private prompts, names, paths, addresses and
+tokens. Never share a login QR screenshot.
+We follow your steps and answer there. Questions and
+ideas go to https://github.com/forgewright-ai/sk/discussions.
 
 ## License
 

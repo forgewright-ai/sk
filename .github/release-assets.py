@@ -114,10 +114,15 @@ def check_documentation(groups, hashes):
     # Older text and examples keep their grant. Only these guides also
     # contain new executable examples. The file expressions cover parts.
     expected = {
-        "documentation": ("MIT", {"CLAUDE.md", "docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
-        "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "docs/CHANGELOG.md"}),
-        "documentation-examples": (EXAMPLES, {"docs/INSTALL.md", "docs/REFERENCE.md"}),
+        "documentation": ("MIT", {"docs/CHEATSHEET.txt", "docs/CONTRIBUTING.md"}),
+        "documentation-prose": (PROSE, {"CREDITS.md", "README.md", "CHANGELOG.md"}),
+        "documentation-examples": (EXAMPLES, {"AGENTS.md", "docs/INSTALL.md", "docs/REFERENCE.md"}),
     }
+    if "docs/CHANGELOG.md" in groups.get("documentation-prose", {}).get("paths", ()):
+        # The layout through v1.134. The offline check still rebuilds those releases.
+        expected["documentation"][1].add("CLAUDE.md")
+        expected["documentation-prose"] = (PROSE, {"CREDITS.md", "README.md", "docs/CHANGELOG.md"})
+        expected["documentation-examples"][1].remove("AGENTS.md")
     scopes = {
         "documentation-prose": "MIT for inherited v1.130 material and CC BY-SA 4.0 for new project prose. See NOTICE.",
         "documentation-examples": ("MIT for inherited v1.130 material, CC BY-SA 4.0 for new project prose "
@@ -146,6 +151,7 @@ def attach_source(bom, tree, hashes, commit, require_index=False):
         return
     rights = json.loads(index.read_bytes())
     app = bom["metadata"]["component"]
+    # The old address stays: the offline check rebuilds this file for every release. GitHub redirects it.
     app["externalReferences"] = [{"type": "vcs", "url": "https://github.com/forgewright-ai/spark/tree/" + commit}]
     # An older index may predate the separate documentation terms.
     app["properties"].extend({"name": "spark:text:" + name, "value": (tree / name).read_bytes().decode("utf-8")}

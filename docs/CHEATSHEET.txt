@@ -38,6 +38,7 @@ SPARK
   spark clear --history           forget past threads (kept ones stay)
                                   and what spark check --history shows
   spark ver                       the version, the license, the repo
+                                  (in a pipe, one line: sk X.Y)
   spark ver --credits             what spark uses and the notice
   spark ver --sbom                dependencies and terms, as CycloneDX JSON
 
@@ -205,6 +206,6 @@ WINDOWS
 DOCUMENTS
   docs/INSTALL.md                 install, models, updates, verify offline
   docs/CHEATSHEET.txt             this page
-  docs/CHANGELOG.md               what each release changed
+  CHANGELOG.md                    what each release changed
   docs/CONTRIBUTING.md            how to send a change
   docs/REFERENCE.md               maintainer's guide, weekly advisory check

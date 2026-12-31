@@ -166,7 +166,7 @@ tree_privacy() {
 # one file per call: `sh -n A B` parses A and hands B to it as $1
 syntax() {
     for f in bootstrap.sh install.sh lib/env.sh get \
-             .githooks/pre-commit .githooks/pre-push .githooks/commit-msg .claude/hooks/session-start.sh tests/*.sh; do
+             .githooks/pre-commit .githooks/pre-push .githooks/commit-msg tests/*.sh; do
         [ -f "$f" ] || { bad "$f is missing (sh -n names it)"; continue; }
         sh -n "$f" || bad "sh -n $f"
     done
@@ -225,8 +225,8 @@ ascii() {
     tab=$(printf '\t')
     # Name the required docs, including the cheatsheet. A missing file
     # fails the check even when the glob finds the rest.
-    for f in README.md CLAUDE.md CREDITS.md LICENSE get \
-             docs/INSTALL.md docs/CHEATSHEET.txt docs/CHANGELOG.md docs/CONTRIBUTING.md docs/REFERENCE.md \
+    for f in README.md CHANGELOG.md CREDITS.md AGENTS.md LICENSE get \
+             docs/INSTALL.md docs/CHEATSHEET.txt docs/CONTRIBUTING.md docs/REFERENCE.md \
              docs/*.md \
              lib/spark/forge/index.html lib/spark/forge/spark.css lib/spark/forge/spark.js \
              lib/spark/forge/tokens.css lib/spark/forge/theme.js \
@@ -245,7 +245,7 @@ $hit"
 lint() {
     if command -v shellcheck >/dev/null 2>&1; then
         shellcheck -S warning bootstrap.sh install.sh lib/env.sh get \
-            .githooks/pre-commit .githooks/pre-push .githooks/commit-msg .claude/hooks/session-start.sh \
+            .githooks/pre-commit .githooks/pre-push .githooks/commit-msg \
             tests/gate.sh tests/land.sh \
             || bad "shellcheck"
     elif [ -n "${CI:-}" ] && [ "$os" = Linux ]; then
