@@ -14,6 +14,8 @@
   is now in `docs/`, and the README is shorter. `AGENTS.md` has the
   rules for an AI agent, and `docs/CONTRIBUTING.md` has the steps to
   send a change from a fork.
+- Stopping the page always works. Before, a stop that arrived at the
+  wrong instant could be lost, and the page kept running.
 - spark no longer trusts the release key of a retired test computer.
   It signed patches from v1.89.1 to v1.119.2. The release key signs
   every release now.

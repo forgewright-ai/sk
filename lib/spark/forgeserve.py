@@ -628,6 +628,7 @@ class ForgeServer(ThreadingHTTPServer):
         self._user_keys = {}                    # sha256(token) -> (name, dk), unlocked once
         self.sessions = {}                      # session id -> (role, name, dk, token hash, expiry); memory only
         self.network = None
+        self.stopping = False                   # a stop signal came (_serve_page)
         self.power_choice = None
         self.power_lock = threading.Lock()
         self.invitations = phones.Invitations()
@@ -664,6 +665,14 @@ class ForgeServer(ThreadingHTTPServer):
             if task is not None:
                 task.touched = now
             return token, task
+
+    def service_actions(self):
+        """The accept loop's own turn, at least twice a second. The exit a
+        stop signal raises is lost where it lands in a callback Python runs
+        between two steps (a weakref's, a finalizer's): it is raised here
+        again, so a stop always ends the page."""
+        if self.stopping:
+            raise SystemExit(0)
 
     def get_request(self):
         """accept(), and under TLS the socket wrapped with the pair served
@@ -2630,6 +2639,7 @@ def _serve_page(args):
             log("warning: root listener: %s" % e)
 
     def stop(signum, frame):
+        srv.stopping = True
         raise SystemExit(0)
     signal.signal(signal.SIGTERM, stop)
     signal.signal(signal.SIGINT, stop)
