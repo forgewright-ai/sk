@@ -4,13 +4,16 @@ import sys
 
 
 def init_env(root, **overrides):
-    """Pin absent init markers; a case's explicit seams always win.
+    """Pin absent init markers and an absent user bus, so no case asks
+    the real service manager; a case's explicit seams always win.
 
     On macOS a seam pointing at an absent directory selects systemd,
     so leave the seam unset unless the case explicitly asks for it.
     """
     env = {"SPARK_OS": "Darwin" if sys.platform == "darwin" else "Linux",
-           "SPARK_VAR_SERVICE": os.path.join(root, "no-service")}
+           "SPARK_VAR_SERVICE": os.path.join(root, "no-service"),
+           "XDG_RUNTIME_DIR": os.path.join(root, "no-runtime"),
+           "DBUS_SESSION_BUS_ADDRESS": "unix:path=" + os.path.join(root, "no-runtime", "bus")}
     if overrides.get("SPARK_OS", env["SPARK_OS"]) != "Darwin":
         env["SPARK_ETC_RUNIT"] = os.path.join(root, "no-runit")
     env.update(overrides)

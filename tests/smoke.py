@@ -34,6 +34,8 @@ _ISOLATED = tempfile.mkdtemp(prefix="spark-smoke-home-")
 atexit.register(shutil.rmtree, _ISOLATED, True)
 os.environ.update({"HOME": _ISOLATED, "XDG_CONFIG_HOME": _ISOLATED + "/.config",
                    "XDG_STATE_HOME": _ISOLATED + "/.local/state", "XDG_DATA_HOME": _ISOLATED + "/.local/share"})
+for _k in ("XDG_RUNTIME_DIR", "DBUS_SESSION_BUS_ADDRESS"):
+    os.environ.pop(_k, None)
 for _k, _v in init_env(_ISOLATED).items():
     os.environ.setdefault(_k, _v)
 for _k in [k for k in os.environ if k.startswith("SPARK_LOOK") or k in ("SPARK_HEIGHT", "SPARK_REVEAL")]:
