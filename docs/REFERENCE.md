@@ -1191,7 +1191,7 @@ and may change freely.
    via, when it is a program on this machine (`judge.present`). Such an
    answer is asked again once for the command itself
    (`cli._as_command`, `OWN_AGAIN`, `TOLD_AGAIN`). The second reply
-   lands only when the judge clears it (`_Early.only`). It must be a
+   lands only when the judge clears it (`_Early.only`). It must be an
    sk command, or for a named program a command of the system. The
    answer may have named the wrong program. Else the answer
    stands as it came. Such an answer's line 1 waits for its words, and
@@ -1387,7 +1387,7 @@ and may change freely.
    namespaces and no_new_privs, `sandbox-exec` on macOS) and the user's
    Enter or `yes`. The context is the shell: the directory, the exit
    code, the output. The triggers are the OS's own timers starting
-   `sk do --sandbox --detach`: a systemd user timer, launchd, cron, a
+   `sk do --sandbox --detach`: a systemd user timer, launchd, cron, an
    `sk watch` line. The memory and the audit are the `FORGE`'s sealed
    threads. No tool schema rides a request: a small model's context
    holds the task, not the harness. The MCP tools `sk mcp` listed
@@ -2516,7 +2516,7 @@ and may change freely.
     in the text has retired, dropped there and then, and every note
     leaves after `SPARK_HISTORY` days. `--ledger [clear] --name NAME`
     lists or drops them (the pane's `ledger` and `ledger clear` at the
-    `spark>` prompt). There is no shell verb. The micro plugin depends
+    `sk>` prompt). There is no shell verb. The micro plugin depends
     on nothing else. `sk edit --watch FILE` is the live form. It
     watches a draft on disk: poll by mtime, re-open by path so an atomic
     save is caught, and a read that fails mid-swap waits a tick. It runs

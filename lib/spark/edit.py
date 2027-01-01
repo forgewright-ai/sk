@@ -555,7 +555,7 @@ def cmd_edit(args):
         if opts["decline"]:
             die("edit --decline reads the note on stdin")
         if at is not None:
-            die("nothing to continue yet -- say what to write: spark> words")
+            die("nothing to continue yet -- say what to write: sk> words")
         if words[0] == "?":
             die("nothing to ask about yet -- write something first")
     if opts["decline"]:

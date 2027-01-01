@@ -291,7 +291,7 @@ DO_USAGE = hinted("""%s do -- a task, step by step
   At each step: Enter runs it, e edits it, s skips it, q quits, and r
   reads a long step again. A step that can destroy data runs only when
   you type yes. After a step, a check that it worked is offered too.
-  A step may be a tool of an MCP server on the list (sk mcp): a
+  A step may be a tool of an MCP server on the list (sk mcp): an
   sk mcp call line, held to that tool's own checks.
   Read each command. Native steps have your rights and network access.
   Trust programs that approve them. Use --sandbox for untrusted work.

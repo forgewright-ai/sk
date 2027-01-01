@@ -122,7 +122,7 @@ No editor app, other service account or second device is needed:
 
 An app is an editor or a tool that calls sk. Each one has its own
 repository, and its `README.md` says how to install it. In most apps,
-`Alt-s` opens a `spark>` prompt.
+`Alt-s` opens an `sk>` prompt.
 
 Editors:
 
