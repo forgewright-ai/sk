@@ -1048,9 +1048,10 @@ and may change freely.
    search confidence threshold. The model is asked to write hints
    and answers in the language of the question unless asked otherwise,
    preserving command syntax and supplied values. When the command is
-   `spark model`, line 2 names the model that answers (`cli._running`),
-   in English, Spanish or Portuguese. Without a name or a language it
-   knows, the model's own hint stays.
+   `spark model`, line 2 names the model that answers, asked of that
+   engine at that moment (`cli._running`), in English, Spanish or
+   Portuguese. Without a name or a language it knows, the model's own
+   hint stays.
    `SPARK_KNOWLEDGE=off` is the line without it. A `??` names the
    command it changes beside its words (`cli.MORE_ASK`). Its Reference
    block holds only a program its words bring in as a tool

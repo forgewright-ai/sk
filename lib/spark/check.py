@@ -681,12 +681,13 @@ def row_serve(ctx):
     if not url:
         return na({"loaded": "starting", "disabled": "off", "absent": "not running"}[st],
                   "spark serve on" if st != "disabled" else "")
-    if st == "loaded" or ctx.cfg.own("SPARK_SERVE_HOST"):
+    h = wire.health(url)
+    # an engine that is down, or hangs, listens nowhere: no address to compare
+    if (st == "loaded" or ctx.cfg.own("SPARK_SERVE_HOST")) and (h != "down" or engine.bound_host(ctx.cfg)):
         want = ctx.cfg.own("SPARK_SERVE_HOST", "127.0.0.1")
         if url != "http://%s:%d" % (want, ctx.cfg.port) or (
                 engine.live_args(ctx.cfg) and engine.bound_host(ctx.cfg) != want):
             return warn("engine address differs from spark.env", "spark update")
-    h = wire.health(url)
     host = url.split("//")[-1].split(":")[0]
     if h == "ok":
         ip = lan_ip() if host not in ("127.0.0.1", "localhost") else ""
@@ -724,7 +725,8 @@ def row_serve(ctx):
                     "spark serve off; spark serve on" if st == "absent" else engine.restart_line("serve"))
     if h == "loading":
         return warn("loading the model -- ask again in a moment")
-    return warn("nothing answers at %s" % url.split("//")[-1], "spark serve off")
+    return warn("nothing answers at %s" % url.split("//")[-1],
+                engine.restart_line("serve") if st == "loaded" else "spark serve off")
 
 
 def _page_restart(ctx):

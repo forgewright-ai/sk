@@ -2805,6 +2805,12 @@ def line_knowledge_cases(t, spark, home):
                   ["cmd\tspark model", "Estás usando stub-7b-q4. Pulsa Enter para ver los modelos."],
                   ["cmd\tspark model", "Você está usando o stub-7b-q4. Tecle Enter para ver os modelos."]],
          "line: asked which model runs, line 2 names it in three languages", repr(said))
+    # the engine changed its model inside the cached minute
+    STATE["models_data"] = [{"id": "stub-new-q4.gguf", "aliases": ["spark"]}]
+    _rc, out, _err = spark("line", stdin="knowmodel que modelo tengo", extra={"LANG": "en_US.UTF-8", "LC_ALL": ""})
+    STATE.pop("models_data")
+    t.ok(out.splitlines()[1:] == ["Estás usando stub-new-q4. Pulsa Enter para ver los modelos."],
+         "line: the name is the engine's own at that moment, never the cached one", out)
 
     # the arms: SPARK_KNOWLEDGE=off is arm off; the seam is read only in bench
     spark("line", stdin="? knowgood a", extra={"SPARK_KNOWLEDGE": "off"})

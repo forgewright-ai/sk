@@ -723,17 +723,25 @@ def _heads(command):
 
 ASKS_MODELS = re.compile(r"(?:spark|sk) model(?: list)?")
 # a question that says `modelo` is one of these two, by a word the other lacks
-MODELO = (("es", re.compile(r"\b(?:cu[aá]l(?:es)?|qué|el|los|del|estoy|estás)\b", re.I)),
+MODELO = (("es", re.compile(r"\b(?:cu[aá]l(?:es)?|qué|el|los|del|estoy|estás|tengo|actual)\b", re.I)),
           ("pt", re.compile(r"\b(?:qua(?:l|is)|você|estou|o|os|do|em)\b", re.I)))
 
 
-def _running(stem, question):
-    """Line 2 for the command that lists the models: the one that answers
-    now, named as setup names it, in the question's language. '' when the
-    name or the language is not known: the model's own words stay."""
+def _running(s, question):
+    """Line 2 for the command that lists the models: the one the engine
+    that answered serves now (never the cached name), named as setup
+    names it, in the question's language. '' when the name or the
+    language is not known: the model's own words stay."""
     from . import wizard
     said = re.search(r"\bmodel(o?)s?\b", question, re.I)
-    if not said or stem in ("", "?"):
+    if s is None or not said:
+        return ""
+    try:
+        rows = {alias: stem for alias, stem, _loaded in wire.models(s.cfg, s.url, forge=s.forge)}
+    except wire.BrainError:
+        return ""
+    stem = rows.get(s.role) or rows.get("spark") or next(iter(rows.values()), "")
+    if stem in ("", "?"):
         return ""
     lang = "en"
     if said.group(1):
@@ -759,7 +767,7 @@ class _Know:
         self.reasked = 0
         self.findings = 0
         self.says = ""              # an answer's note: the manual the evidence named
-        self.asked = ("", "")       # the model that answers and the question (_running)
+        self.asked = (None, "")     # the session and the question (_running)
         self._seen = {}
 
     def _timed(self, fn, *args, **kw):
@@ -1443,7 +1451,7 @@ def _cmd_line(args):
     try:
         s = session.Session(cfg, "line", shell, cwd, history)
         land.session = s
-        know.asked = s.model, text
+        know.asked = s, text
     except wire.BrainError as e:
         err = e
     if s is not None and bench and os.environ.get("SPARK_LINE_ROLE") in ("spark", "ember"):

@@ -275,6 +275,20 @@ lifecycle.main(["activation", "apply"])
             self.assertEqual(check._page_restart(ctx), manual)
             remedy.assert_called_once_with("forge")
 
+    def test_serve_row_names_the_restart_when_the_engine_is_down(self):
+        from spark import check, engine, wire
+        cfg = SimpleNamespace(local_token_file=str(self.home / "none"), port=8080, own=lambda _k, d="": d)
+        ctx = SimpleNamespace(cfg=cfg, short=str)
+        with patch.object(engine, "service_state", return_value="loaded"), \
+                patch.object(engine, "restart_line", return_value="restart once"), \
+                patch.object(engine, "live_args", return_value=["engine"]), \
+                patch.object(engine, "bound_host", return_value="") as bound, \
+                patch.object(wire, "serve_url", return_value="http://127.0.0.1:8080"), \
+                patch.object(wire, "health", return_value="down"):
+            self.assertIn("restart once", check.row_serve(ctx).remedy)    # it hangs: listens nowhere
+            bound.return_value = "192.0.2.7"
+            self.assertIn("spark update", check.row_serve(ctx).remedy)    # it listens elsewhere
+
     def test_preview_address_and_defer(self):
         (self.home / ".local/bin/spark").symlink_to(REPO + "/bin/spark")
         p = self.call(sys.executable, "-c", """

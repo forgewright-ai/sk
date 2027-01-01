@@ -8,6 +8,8 @@
 - `sk update` while the engine is still answering no longer ends with
   "setup pending" on a slow computer. The engine gets a minute and a
   half to finish, and one plain line says what sk waits for.
+- When the engine is down, `sk check serve` says how to restart it and
+  read its log. It said `spark update`, which fails the same way.
 - The tests pass on a computer that has sk installed, and the fast
   checks say why one failed.
 
