@@ -8,6 +8,16 @@
 - Where `sk` is another program on your machine, the hints say `fsk`, or
   `spark` where that is another program as well.
 - Small fixes to how the prompt line reads a command.
+- A desktop action that was sent and got no answer read "cancelled" or "it
+  ended", and `sk do` could send it again. sk now says it may have
+  happened, and stops there.
+- `sk steps` passed on a step with an empty or made-up value, such as
+  NAME. It now refuses the step and says what is missing.
+- `sk do` ended with "failed" when an action refused before it was sent
+  was put right by the next one. It now ends as done.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
 
 ## v1.137.1
 

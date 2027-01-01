@@ -169,9 +169,10 @@ for raw in sys.stdin:
     elif m == "tools/call":
         n, a = p.get("name"), p.get("arguments") or {}
         tok = (p.get("_meta") or {}).get("progressToken")
+        if a.get("text") == "gone": sys.exit(0)     # the call came, and no answer goes back
         if MODE == "recorded": text(i, "simulated")
         elif n == "echo": text(i, a.get("text", ""))
-        elif n == "level": text(i, "level %s" % a.get("level"))
+        elif n == "level": text(i, "level %s" % a.get("level"), a.get("level") == 99)
         elif n == "close": text(i, "closed %s" % a.get("name"))
         elif n == "join": text(i, "joined %s %s" % (a.get("name"), "with a password" if a.get("password") else "open"))
         elif n == "envkeys": text(i, " ".join(sorted(os.environ)))
@@ -1553,6 +1554,7 @@ pages[root + "gallery"]["rows"] = [{"sign": "opens", "children": "other://rows"}
 check("rows: a nested link to another provider refuses", "child target" in row_refusal(desktop))
 
 REPLY = {}
+REPLIES = []        # answers to give first, one a request; then REPLY
 SEEN = {}
 
 
@@ -1582,7 +1584,7 @@ class Engine(BaseHTTPRequestHandler):
         Engine.hits += 1
         body = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
         SEEN["body"] = body
-        self._send(200, {"choices": [{"message": {"content": json.dumps(REPLY)}, "finish_reason": "stop"}]})
+        self._send(200, {"choices": [{"message": {"content": json.dumps(REPLIES.pop(0) if REPLIES else REPLY)}, "finish_reason": "stop"}]})
 
 
 eng = HTTPServer(("127.0.0.1", 0), Engine)
@@ -1821,6 +1823,69 @@ rc, out, err = spark("steps", "--", "--preflight", stdin=TOOLS, env=ENV)
 check("steps: -- keeps option-like planning words and the ordinary JSON shape",
       rc == 0 and json.loads(out) == {"answer": "", "steps": [level_call], "refused": []}
       and "Do this: --preflight" in SEEN["body"]["messages"][-1]["content"], (rc, out, err))
+# a required value left empty, or copied from the tool list, is no value
+# unless the person typed it; a choice the tool itself lists is one
+for value, words, listed, stands in (("", "use it", (), False), (" ", "use it", (), False), ("NAME", "use my name", (), False),
+                                     ("TEXT", "use it", (), False), ("<a>", "use it", (), False),
+                                     ("NAME", "use the one called NAME", (), True), ("<a>", "use <a>", (), True),
+                                     ("", 'use ""', (), True), ("cafe", "use it", (), True),
+                                     ("TEXT", "use it", ("TEXT", "b"), True)):
+    step = {"name": "out_use", "arguments": {"name": value}}
+    REPLY.update(answer="", steps=[step])
+    rc, out, err = spark("steps", "--about", "NAME TEXT", "--", words, env=ENV, stdin=json.dumps([{
+        "name": "out_use", "title": "out use", "inputSchema": {"type": "object", "required": ["name"], "properties": {
+            "name": dict({"type": "string"}, **({"enum": list(listed)} if listed else {}))}}}]))
+    got = json.loads(out)
+    check("steps: a required value %r for the words %s %s" % (value, words, "stands" if stands else "is refused, by name"),
+          (got["steps"], got["refused"]) == (([step], []) if stands else ([], ["out use did not fit -- NAME is missing"])), got)
+
+# --- spark do tells what became of a tool call: no answer, or never sent
+put_list('MCP_SERVER_STUB="%s ok"' % STUB_PATH)
+spark("mcp", "trust", "stub", "on")
+spark("mcp")
+CALL = "spark mcp call stub "
+done = {"kind": "done", "hint": "All set."}
+
+
+def drive(*calls, face=("--porcelain",), stdin="run\n" * 8):
+    """(the run's last event or its output, the tools/calls the server got)"""
+    open(LOG, "w").close()
+    REPLIES[:] = [{"kind": "cmd", "command": c if c == "true" else CALL + c, "hint": "next"} for c in calls] + [done, done]
+    _rc, out, err = spark("do", *face, "set it up", stdin=stdin, env=dict(
+        ENV, SPARK_DO_STDIN="1", PATH=os.path.join(REPO, "bin") + os.pathsep + os.environ["PATH"]))
+    sent = [m["params"]["name"] for m in log_lines() if m.get("method") == "tools/call"]
+    return (json.loads(out.splitlines()[-1]) if face else out + err), sent
+
+
+end, sent = drive("echo text=gone", "echo text=gone")
+check("do: a call that got no answer may have happened: it is said, and never sent again",
+      sent == ["echo"] and end["reason"] == "stopped" and end["rc"] == 1 and "may have happened" in end["hint"], (end, sent))
+end, sent = drive("echo text=gone; true", "echo text=gone; true")
+check("do: nor is one inside a longer shell line", sent == ["echo"] and end["reason"] == "stopped", (end, sent))
+end, sent = drive("level level=99", "level level=30")
+check("do: a call the tool answered with an error stays a failure",
+      sent == ["level", "level"] and end["rc"] == 1 and end["hint"].startswith("failed -- "), (end, sent))
+LONG = "echo text=" + "A" * 65       # the tool takes 64
+ready = {"ev": "end", "reason": "done", "rc": 0, "hint": "All set."}
+for first, then, good in (("level level=700", "level level=30", True), ("echo", "echo text=hi", True),
+                          ("level level=", "level level=30", True), ("echo hi", "echo text=hi", True),
+                          (LONG, "echo text=hi", False), ("level level=700", "echo text=hi", False),
+                          (LONG, "true", False)):
+    end, sent = drive(first, then)
+    check("do: a call refused before it was sent, %s, then %s: %s" % (first, then, "done" if good else "incomplete"),
+          len(sent) == (then != "true") and (end == ready if good else end["rc"] == 1 and end["reason"] == "stopped"
+                                             and "not sent" in end["hint"]), (end, sent))
+for first, then, good in (("pick text=hi", "echo text=hi", True), ("pick text=hi", "echo text=other", False),
+                          ("pick text=hi", "true", False), ("mute", "echo text=hi", False),
+                          ("volume level=30", "echo text=hi", False), ("volume level=30", "level level=30", True)):
+    got, _sent = drive(first, then, face=(), stdin="yes\n\n")
+    check("do: a tool that does not exist, %s, then %s: %s" % (first, then, "done" if good else "incomplete"),
+          ("done  All set." in got) == good and ("not sent" in got) != good, got)
+fate, pending = [""], {}
+rc, _out = do.tool_step(CALL + "echo text=hi", {"id": "x"}, fate=fate)
+do._result(pending, CALL + "echo text=hi", rc, key=do._step_key(pending, CALL + "echo text=hi", rc, fate[0]))
+do._step_key(pending, "true", 0, "")
+check("do: a call refused in the sandbox is not put right by a shell step", len(pending) == 1, pending)
 
 check("grammar: an optional argument may be left out; a required one may not",
       wire.tools_gbnf([("a", [("x", {"type": "string"}, False)])], 2).count("(") >= 1, "")

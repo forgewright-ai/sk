@@ -17,6 +17,7 @@
 
 import json
 import os
+import re
 import sys
 import time
 
@@ -31,6 +32,7 @@ STEPS_WORDS_MAX = 2000      # characters of words and --about together
 STEPS_TOKENS = 400          # the reply's cap
 STEPS_TIMEOUT = 60
 STEPS_DESCRIPTION_MAX = 160  # sanitized characters of public tool metadata
+MISSING = "%s is missing"   # a required value left empty, or a placeholder the person did not type
 
 USAGE = hinted("""sk steps -- the tool calls that do what you say (tools on stdin)
 
@@ -219,16 +221,47 @@ def _preflight(args):
     return finish(None if tools else "no_plannable_tools")
 
 
-def _misfit(tool, args):
-    """'' when `args` fit the tool, else why not, for a person: the tool's
-    title and what is wrong, no tool name and no argument's. The exact
-    reason is a debug line."""
+def _unsaid(tool, args, words):
+    """The required argument, in capitals, that `args` leaves empty or
+    fills with a placeholder: <...>, TEXT, NAME or its own name in
+    capitals. '' when there is none. What the person typed in `words` is
+    a value (an empty one is typed as quotes), and so is a choice the
+    tool lists."""
+    for key, prop, required in tool.arguments:
+        if not required or key not in args:
+            continue
+        several = isinstance(args[key], list)
+        values = (args[key] or [""]) if several else [args[key]]
+        choices = (prop.get("items") or {}) if several else prop
+        for v in values:
+            if not isinstance(v, str) or v in choices.get("enum", ()) or "const" in choices:
+                continue
+            v = v.strip()
+            if not v:
+                typed = '""' in words or "''" in words
+            elif v in ("TEXT", "NAME", key.upper()) or re.fullmatch(r"<[^<>]*>", v):
+                typed = re.search(r"(?<!\w)%s(?!\w)" % re.escape(v), words)
+            else:
+                continue
+            if not typed:
+                return key.upper()
+    return ""
+
+
+def _misfit(tool, args, words):
+    """'' when `args` fit the tool and say what the person's `words` left
+    open, else why not, for a person: the tool's title and what is
+    wrong, no tool name. An argument is named only when its value is
+    missing. The exact reason is a debug line."""
     title = tool.title if tool.title and tool.title != tool.name else "a step"
     why = mcp.mcp_schema.problem(tool.schema, root=True)
     if why:
         debug("steps: %s: %s" % (tool.name, mcp.short(why, 120)))
         return "%s cannot be used -- it asks for something sk does not support" % title
     why = "the arguments are no object" if args is None else mcp.validate(tool.schema, args)
+    unsaid = "" if args is None else _unsaid(tool, args, words)
+    if not why and unsaid:
+        why = "%s is empty or a placeholder" % unsaid
     if not why:
         return ""
     debug("steps: %s: %s" % (tool.name, why))
@@ -238,14 +271,16 @@ def _misfit(tool, args):
         plain = "it was given something it does not take"
     elif any(k not in args for k in mcp.required(tool.schema)):
         plain = "something it needs is missing"
+    elif unsaid:
+        plain = MISSING % unsaid
     else:
         plain = "a value it was given does not fit"
     return "%s did not fit -- %s" % (title, plain)
 
 
-def check(tools, reply):
+def check(tools, reply, words=""):
     """(steps, refused): a whole valid plan or no steps. A rejected part
-    must not leave an executable subset of the person's request."""
+    must not leave an executable subset of the person's request, `words`."""
     by = {t.name: t for t in tools}
     kept, refused = [], []
     if (not isinstance(reply, dict) or set(reply) != {"answer", "steps"}
@@ -264,7 +299,7 @@ def check(tools, reply):
             debug("steps: %s is not a tool offered" % mcp.short(s["name"], 64))
             refused.append("a step asked for something not offered here")
             continue
-        why = _misfit(t, args)
+        why = _misfit(t, args, words)
         if why:
             refused.append(why)
             continue
@@ -339,7 +374,7 @@ def cmd_steps(args):
     except wire.BrainError as e:
         sys.stderr.write("! %s\n" % e.hint)
         return 1
-    kept, refused = check(tools, reply)
+    kept, refused = check(tools, reply, text)
     answer = mcp.short(reply["answer"], 500) if isinstance(reply, dict) and isinstance(reply.get("answer"), str) else ""
     s.record(kind="steps", tools=len(tools), steps=len(kept), refused=len(refused), chars=len(text),
              ms=int((time.time() - t0) * 1000))

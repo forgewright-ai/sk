@@ -2871,7 +2871,9 @@ and may change freely.
     nor a question extends it. Late answers are withheld. A timeout
     during initialize closes the connection without cancellation.
     A later timed-out request sends one `notifications/cancelled`
-    when the transport allows and is refused. A
+    when the transport allows and is refused. A tools/call that was sent
+    and got no answer, for any reason, is refused with `mcp.MAYBE`: it
+    may have happened. sk never sends it again by itself. A
     message to a server is written within `WRITE_TIMEOUT` (5 seconds). A
     server that sends more than `SERVER_ASKS_MAX` (64) requests of its
     own while sk waits on one is closed. Progress is heard for the
@@ -3043,7 +3045,16 @@ and may change freely.
     do` runs a step that is one `sk mcp call` line of plain words
     itself (`do.tool_step`, `mcp.call_words`), through the same gate.
     The typed `yes` of a danger step stands as the call's, and a tool
-    that asks a yes nobody typed is refused. Over `--porcelain` a danger
+    that asks a yes nobody typed is refused. A call with no answer ends
+    the run (`stopped`). So does one inside a longer shell line that
+    shows its output. A call refused before it was sent is made good by
+    a later call that works, when it is the same tool and repeats each
+    value of the refused one. Numbers and empty values may change. When
+    the refused call named a tool or server that does not exist, any
+    tool may do it, and the numbers must match too. Without values it
+    is never made good. Until then the run ends `incomplete`, exit 1.
+    A call that was sent and failed stays a
+    failure, as any command does. Over `--porcelain` a danger
     tool step is refused as any `do.danger` step is (contract 15). In
     the sandbox a tool step is refused, because a tool acts outside the
     copy (`do.TOOL_IN_SANDBOX`). A result rides the next turn as the
@@ -3108,7 +3119,11 @@ and may change freely.
     omitted from the tool. Stderr gives the count of tools omitted.
     The client gates after: a step whose tool was not
     offered, whose arguments `mcp.validate` refuses or that writes a
-    credential is a line in `refused`. If any step is refused, the whole
+    credential is a line in `refused`. So is a step whose required value
+    is empty or a placeholder (`<...>`, `TEXT`, `NAME` or the argument's
+    name in capitals), and the line names the argument. A value the
+    person typed in the words stands, and so does a choice the tool
+    lists. If any step is refused, the whole
     steps list is empty. An answer accompanied by steps is refused too.
     The brief is
     `persona.MODE_STEPS`, the `spark` role, with the machine line for

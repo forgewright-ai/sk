@@ -83,6 +83,8 @@ TRIMMED = "(output trimmed, exit %s)"   # an old step's output, once the budget 
 # line -- the command that ran (a block's lines too), and its exit code
 FEEDBACK_HEAD = re.compile(r"\A(?:\[cwd [^\n]*\]\n)?Output of `(.*?)` \(exit (-?\d+)[;)]", re.S)
 NO_OUTPUT = "(no output)"
+NOWHERE = ("", "")          # stands for the server and tool of a call never sent that named none here
+NEVER_SENT = "incomplete -- a call was refused, not sent"
 SKIPPED = "The user skipped this step (%s). Do not propose it again: propose a different step, or reply done."
 # a done before any step ran is asked once more: the 26B answered `spark
 # status` with done and a hint, and nothing ran (2026-10-01, on the box)
@@ -768,7 +770,7 @@ def _stdout_gone():
 
 
 
-def tool_step(command, box=None, sure=False, echo=True):
+def tool_step(command, box=None, sure=False, echo=True, fate=None):
     """contract 16: a step that is one `spark mcp call` line of plain words
     (mcp.call_words) runs here, not through a shell, through the gate of
     mcp.call_line: the tool in its server's list now, its arguments by
@@ -776,11 +778,13 @@ def tool_step(command, box=None, sure=False, echo=True):
     danger() asked it) stands as the call's; a tool that asks one
     otherwise is refused -- nobody is asked twice, and a program never
     answers it. In the sandbox a tool is refused: it acts outside the
-    copy. (rc, the result's last 4 kB)."""
+    copy. (rc, the result's last 4 kB). `fate` is mcp.call_line's."""
     if box is not None:
+        if fate is not None:
+            fate[:] = ["unsent"]
         return 1, TOOL_IN_SANDBOX
     server, tool, words = mcp.call_words(command)
-    rc, out = mcp.call_line(server, tool, words=words, sure=sure, tty=False)
+    rc, out = mcp.call_line(server, tool, words=words, sure=sure, tty=False, fate=fate)
     if echo and out:
         try:
             sys.stdout.write(out.rstrip("\n") + "\n")
@@ -885,6 +889,31 @@ def _result(pending, command, rc, proof=False, key=None):
         pending.pop(key, None)
     elif proof or not negative(command, rc):
         pending[key] = (rc, proof or was_proof)
+
+
+_NUMBER = re.compile(r"[+-]?\d+(?:\.\d+)?")
+
+
+def _step_key(pending, command, rc, fate):
+    """pending's key for a step that ran. A tool call that was never sent
+    did nothing: a later call that works makes it good when it is the
+    same tool and repeats its values. A number or an empty value may
+    change: that is how a refusal is put right. Another value may be
+    another thing the person asked for. A call that named no tool here
+    is made good by any tool that repeats its values, numbers too, and
+    by nothing when it had none. A call that was sent keeps the rule of
+    every command: only itself."""
+    call = mcp.call_words(command)
+    if call is None:
+        return command
+    tool, values = call[:2], [w.partition("=")[2] if "=" in w else w for w in call[2]]
+    if rc == 0:
+        for k in [k for k in pending if isinstance(k, tuple) and set(k[2:]) <= set(values)
+                  and (k[:2] == tool or (k[:2] == NOWHERE and k[2:]))]:
+            del pending[k]
+    if fate == "nowhere":
+        return NOWHERE + tuple(v for v in values if v)
+    return tool + tuple(v for v in values if v and not _NUMBER.fullmatch(v)) if fate == "unsent" else command
 
 
 def _unresolved(pending):
@@ -1665,7 +1694,9 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
             # never from the wording of the model or a command's stdout.
             status, reason, receipt = (1 if last_rc else 0), "done", ""
             if box is None:
-                if last_rc:
+                if last_rc and all(isinstance(k, tuple) for k in pending):
+                    reason, receipt = "stopped", NEVER_SENT
+                elif last_rc:
                     receipt = "failed -- the %s exited %d" % (subject, last_rc)
                 elif gap or skipped_checks or not steps:
                     detail, status = gap or (("a check was skipped", 0) if skipped_checks else ("nothing ran", 1))
@@ -1771,9 +1802,10 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
             # the step can write: spark's reading, or the model's flag past
             # the lowering -- what a run that changed nothing is held to
             writes = danger(command, cwd) or (command == proposed and reply["danger"])
+            fate = [""]
             if mcp.call_words(command):
                 before = None
-                rc, tail = tool_step(command, box, reply["danger"], face.echo)
+                rc, tail = tool_step(command, box, reply["danger"], face.echo, fate)
             else:
                 before = watch_step(command, cwd, box, writes, slow)
                 rc, tail = run(command, shell, cwd, echo=face.echo, timeout=timeout, box=box)
@@ -1783,7 +1815,8 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
                 skipped_checks.discard(command)
             wrote = wrote or writes
             failed = False
-            _result(pending, command, rc)
+            key = _step_key(pending, command, rc, fate[0])
+            _result(pending, command, rc, key=key)
             tail, held, names = hold(tail, command)
             man = man_excerpt(command, rc, tail)
             try:
@@ -1806,7 +1839,7 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
                     skipped_checks.discard(proof)
                 elif pchoice == "skip":
                     skipped_checks.add(proof)
-            last_rc, subject = _failure(pending, command)
+            last_rc, subject = _failure(pending, key)
             # the record of what ran, on the thread now -- not inside the
             # next request, which a quit or the step limit never sends
             # the copy as the step left it, read once: what it changed, and
@@ -1827,6 +1860,12 @@ def _drive(face, cfg, thread, goal, text, shell, cwd, box=None, timeout=None):
             record(s, kind="danger" if reply["danger"] else "cmd", command=command, hint=hint, rc=rc, ms=ms, **extra)
             land(cfg, thread, history, text, cwd)
             landed = True
+            if fate[0] == "unanswered" or (mcp.CALL_WORDS.search(command) and mcp.MAYBE in tail):
+                # nobody knows if it ran: the run ends here, so that no
+                # next proposal sends it again (a call inside a longer
+                # shell line says so in its output)
+                face.stopped(steps)
+                return 1, "stopped", next((l for l in tail.splitlines() if mcp.MAYBE in l), mcp.MAYBE).removeprefix("! ")
             if gone:
                 msg = UNASKED_LOST % (n, _names(gone))
                 face.warn(msg)

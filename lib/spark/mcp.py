@@ -188,6 +188,14 @@ class Refused(Exception):
         self.hint = hint
 
 
+class _Nowhere(Refused):
+    """No such server on the list, or no such tool of it."""
+
+
+# what sk says of a call that was sent and got no answer
+MAYBE = "it may have happened -- check before you try again"
+
+
 class _ResourceUnavailable(Refused):
     """The provider answered a resource read with -32002."""
 
@@ -402,7 +410,7 @@ def spec(name, path=None):
     for s in specs(path):
         if s.name == name:
             return s
-    raise Refused(hinted("no server named %s on the list -- sk mcp lists them") % name)
+    raise _Nowhere(hinted("no server named %s on the list -- sk mcp lists them") % name)
 
 
 def env():
@@ -597,6 +605,7 @@ class Server:
         self.ask = ask                       # elicitation's answerer: a callable(server, params) -> result, or None
         self.asked = 0                       # questions this call
         self.calling = False                 # a tools/call in flight: the one time a question is answered
+        self.fate = "unsent"                 # the tools/call: unsent, then unanswered, then answered
         self.next_id = 0
         self.q = queue.Queue(maxsize=QUEUE_MAX)
         self.gone = ""
@@ -696,6 +705,9 @@ class Server:
         self.next_id += 1
         rid = self.next_id
         self.send({"jsonrpc": "2.0", "id": rid, "method": method, "params": params})
+        call = method == "tools/call"
+        if call:
+            self.fate = "unanswered"
         asks = 0
         while True:
             left = end - time.monotonic()
@@ -706,7 +718,7 @@ class Server:
                     self.note("notifications/cancelled", {"requestId": rid, "reason": "spark stopped waiting"})
                 except Refused:
                     pass
-                raise Refused("%s: %s took longer than %d s -- cancelled" % (self.name, method, timeout))
+                raise Refused("%s: %s took longer than %d s%s" % (self.name, method, timeout, "" if call else " -- cancelled"))
             got = self.take(min(left, 0.5))
             if got is None or time.monotonic() >= end:
                 continue
@@ -718,6 +730,8 @@ class Server:
             if "method" not in msg:
                 if not mine:
                     continue                        # an answer to nothing spark asked
+                if call and ("error" in msg or isinstance(msg.get("result"), dict)):
+                    self.fate = "answered"
                 if "error" in msg:
                     err = msg.get("error") if isinstance(msg.get("error"), dict) else {}
                     hint = "%s: %s" % (self.name, short(err.get("message") or "an error"))
@@ -1549,7 +1563,7 @@ def prepare(srv, tool_name, args=None, words=None):
     tools, dropped = srv.tools()
     tool = next((t for t in tools if t.name == tool_name), None)
     if tool is None:
-        raise Refused(hinted("%s is not a tool of %s now -- sk mcp %s lists them") % (short(tool_name, 64), srv.name, srv.name))
+        raise _Nowhere(hinted("%s is not a tool of %s now -- sk mcp %s lists them") % (short(tool_name, 64), srv.name, srv.name))
     if tool.native is True:
         raise Refused("%s needs approval in the native dialog -- not run" % tool.name)
     if args is None:
@@ -1565,7 +1579,8 @@ def prepare(srv, tool_name, args=None, words=None):
 
 def invoke(srv, tool, args, progress=None):
     """One tools/call, its record, its Result. `progress(message)` hears
-    the server's progress for this call alone, while it increases."""
+    the server's progress for this call alone, while it increases. Sent
+    and not answered, the refusal says so (MAYBE)."""
     token = "spark-" + secrets.token_hex(8)
     last = [None]
 
@@ -1587,17 +1602,26 @@ def invoke(srv, tool, args, progress=None):
                           CALL_TIMEOUT, on_note=on_note)
         error = res.get("isError") is True
         return Result(result_text(res), error)
+    except Refused as e:
+        if srv.fate == "unanswered":
+            raise Refused("%s; %s" % (e.hint, MAYBE)) from None
+        raise
     finally:
         srv.calling = False
         record(srv.name, tool.name, tool.schema, args, error)
 
 
-def call_line(server, tool, args=None, words=None, sure=False, tty=None, out=None):
+def call_line(server, tool, args=None, words=None, sure=False, tty=None, out=None, fate=None):
     """`spark mcp call` and do's tool step: start, gate, ask, call. (rc,
     text): 0 the tool's result, 1 the tool's own error or a refusal (the
     text says which), 2 a word that is not KEY=VALUE of the tool. `sure`
     is a person's yes already given (do's typed yes on this very step).
-    `tty` False means nobody is at a terminal to ask."""
+    `tty` False means nobody is at a terminal to ask. `fate`, a list,
+    gets what became of the call: nowhere (no such server or tool),
+    unsent, unanswered or answered."""
+    fate = [] if fate is None else fate
+    fate[:] = ["unsent"]
+    srv = None
     tty = (sys.stdin.isatty() and sys.stderr.isatty()) if tty is None else tty
     out = out or sys.stderr
     busy = textmod.Busy(out if tty else None, kind="march")
@@ -1633,8 +1657,18 @@ def call_line(server, tool, args=None, words=None, sure=False, tty=None, out=Non
             with busy:
                 r = invoke(srv, t, args)
             return (1 if r.error else 0), r.text
+    except _Nowhere as e:
+        fate[:] = ["nowhere"]
+        return 1, e.hint
     except Refused as e:
         return 1, e.hint
+    except KeyboardInterrupt:
+        if srv is not None and srv.fate == "unanswered":
+            sys.stderr.write("! %s: stopped; %s\n" % (server, MAYBE))
+        raise
+    finally:
+        if srv is not None and srv.fate != "unsent":
+            fate[:] = [srv.fate]
 
 
 def shown(tool, args):
