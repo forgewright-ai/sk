@@ -856,6 +856,8 @@ def know_answer(asked, again):
     what the judge found. None: not one of these."""
     def cmd(command, hint, danger=False):
         return {"kind": "cmd", "danger": danger, "command": command, "hint": hint, "proof": ""}
+    if "knowmodel" in asked:
+        return cmd("spark model", "which model this machine serves")
     if "knowgood" in asked:
         return cmd("ps aux -m", KNOW_PS)
     if any(w in asked for w in ("knowps", "knowcut", "knowslow")):
@@ -2795,6 +2797,14 @@ def line_knowledge_cases(t, spark, home):
     _ans = _te.second({"hint": "Spark is on this machine."}, final=True)
     t.ok(_hint == "spark lists it." and _ans == "spark is on this machine.",
          "line: line 2 is tidied on both paths, the hint and the answer", repr((_hint, _ans)))
+
+    # asked which model runs, line 2 names it, in the question's language
+    said = [spark("line", stdin=q)[1].splitlines() for q in (
+        "knowmodel which model is running?", "knowmodel ¿cuál es el modelo?", "knowmodel qual é o modelo?")]
+    t.ok(said == [["cmd\tspark model", "You are running stub-7b-q4. Press Enter to list the models."],
+                  ["cmd\tspark model", "Estás usando stub-7b-q4. Pulsa Enter para ver los modelos."],
+                  ["cmd\tspark model", "Você está usando o stub-7b-q4. Tecle Enter para ver os modelos."]],
+         "line: asked which model runs, line 2 names it in three languages", repr(said))
 
     # the arms: SPARK_KNOWLEDGE=off is arm off; the seam is read only in bench
     spark("line", stdin="? knowgood a", extra={"SPARK_KNOWLEDGE": "off"})

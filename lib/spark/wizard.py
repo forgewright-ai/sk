@@ -99,6 +99,11 @@ WORDS = {
                 "Para entrar desde otro dispositivo: {sk user token --new}"),
     "old-threads": ("%d older chats are not encrypted yet: {sk user claim}", "%d conversas antigas ainda sem criptografia: {sk user claim}",
                     "%d charlas antiguas aún sin cifrar: {sk user claim}"),
+    "running": ("You are running %s. Press Enter to list the models.", "Você está usando o %s. Tecle Enter para ver os modelos.",
+                "Estás usando %s. Pulsa Enter para ver los modelos."),
+    "stopping": ("waiting for the engine to finish its answer", "esperando o motor terminar a resposta",
+                 "esperando a que el motor termine su respuesta"),
+    "loading": ("waiting for the model to load", "esperando o modelo carregar", "esperando a que cargue el modelo"),
     "changes": ("Every change: %s", "Todas as mudanças: %s", "Todos los cambios: %s"),
 }
 # the voice's parts: name, owner, license, link

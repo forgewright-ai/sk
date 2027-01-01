@@ -1421,8 +1421,9 @@ def sysctl(args, timeout=20):
     from . import text
     args = list(args)
     waits = bool(args) and args[0] in SYSTEMD_WAITING
+    words = "stopping" if "spark-serve.service" in args else ""
     try:
-        with text.pulse() if waits else nullcontext():
+        with text.pulse(words=words) if waits else nullcontext():
             p = subprocess.run(["systemctl", "--user"] + args, capture_output=True, text=True,
                                timeout=SYSTEMD_WAIT if waits else timeout, env=user_bus_env())
         return p.returncode, p.stdout, p.stderr

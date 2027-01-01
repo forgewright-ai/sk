@@ -1,5 +1,19 @@
 # Changelog
 
+## v1.137
+
+- Ask which model is running, and the line names it: "You are running
+  Gemma 4 E4B. Press Enter to list the models." In Spanish and
+  Portuguese too.
+- `sk update` while the engine is still answering no longer ends with
+  "setup pending" on a slow computer. The engine gets a minute and a
+  half to finish, and one plain line says what sk waits for.
+- The tests pass on a computer that has sk installed, and the fast
+  checks say why one failed.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
+
 ## v1.136.1
 
 - S3: the first question on a computer without a graphics card stopped

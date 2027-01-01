@@ -26,7 +26,7 @@ notice() { printf 'NOTICE: %s\n' "$*"; }
 bad() { printf 'gate: %s\n' "$*"; fail=1; failed="$failed
   $(printf '%s\n' "$*" | head -1)"; }
 
-# run LABEL COMMAND...: one suite. fast keeps it quiet, full shows it under
+# run LABEL COMMAND...: one suite. fast prints why one failed, full shows it under
 # a `== LABEL` line. Every tests/ file the gate runs is on a `run` line.
 # full runs them side by side through tests/gate_run.py, in CI too;
 # SPARK_GATE_JOBS=1 runs them here, one at a time, in order.
@@ -36,7 +36,7 @@ queue=
 run() {
     label=$1; shift
     if [ "$mode" = fast ]; then
-        "$@" >/dev/null || bad "$label"
+        said=$("$@") || { printf '%s\n' "$said" | grep FAIL || printf '%s\n' "$said" | tail -5; bad "$label"; }
     elif [ -n "$queue" ]; then
         printf '%s\t%s\n' "$label" "$(quote "$@")" >> "$queue"
     else

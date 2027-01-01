@@ -127,7 +127,9 @@ word.
   They also take `38;5;16` to `38;5;20`, five slots a desktop's
   terminal may set from the palette. Any other `38;5` or 24-bit value
   is dropped whole. A pipe never sees an escape.
-  Unset and unawakened, every output is byte for byte what it was. An
+  Unset and unawakened, every output is byte for byte what it was, but
+  for one line at a terminal when a wait for the engine passes 2
+  seconds (`text._told`). An
   input() prompt (`chat> `) is painted only under GNU readline,
   bracketed in `\001` and `\002`. libedit counts the escape bytes as
   columns, so there it stays plain. Every animation frame is ASCII:
@@ -249,7 +251,10 @@ word.
   spark runs sv for them in one place, `engine.svctl`. A verb that waits
   for the service (`restart`, `stop`, `start`) carries `sv -w 60`
   (`engine.SV_WAIT`): a big model takes longer than sv's own 7 seconds
-  to unload. On runit the prompt line's prefix names `sv` and `ip`
+  to unload. A systemctl verb that waits gets 120 seconds
+  (`engine.SYSTEMD_WAIT`): systemd gives an engine in the middle of an
+  answer 90 to stop. On runit the prompt line's prefix names `sv` and
+  `ip`
   (`persona.runit_lines`). It names `svlogtail`, which reads the logs,
   only where that program is installed. Then it says the program
   follows the log and takes no option (`persona.SVLOGTAIL`): a small
@@ -1042,7 +1047,10 @@ and may change freely.
    block within the usual size limit. Other questions keep the
    search confidence threshold. The model is asked to write hints
    and answers in the language of the question unless asked otherwise,
-   preserving command syntax and supplied values.
+   preserving command syntax and supplied values. When the command is
+   `spark model`, line 2 names the model that answers (`cli._running`),
+   in English, Spanish or Portuguese. Without a name or a language it
+   knows, the model's own hint stays.
    `SPARK_KNOWLEDGE=off` is the line without it. A `??` names the
    command it changes beside its words (`cli.MORE_ASK`). Its Reference
    block holds only a program its words bring in as a tool

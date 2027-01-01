@@ -492,7 +492,7 @@ def _restart_units(cfg, *, restart=True, expected=(), states=None, stale_page=Fa
             continue
         if verify:
             try:
-                with _pulse():
+                with _pulse(words="loading" if unit == "serve" else ""):
                     ready = _ready(cfg, unit)
             except ValueError as exc:
                 say("! %s" % exc)

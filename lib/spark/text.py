@@ -4,6 +4,7 @@
 # already-formatted output). The mark (glyph("hammer") + " ") prints once,
 # before the first character; close() writes it alone when nothing arrived.
 
+import contextlib
 import os
 import re
 import shutil
@@ -599,12 +600,26 @@ class Busy:
         return False
 
 
-def pulse(stream=None):
+@contextlib.contextmanager
+def _told(stream, words):
+    """One plain line on `stream` once a wait passes two seconds."""
+    from . import wizard
+    line = "* " + wizard.Page(wizard.language()).w(words)
+    timer = threading.Timer(Busy.TIER_SECONDS, lambda: print(line, file=stream, flush=True))
+    timer.daemon = True
+    timer.start()
+    try:
+        yield
+    finally:
+        timer.cancel()
+
+
+def pulse(stream=None, words=""):
     """Awakened, at a terminal: a Busy on `stream` (stderr) around a silent
-    step, its cells marching (update, model verify). Anywhere else a
-    context that draws nothing, so an unawakened machine and a log keep
-    today's bytes."""
-    import contextlib
+    step, its cells marching (update, model verify). Unawakened, a
+    terminal gets the line `words` names (wizard.WORDS) for a long wait.
+    Anywhere else a context that draws nothing, so a log keeps today's
+    bytes."""
     stream = sys.stderr if stream is None else stream
     try:
         from . import look
@@ -612,6 +627,8 @@ def pulse(stream=None):
             return Busy(stream, kind="march")
     except Exception:       # noqa: BLE001 -- the pulse is never a reason to fail
         pass
+    if words and stream.isatty():
+        return _told(stream, words)
     return contextlib.nullcontext()
 
 

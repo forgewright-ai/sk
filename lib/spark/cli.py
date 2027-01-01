@@ -721,6 +721,31 @@ def _heads(command):
     return out
 
 
+ASKS_MODELS = re.compile(r"(?:spark|sk) model(?: list)?")
+# a question that says `modelo` is one of these two, by a word the other lacks
+MODELO = (("es", re.compile(r"\b(?:cu[aá]l(?:es)?|qué|el|los|del|estoy|estás)\b", re.I)),
+          ("pt", re.compile(r"\b(?:qua(?:l|is)|você|estou|o|os|do|em)\b", re.I)))
+
+
+def _running(stem, question):
+    """Line 2 for the command that lists the models: the one that answers
+    now, named as setup names it, in the question's language. '' when the
+    name or the language is not known: the model's own words stay."""
+    from . import wizard
+    said = re.search(r"\bmodel(o?)s?\b", question, re.I)
+    if not said or stem in ("", "?"):
+        return ""
+    lang = "en"
+    if said.group(1):
+        here = wizard.language()
+        lang = next((code for code, words in MODELO if words.search(question)), "pt" if here == "en" else here)
+    name = config.model_name(stem)
+    for row in config.model_tables():
+        if row[0] == name:
+            name = wizard.title(dict(name=name, source=row[6], license=row[8]))[0]
+    return wizard.Page(lang).w("running", name)
+
+
 class _Know:
     """One turn's knowledge: the arm, a verdict per command (kept, so the
     stream and the end never judge twice), the evidence, and the numbers
@@ -734,6 +759,7 @@ class _Know:
         self.reasked = 0
         self.findings = 0
         self.says = ""              # an answer's note: the manual the evidence named
+        self.asked = ("", "")       # the model that answers and the question (_running)
         self._seen = {}
 
     def _timed(self, fn, *args, **kw):
@@ -1070,6 +1096,9 @@ class _Early:
         """A command's line 2: a danger's persona.blast facts first, the
         model's words (_tidy), then the note -- so contract 4's 80-char
         cut eats the model's words before the numbers or the note."""
+        named = ASKS_MODELS.fullmatch(self.command) and _running(*self.know.asked)
+        if named:
+            return _one_line(named, HINT_COLS)
         facts = persona.blast(self.command, self.cwd) if self.head == "danger" else ""
         lead = "<- " + facts + " -- " if facts else ""
         head = _head(self.command)
@@ -1414,6 +1443,7 @@ def _cmd_line(args):
     try:
         s = session.Session(cfg, "line", shell, cwd, history)
         land.session = s
+        know.asked = s.model, text
     except wire.BrainError as e:
         err = e
     if s is not None and bench and os.environ.get("SPARK_LINE_ROLE") in ("spark", "ember"):
