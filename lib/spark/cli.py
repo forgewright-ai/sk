@@ -13,7 +13,7 @@ import stat
 import sys
 import time
 
-from . import CONFIG_DIR, MARK, OFF_FLAG, REPO, WIDGETS_DIR, config, die, glyph, paged, paint, say, state_dir
+from . import CONFIG_DIR, MARK, OFF_FLAG, REPO, WIDGETS_DIR, config, die, glyph, own_name, paged, paint, say, state_dir
 from . import vault
 from . import bar, engine, forge, ledger, persona, session, version, wire
 from . import text as textmod
@@ -133,7 +133,7 @@ def _capital(s, head=""):
     lowercase word: never a word in backticks or quotes, never spark's own
     name, never one holding anything but letters, never `head`."""
     first = s.split(" ", 1)[0].rstrip(",;:")
-    if first.isalpha() and first.isascii() and first.islower() and first not in ("spark", head):
+    if first.isalpha() and first.isascii() and first.islower() and first not in ("spark", "sk", "fsk", head):
         return s[0].upper() + s[1:]
     return s
 
@@ -539,13 +539,13 @@ TOLD_TOLD = "that names a command -- asking for it"
 TOLD_CUE = re.compile(r"\b(?:use|using|run|running|try|type|execute|via)\s+(?:(?:the|a|an)\s+)?"
                       r"(?:(?:tool|command|program|utility)\s+(?:like|called|named)\s+)?"
                       r"[`'\"]?([A-Za-z0-9][\w.+-]*)", re.I)
-OWN_NAMED = re.compile(r"(?<![\w/.-])(?:(the|a|an|this|that|your|its|my)\s+)?spark\s+([a-z][a-z-]*)")
+OWN_NAMED = re.compile(r"(?<![\w/.-])(?:(the|a|an|this|that|your|its|my)\s+)?(?:spark|sk|fsk)\s+([a-z][a-z-]*)")
 
 
 def _own_named(text):
     """The spark verbs an answer's words name as commands: the tree's own
     verbs, never one a noun phrase holds (`the spark model answers`)."""
-    if not isinstance(text, str) or "spark" not in text:
+    if not isinstance(text, str) or not OWN_NAMED.search(text):
         return []
     from . import grounding
     verbs = grounding.spark_tree().verbs
@@ -561,7 +561,7 @@ def _tool_named(text):
     found = []
     for m in TOLD_CUE.finditer(text):
         word = m.group(1).rstrip(".")
-        if len(word) > 1 and word != "spark" and word not in found and judge.present(word):
+        if len(word) > 1 and not own_name(word) and word not in found and judge.present(word):
             found.append(word)
     return found
 
@@ -1281,7 +1281,7 @@ def _as_command(s, reply, hint, asked, ms, know, early):
     early.busy.tell(OWN_TOLD if spark_own else TOLD_TOLD)
     s.history.extend([{"role": "user", "content": asked}, {"role": "assistant", "content": said}])
     def fits(command):
-        return judge.own(command) if spark_own else _head(command) != "spark"
+        return judge.own(command) if spark_own else not own_name(_head(command))
     again = _Early(early.cwd, early.more, early.history, early.busy, know, retry=True, t0=early.t0,
                    tried=early.tried)
     again.only = fits

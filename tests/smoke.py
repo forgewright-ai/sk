@@ -8626,6 +8626,51 @@ def own_mark_cases(t, url):
          "never beside another command, behind a substitution, a quote, a path, an assignment, xargs, watch or chroot",
          str(_bad))
 
+    # v1.137.1: sk and fsk are bin/spark too, and each gets spark's answer:
+    # the danger list always, judge.own only where the name is this
+    # program -- skim is an sk as well
+    _as = lambda n, lines: [re.sub(r"\bspark\b", n, c) for c in lines]
+    _bad = [c for n in ("sk", "fsk") for c in _as(n, _dang) if not (_pers.is_dangerous(c) and _do.danger(c))]
+    _bad += ["!" + c for n in ("sk", "fsk") for c in _as(n, _safe) if _pers.is_dangerous(c)]
+    t.ok(not _bad, "danger: spark's own list marks sk and fsk as it marks spark", str(_bad))
+    # a word in quotes is the word the program receives; one the shell
+    # makes is unknown, so the line is not spark's own
+    _quoted = ["'uninstall'", '"history" clear', 'memory "forget" 3', 'serve "off"', 'un""install', "$'uninstall'",
+               "unin\\stall", 'do "--accept" 3', 'client "http://192.0.2.7:8081"', 'read --name p "--ledger" clear',
+               'serve "--login" --new', 'user "remove" ana']
+    _made = ["$V", "{uninstall,--yes}", "unin*", "memory $V", '"$V"']
+    _plain = ["ask 'what does serve off do'", '"memory clear"', "user add $USER", "ask 'how; now?'"]
+    _bad = [n + " " + c for n in ("spark", "sk", "fsk") for c in _quoted if not _pers.is_dangerous(n + " " + c)]
+    _bad += [c for c in _made if _judge.own("spark " + c)]
+    _bad += ["!" + c for c in _plain if _pers.is_dangerous("sk " + c) or not _judge.own("spark " + c)]
+    t.ok(not _bad, "own names: a quoted word is read as the program receives it, and a word the shell makes keeps "
+         "the model's mark", str(_bad))
+    _path, _names = os.environ.get("PATH", ""), {}
+    with tempfile.TemporaryDirectory() as _d:
+        try:
+            for _kind in ("ours", "skim"):
+                os.mkdir(os.path.join(_d, _kind))
+                for _n in ("sk", "fsk"):
+                    _at = os.path.join(_d, _kind, _n)
+                    if _kind == "ours":
+                        os.symlink(os.path.join(REPO, "bin", "spark"), _at)
+                    else:
+                        with open(_at, "w") as _f:
+                            _f.write("#!/bin/sh\n")
+                        os.chmod(_at, 0o755)
+                os.environ["PATH"] = os.path.join(_d, _kind) + os.pathsep + _path
+                _names[_kind] = [
+                    [c for n in ("sk", "fsk") for c in _as(n, ["spark update", "nohup spark serve on &", "sudo spark update"])
+                     if _judge.own(c)],
+                    _judge.own("sk update && make install"), _cli._Know("full").flagged("sk update", True, False),
+                    bool(_judge.verdict("sk serve of").findings), _pers.missing_word("sk update"),
+                    _cli._tool_named("run sk now"), _judge.own("spark update")]
+        finally:
+            os.environ["PATH"] = _path
+    t.ok(len(_names["ours"][0]) == 6 and _names["ours"][1:] == [False, False, True, "", [], True]
+         and _names["skim"][0] == [] and _names["skim"][1:3] == [False, True] and _names["skim"][4:] == ["", ["sk"], True],
+         "own names: sk and fsk are spark where they are its links; another program's sk keeps the model's mark", str(_names))
+
     # the mark on the prompt line (_Know.flagged). On spark's own line the
     # model's mark is dropped in the judge arms, and arm off keeps v1.52's
     # rule; every line that is not spark's alone keeps the result it had

@@ -12,7 +12,7 @@ import platform
 import re
 import shutil
 
-from . import os_pretty, package_manager
+from . import os_pretty, own_name, package_manager
 
 PREFERRED = ("fd", "fdfind", "rg", "eza", "bat", "batcat", "dust", "ncdu", "zoxide", "fzf",
              "jq", "btop", "micro", "tmux", "git")
@@ -142,7 +142,7 @@ _DANGER = [
     r"\bapk\s+del\b",                            # apk del
     # v1.53: what the reviewed audition still found unmarked
     r"\b(?:chmod|chown|chgrp)\b",                 # any permission or owner change (the brief's own rule)
-    r"\bspark\s+(?:uninstall|clear\s+--history|history\s+clear|memory\s+(?:forget|clear)"
+    r"\b(?:spark|sk|fsk)\s+(?:uninstall|clear\s+--history|history\s+clear|memory\s+(?:forget|clear)"
     r"|user\s+remove|model\s+rm|soul\s+reset|(?:forge|user)\s+token\s+--new|serve\s+--login\s+--new"
     r"|serve\s+off)\b",                           # spark's own verbs that destroy or end logins, and serve off
                                                   # (--force or not): the engine and the page stopped, as
@@ -151,12 +151,12 @@ _DANGER = [
     # machine's engine and page too (v1.86) and answers from another
     # machine's from then on. The URL is the first word, as the row
     # says; off, status and -h are plain
-    r"\bspark\s+client\s+(?!(?:off|status|help)(?=[\s;&|)]|$)|-)[^\s;&|)]",
+    r"\b(?:spark|sk|fsk)\s+client\s+(?!(?:off|status|help)(?=[\s;&|)]|$)|-)[^\s;&|)]",
     # v1.87: on a spark command this list is the whole answer (the line
     # below it), so it holds every spark verb that destroys -- a named
     # line each. The scan before --ledger is bounded: linear on any line
-    r"\bspark\s+do\s+--(?:accept|discard)\b",     # a sandboxed run applied unseen, or its changes dropped
-    r"\bspark\s+(?:edit|ask|read|drill)\b[^;&|\n]{0,200}?\s--ledger\s+clear\b",
+    r"\b(?:spark|sk|fsk)\s+do\s+--(?:accept|discard)\b",     # a sandboxed run applied unseen, or its changes dropped
+    r"\b(?:spark|sk|fsk)\s+(?:edit|ask|read|drill)\b[^;&|\n]{0,200}?\s--ledger\s+clear\b",
                                                   # a ledger cleared: declined notes, asked questions, a
                                                   # drill's schedule
     # v1.87 (the maintainer's word): the line above is the whole answer
@@ -1110,6 +1110,9 @@ def _read_stage(words, reread, levels, fed=False):
             return REWRITTEN, True
         head, args = w.rsplit("/", 1)[-1] or w, words[i + 1:]
         levels.append(" ".join([head] + args))
+        if head in ("spark", "sk", "fsk"):         # its own words as it receives them: no quotes
+            bare = [_deq(re.sub(r"\$(?=['\"])", "", a)) for a in args]
+            levels.append(" ".join([head] + [b if b and not re.search(r"\s", b) else a for a, b in zip(args, bare)]))
         if head in SETTERS:
             if any(_carrier_var(a) for a in args if _ASSIGN.match(a)):
                 return IN_OPTION, True
@@ -2390,7 +2393,7 @@ def missing_word(command):
     # spark -- even where ~/.local/bin is not on PATH (a plain ssh HOST
     # '...', a script): `spark model list` was once told "spark: not on
     # this machine"
-    if not w or "=" in w or "/" in w or w in SH_BUILTINS or w in ("spark", "explain") or shutil.which(w):
+    if not w or "=" in w or "/" in w or w in SH_BUILTINS or w == "explain" or own_name(w) or shutil.which(w):
         return ""
     # `for`, `while`, `if`, `{`, `[[`, `!`: the shell's own grammar, never
     # a program on PATH (#111). A word glued to `(` or `{` opens a

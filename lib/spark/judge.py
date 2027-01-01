@@ -25,7 +25,7 @@ import shutil
 import signal
 from collections import namedtuple
 
-from . import CONFIG_DIR, HOME, REPO, grounding, intake, persona
+from . import CONFIG_DIR, HOME, REPO, grounding, intake, own_name, persona
 
 # kind: missing (no such program here) | flag (not in its entry) | command
 # (a program whose manual lists its commands, given a word it does not
@@ -656,8 +656,8 @@ def _stage(words, store):
             continue
         if head in BUILTINS:
             continue
-        if head in ("spark", "explain"):
-            out.extend(_spark(args, store) if head == "spark" else [])
+        if head == "explain" or own_name(head):
+            out.extend(_spark(args, store) if head != "explain" else [])
             continue
         if "/" in head:
             if not os.path.isabs(head):
@@ -831,14 +831,17 @@ OWN_UNSURE = re.compile(r"[#!\r]")
 
 def _own_stage(words):
     """One stage as persona's lexer cut it, the words as written: is its
-    command word, past its wrappers, the word spark."""
+    command word, past its wrappers, one of spark's own names."""
     i = 0
     for _ in range(persona.MAX_WRAPS + 1):
         if i >= len(words):
             return False
         w = words[i]
-        if w == "spark":
-            return True
+        if own_name(w):
+            # the verb and the word after it must show: a word the shell
+            # makes ($x, {a,b}, a glob) could be any verb
+            return not any(re.search(r'[$`]' if a[0] == '"' else r"[$`{*?\[~]", a)
+                           for a in words[i + 1:i + 3] if a[0] != "'")
         if w not in WRAPPERS or w in OWN_STOPS:
             return False
         n = persona._past_wrapper(w, words[i + 1:])
@@ -861,7 +864,8 @@ def present(head):
 def own(command):
     """True when `command` is spark's own, whole: it has at least one
     stage, and every stage's command word, past its wrappers, is the
-    word `spark`. Then spark's own list (persona.is_dangerous, which the
+    word `spark`, or `sk` or `fsk` where that is this program
+    (own_name). Then spark's own list (persona.is_dangerous, which the
     caller asks first) is the whole answer on its danger, and a model's
     mark is dropped (cli._Know.flagged).
 

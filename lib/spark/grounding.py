@@ -413,7 +413,7 @@ def _stray(idx, question, mine):
 def _spark_help(question, store):
     """One explicit spark verb selects its own stored help, in any language.
     Keep paths, partial words and questions comparing verbs out of this shortcut."""
-    verbs = set(re.findall(r"(?<![\w./-])(?<!apache )spark[ \t]+([a-z][a-z0-9-]*)(?![\w/-]|\.\w)",
+    verbs = set(re.findall(r"(?<![\w./-])(?<!apache )(?:spark|sk|fsk)[ \t]+([a-z][a-z0-9-]*)(?![\w/-]|\.\w)",
                            question.lower()))
     if not verbs:
         return None

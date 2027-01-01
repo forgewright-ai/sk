@@ -589,6 +589,9 @@ _SPARK_QUIET_RC='130 131 146 148'
 # user looking around
 _SPARK_LOOKING='ls cd pwd clear cat echo bat eza exit spark explain'
 
+# sk and fsk, where they are spark's links: skim is an sk too
+_spark_ours() { [[ ( $1 == sk || $1 == fsk ) && ~/.local/bin/$1 -ef ~/.local/bin/spark ]]; }
+
 # the head word of one command: the first word past leading VAR=val
 # assignments and sudo/env/command/time/nohup, basename'd, mkfs.* folded
 # to mkfs. Sets _spark_seg_head.
@@ -622,7 +625,8 @@ _spark_kind_of() {
     _spark_head_of "$cmd"
     head=$_spark_seg_head
     _spark_head=$head
-    case $head in ''|\!*|spark|explain|done|fi|esac|then|else|do) return 0 ;; esac
+    case $head in ''|\!*|spark|explain|done|fi|esac|then|else|do) return 0 ;;
+        sk|fsk) _spark_ours "$head" && return 0 ;; esac
     if (( rc == 1 )); then
         case " $_SPARK_QUIET_ONE " in *" $head "*) return 0 ;; esac
     fi
@@ -721,12 +725,12 @@ _spark_failure() {
             _spark_explained_rc=${_spark_fail_rc:-$_spark_explained_rc}
             _spark_offer_fix=1                                    # a second Esc s now proposes the fix
             _spark_fix=''
-        elif [[ $cmd == "spark memory add"* ]]; then
+        elif [[ $cmd == "spark memory add"* || $cmd == "sk memory add"* || $cmd == "fsk memory add"* ]]; then
             _spark_explained='' _spark_fix=''                    # the fact was kept
         elif [[ -n $_spark_explained && -z $_spark_fix ]]; then
             case " $_SPARK_LOOKING " in
                 *" ${cmd%% *} "*) ;;
-                *) _spark_fix=$cmd ;;     # the first success after an explain
+                *) _spark_ours "${cmd%% *}" || _spark_fix=$cmd ;;     # the first success after an explain
             esac
         fi
         if [[ -n $_spark_proof && $cmd == "$_spark_proof_for" ]]; then

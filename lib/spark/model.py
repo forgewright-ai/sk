@@ -492,7 +492,7 @@ def _model_add(args):
 # Include tokenless workers and unfamiliar keys. Process visibility is
 # conservative here: another local llama-server may use this inventory.
 _ENGINE_CMD = re.compile(r"""(?:^|[/\s'"\[])llama-server(?=$|[\s'"\]])""")
-_FOREGROUND_CMD = re.compile(r"""(?:^|[/\s'"])spark\s+serve\b.*\s--foreground(?:$|\s)""")
+_FOREGROUND_CMD = re.compile(r"""(?:^|[/\s'"])(?:spark|sk|fsk)\s+serve\b.*\s--foreground(?:$|\s)""")
 
 
 def _removal_engine_live():

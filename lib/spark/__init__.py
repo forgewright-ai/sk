@@ -103,6 +103,15 @@ def glyph(name):
 REPO = os.environ.get("SPARK_REPO") or os.path.dirname(os.path.dirname(os.path.dirname(os.path.realpath(__file__))))
 
 
+def own_name(word):
+    """Is `word` a name this program answers to: `spark`, or `sk` or `fsk`
+    where that command is a link to bin/spark (skim is an sk too)."""
+    if word not in ("sk", "fsk"):
+        return word == "spark"
+    at = os.path.realpath(shutil.which(word) or os.path.join(BIN_DIR, word))
+    return at.endswith("/bin/spark") and os.path.isfile(at[:-len("bin/spark")] + "lib/spark/persona.py")
+
+
 def say(s=""):
     print(s, flush=True)
 

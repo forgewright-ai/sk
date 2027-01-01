@@ -46,7 +46,7 @@ import sys
 import threading
 import time
 
-from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, log_exc, page, say
+from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, log_exc, own_name, page, say
 from . import mcp_schema, vault
 from . import text as textmod
 
@@ -2053,7 +2053,7 @@ def as_call(command, verbs=None):
     import shutil
     c = (command or "").strip()
     w = c.split(None, 1)
-    if len(w) == 2 and w[0] == "spark":
+    if len(w) == 2 and own_name(w[0]):
         tail = w[1].split(None, 1)
         if tail[0] == "mcp":
             return keyed(served(command))
@@ -2063,7 +2063,7 @@ def as_call(command, verbs=None):
             sub = tail[1].split(None, 1)
             tool = "%s_%s" % (tail[0], sub[0])
             if TOOL_NAME.match(tool) and any((s, t) == (tail[0], tool) for s, t, _f, _a, _ti in listed()):
-                return keyed(" ".join(["spark mcp call", tail[0], tool] + sub[1:]))
+                return keyed(" ".join([w[0], "mcp call", tail[0], tool] + sub[1:]))
         if verbs is None or not TOOL_NAME.match(tail[0]) or tail[0] in verbs:
             return command
         c, w = w[1], tail
@@ -2085,7 +2085,7 @@ def served(command):
     display_transform), where SERVER lists no WORD. A small model wrote
     the desktop's name, or no server at all. Anything else as it came."""
     w = (command or "").strip().split(None, 5)
-    if len(w) < 4 or w[:3] != ["spark", "mcp", "call"]:
+    if len(w) < 4 or not own_name(w[0]) or w[1:3] != ["mcp", "call"]:
         return command
     have = {(s, t) for s, t, _f, _a, _ti in listed()}
     servers = {s for s, _t in have}
@@ -2095,17 +2095,17 @@ def served(command):
         return got.pop() if len(got) == 1 else ""
     if w[3] not in servers:
         if owner(w[3]):
-            return " ".join(["spark mcp call", owner(w[3])] + w[3:])
+            return " ".join(w[:3] + [owner(w[3])] + w[3:])
         if len(w) > 4 and owner(w[4]):
-            return " ".join(["spark mcp call", owner(w[4]), w[4]] + w[5:])
+            return " ".join(w[:3] + [owner(w[4]), w[4]] + w[5:])
         if len(w) == 6 and w[4] in servers and (w[4], w[5].split(None, 1)[0]) in have:
-            return " ".join(["spark mcp call", w[4], w[5]])
+            return " ".join(w[:3] + [w[4], w[5]])
         return command
     if len(w) < 5 or (w[3], w[4]) in have:
         return command
     for t in ("%s_%s" % (w[3], w[4]), "%s_%s" % (w[3], w[4].split("_", 1)[-1])):
         if (w[3], t) in have:
-            return " ".join(["spark mcp call", w[3], t] + w[5:])
+            return " ".join(w[:3] + [w[3], t] + w[5:])
     return command
 
 
@@ -2133,7 +2133,7 @@ def keyed(command):
         w = [] if re.search(r"[\n`$\\#]", c) else list(lx)
     except ValueError:
         return command
-    ok = len(w) > 4 and w[:3] == ["spark", "mcp", "call"] and NAME.match(w[3]) and TOOL_NAME.match(w[4])
+    ok = len(w) > 4 and own_name(w[0]) and w[1:3] == ["mcp", "call"] and NAME.match(w[3]) and TOOL_NAME.match(w[4])
     req = _required(w[3], w[4]) if ok and not any(set(x) <= set("();<>|&") for x in w) else None
     if req is None:
         return command
@@ -2147,7 +2147,7 @@ def keyed(command):
         words[i] = "%s=%s" % (k, words[i])
     said = [k + "=" + shlex.quote(v) if ARG_WORD.match(k) else shlex.quote(x)
             for x in words for k, _eq, v in [x.partition("=")]]
-    return " ".join(["spark", "mcp", "call", hit[0], hit[1]] + said)
+    return " ".join(w[:3] + hit + said)
 
 
 def stand_ins(server, tool, words):
@@ -2163,7 +2163,7 @@ def stand_ins(server, tool, words):
 # `command`, `nice`, `env K=V`, `nohup`, `time`, `exec` -- is the same line
 CALL_WORDS = re.compile(r"(?:^|[;&|(`{\n]\s*|\b(?:then|do|else|exec|nohup|time|command)\s+"
                         r"|\btimeout\s+(?:\S+\s+){1,4}|\bnice\s+(?:-n\s*\S+\s+)?|\benv\s+(?:[^\s=]+=\S*\s+)*)"
-                        r"(?:\S*/)?spark\s+mcp\s+call\s+([a-z][a-z0-9_]{0,31})\s+([a-z][a-z0-9_]{0,63})\b")
+                        r"(?:\S*/)?(?:spark|sk|fsk)\s+mcp\s+call\s+([a-z][a-z0-9_]{0,31})\s+([a-z][a-z0-9_]{0,63})\b")
 
 
 def line_danger(command):
@@ -2188,7 +2188,7 @@ def call_words(command):
         w = shlex.split(command)
     except ValueError:
         return None
-    if len(w) < 5 or os.path.basename(w[0]) != "spark" or w[1:3] != ["mcp", "call"]:
+    if len(w) < 5 or not own_name(os.path.basename(w[0])) or w[1:3] != ["mcp", "call"]:
         return None
     if not NAME.match(w[3]) or not TOOL_NAME.match(w[4]):
         return None

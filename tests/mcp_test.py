@@ -1057,6 +1057,7 @@ spark("mcp")
 check("#166: spark mcp lists every server again by hand", mcp.stale() == [], "")
 check("contract 16: a danger step is a tool call that asks the typed yes, or one not listed",
       persona.tool_danger("spark mcp call stub close name=term") and persona.tool_danger("ls; spark mcp call stub nope")
+      and persona.tool_danger("sk mcp call stub close name=term") and persona.tool_danger("ls; fsk mcp call stub nope")
       and not persona.tool_danger("spark mcp call stub echo text=hi") and not persona.tool_danger("ls -la"), "")
 probe = subprocess.run([sys.executable, "-I", "-c",
                         "import sys; sys.path.insert(0,sys.argv[1]); from spark.mcp import CALL_WORDS; "

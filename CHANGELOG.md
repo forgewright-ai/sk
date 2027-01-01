@@ -1,5 +1,11 @@
 # Changelog
 
+## v1.137.1
+
+- S2: `sk` and `fsk` are names of this program, and some checks at the
+  prompt knew only its first name; every check now treats the three names
+  alike (#253)
+
 ## v1.137
 
 - Ask which model is running, and the line names it: "You are running
