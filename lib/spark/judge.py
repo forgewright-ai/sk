@@ -829,6 +829,16 @@ OWN_STOPS = frozenset((
 OWN_UNSURE = re.compile(r"[#!\r]")
 
 
+_QUOTED = re.compile(r"""'[^']*'|"((?:\\.|[^"\\])*)"|\\.""", re.S)
+
+
+def _shell_made(word):
+    """Would the shell make any of this word ($x, `x`, {a,b}, a glob)? A
+    quote covers only its own part, and $ and ` work inside double quotes."""
+    inside = "".join(m.group(1) or "" for m in _QUOTED.finditer(word))
+    return re.search(r"[$`]", inside) is not None or re.search(r"[$`{*?\[~]", _QUOTED.sub("", word)) is not None
+
+
 def _own_stage(words):
     """One stage as persona's lexer cut it, the words as written: is its
     command word, past its wrappers, one of spark's own names."""
@@ -838,10 +848,10 @@ def _own_stage(words):
             return False
         w = words[i]
         if own_name(w):
-            # the verb and the word after it must show: a word the shell
-            # makes ($x, {a,b}, a glob) could be any verb
-            return not any(re.search(r'[$`]' if a[0] == '"' else r"[$`{*?\[~]", a)
-                           for a in words[i + 1:i + 3] if a[0] != "'")
+            # the verb and the two words after it must show; the name a
+            # user is added under is the one that may be a variable
+            n = 3 if words[i + 1:i + 3] == ["user", "add"] else 4
+            return not any(_shell_made(a) for a in words[i + 1:i + n])
         if w not in WRAPPERS or w in OWN_STOPS:
             return False
         n = persona._past_wrapper(w, words[i + 1:])

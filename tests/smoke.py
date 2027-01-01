@@ -8638,8 +8638,9 @@ def own_mark_cases(t, url):
     _quoted = ["'uninstall'", '"history" clear', 'memory "forget" 3', 'serve "off"', 'un""install', "$'uninstall'",
                "unin\\stall", 'do "--accept" 3', 'client "http://192.0.2.7:8081"', 'read --name p "--ledger" clear',
                'serve "--login" --new', 'user "remove" ana']
-    _made = ["$V", "{uninstall,--yes}", "unin*", "memory $V", '"$V"']
-    _plain = ["ask 'what does serve off do'", '"memory clear"', "user add $USER", "ask 'how; now?'"]
+    _made = ["$V", "{uninstall,--yes}", "unin*", "memory $V", '"$V"', "'un'$V", '"un"{install,x}', "'un'\"$V\"",
+             "user token $V", "serve --login {--new,x}"]
+    _plain = ["ask 'what does serve off do'", '"memory clear"', "user add $USER", "ask 'how; now?'", "ask 'is $5 a lot {or} not'"]
     _bad = [n + " " + c for n in ("spark", "sk", "fsk") for c in _quoted if not _pers.is_dangerous(n + " " + c)]
     _bad += [c for c in _made if _judge.own("spark " + c)]
     _bad += ["!" + c for c in _plain if _pers.is_dangerous("sk " + c) or not _judge.own("spark " + c)]

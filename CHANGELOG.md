@@ -7,6 +7,7 @@
   works as `spark` and `fsk` too, and no folder, setting or service moves.
 - Where `sk` is another program on your machine, the hints say `fsk`, or
   `spark` where that is another program as well.
+- Small fixes to how the prompt line reads a command.
 
 ## v1.137.1
 
