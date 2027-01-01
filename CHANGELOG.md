@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.138.1
+
+- S2: A chat answers general questions again, such as history or cooking.
+  Since v1.128 it often said it knew only the text it was given. (#255)
+
 ## v1.138
 
 - The name on the screen is `sk`: the help, the messages, the page and the
