@@ -1635,6 +1635,29 @@ fetch = function (path) { requests++; return serve(path); };
               probe.split("(async function")[0] + "events = []; var window = {};\n" + phone + retry)
     p = subprocess.run([node, "-e", script], capture_output=True, text=True, timeout=10)
     ok(p.returncode == 0, "the phone explains a slow first reply and waits for an explicit resend", p.stderr[:450])
+    # the server never saves a phone for the computer's own login: the page
+    # says how to get one that can be saved, with no button that fails
+    saving = r"""
+(async function () {
+  var $0 = $;
+  $ = function (id) { var n = $0(id); if (id === "view-config") n.hidden = true; return n; };
+  clear = function (n) { n.kids = []; n.text = undefined; return n; };
+  fetch = function () { return Promise.resolve({ok:true, status:200, json:function () { return Promise.resolve({scope:"wifi"}); }}); };
+  function words(n) { return n.text !== undefined ? n.text : n.kids.map(words).join("|"); }
+  function buttons(n) { return (n.kids || []).reduce(function (a, k) { return a + buttons(k); }, n.tag === "button" ? 1 : 0); }
+  for (const [lang, name] of [["en","NAME"],["pt-BR","NOME"],["es","NOMBRE"]]) {
+    localStorage.getItem = function () {return lang;};
+    me = {role:"user", user:"sample", computer:true};
+    await window.sparkPhones($, el, clear, null, auth, me).load();
+    if (buttons($0("phones")) || !words($0("phones")).includes("sk user invite " + name)) throw Error("own login " + lang);
+    me = {role:"user", user:"sample"};
+    await window.sparkPhones($, el, clear, null, auth, me).load();
+    if (buttons($0("phones")) !== 2) throw Error("separate login " + lang);
+  }
+})().catch(function (err) { console.error(err); process.exitCode = 1; });
+"""
+    p = subprocess.run([node, "-e", script.replace(retry, retry.split("(async function")[0] + saving)], capture_output=True, text=True, timeout=10)
+    ok(p.returncode == 0, "the page offers to save a phone only to a login the server will save", p.stderr[:450])
     src = "\n".join(cut(n) for n in ("el", "alnum", "marks", "codeSpans", "fenceBlock", "rich"))
     issue = ("1.  **Savory Rice and Egg Scramble with Spinach:** You could cook the rice first, ...\n"
              "2.  **Simple Spinach and Egg Fried Rice:** If you have some oil, ...")

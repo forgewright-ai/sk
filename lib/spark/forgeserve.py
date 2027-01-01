@@ -1622,6 +1622,12 @@ class Handler(BaseHTTPRequestHandler):
             d["newest"] = _version.newest()
         elif self.login_id and isinstance(self.login_marker, tuple):
             d["phone"] = True
+        if self.role == "user":
+            # the computer's own account: a phone cannot keep this login
+            # (api_phone), so the page must not offer to
+            from . import users
+            if self.user == users.account()[0]:
+                d["computer"] = True
         self._json(200, d)
 
     def api_check(self):

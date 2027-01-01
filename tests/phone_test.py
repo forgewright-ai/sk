@@ -225,6 +225,18 @@ class Phones(unittest.TestCase):
         self.call("/api/me", headers=fresh, expect=401)
         self.call("/api/phone", dict(action="return", name="guest", secret=secret), expect=401)
 
+    def test_own_login(self):
+        """The computer's own login is never saved on a phone, and the page is told."""
+        mine = self.call("/api/users", {"name": "mine"}, self.admin)["token"]
+        other = self.call("/api/users", {"name": "other"}, self.admin)["token"]
+        (self.state / "account").write_text("name=mine\ntoken=%s\n" % mine)
+        login = self.call("/api/login", {"token": mine})["headers"]
+        self.assertTrue(self.call("/api/me", headers=login).get("computer"))
+        self.call("/api/my-phone", dict(action="remember", secret=secrets.token_hex(32), label="first"), login, 409)
+        self.call("/api/my-phone", dict(action="card", card=secrets.token_hex(20)), login, 409)
+        login = self.call("/api/login", {"token": other})["headers"]
+        self.assertNotIn("computer", self.call("/api/me", headers=login))
+
     def test_temporary(self):
         secret = secrets.token_hex(32)
         claim = dict(action="claim", ticket=self.invite(), secret=secret, label="first", temporary=True)

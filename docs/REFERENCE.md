@@ -2073,7 +2073,9 @@ and may change freely.
    `GET /api/me` answers `{role, user, name, version, faces, blink}`:
    how the page decides which console to draw and whom to greet. The
    faces are the machine's own (`look.faces`), with their blink rate,
-   for the face in the page's bar. For the admin it carries `newest`
+   for the face in the page's bar. `computer` is true for the login of
+   the computer's own account, which the page never offers to save on a
+   phone. For the admin it carries `newest`
    too, the newest release tag this checkout knows (`version.newest`:
    the refs read, no subprocess). The page's header says `newest
    vX.Y` when that is past the version it runs. `update` under machine
