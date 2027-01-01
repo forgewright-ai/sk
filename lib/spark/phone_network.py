@@ -10,7 +10,7 @@ import socket
 import threading
 import time
 
-from . import SPARK_ENV, lan_ip, own_hostnames, run, say, tls
+from . import SPARK_ENV, lan_ip, hinted, own_hostnames, run, say, tls
 
 KEY = "SPARK_FORGE_NETWORKS"
 LOCAL = "127.0.0.1"
@@ -138,14 +138,14 @@ def command(cfg, args, restart):
         ids = set(saved.split(",")) - {"", "local"}
         ids.add(_id(cfg, uid))
         if len(ids) > 16 or any(not re.fullmatch("[a-f0-9]{64}", i) for i in ids):
-            say("! check saved networks -- spark serve https --wifi pause clears the list")
+            say(hinted("! check saved networks -- sk serve https --wifi pause clears the list"))
             return 2
         value = ",".join(sorted(ids))
         say("* approving the current Wi-Fi for %s at %s" % (cfg.forge_name, ip))
     elif args == ["pause"]:
         value = "local"
     else:
-        say("spark serve https --wifi [status|add|pause]")
+        say(hinted("sk serve https --wifi [status|add|pause]"))
         return 2
     try:
         site.set_keys(_file=SPARK_ENV, _quiet=True, _expected=snapshot[0] if snapshot else "",
@@ -154,7 +154,7 @@ def command(cfg, args, restart):
         say("! settings changed -- check the current Wi-Fi and try again")
         return 1
     if restart():
-        say("! saved but could not confirm the restart -- check spark serve")
+        say(hinted("! saved but could not confirm the restart -- check sk serve"))
         return 1
     say("* Wi-Fi list saved" if value != "local" else "* list cleared -- local only")
     return 0

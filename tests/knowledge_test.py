@@ -1237,7 +1237,7 @@ def test_spark_and_row():
     p = subprocess.run([sys.executable, "-m", "spark.intake", "build"], env=env, capture_output=True, text=True,
                        timeout=120)
     check("`python3 -m spark.intake build`: the row's words",
-          p.returncode == 0 and re.match(r"^0 programs, 0 manuals, 0 apps, 0 services, \d+ spark verbs \(\d+\.\d s\)$", p.stdout.strip()),
+          p.returncode == 0 and re.match(r"^0 programs, 0 manuals, 0 apps, 0 services, \d+ sk verbs \(\d+\.\d s\)$", p.stdout.strip()),
           p.stdout + p.stderr)
     p2 = subprocess.run([sys.executable, "-m", "spark.intake", "fresh"], env=env, capture_output=True, text=True)
     check("`python3 -m spark.intake fresh`: exit 0 once built", p2.returncode == 0, p2.stderr)

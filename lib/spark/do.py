@@ -57,7 +57,7 @@ import tempfile
 import threading
 import time
 
-from . import (ACCOUNT_KEY_FILE, EMBER_TOKEN_FILE, MARK, SHARE_TOKEN, TOKEN_FILE, config, die, glyph, page,
+from . import (ACCOUNT_KEY_FILE, EMBER_TOKEN_FILE, MARK, SHARE_TOKEN, TOKEN_FILE, config, die, glyph, hinted, page,
                paint, say)
 from . import forge, intake, mcp, persona, reveal, sandbox, session, users, wire
 from . import text as textmod
@@ -191,7 +191,7 @@ REFUSED_DANGER = "`%s` can destroy data -- refused over --porcelain; run it at a
 REFUSED_OPAQUE = ("`%s` -- %s: what it does is not on the line -- refused over --porcelain;"
                   " run it at a terminal, or use --sandbox")
 OVER_CAP = "the run wrote more than %d MB -- stopped; review what it did"
-CAPPED = "stopped at %d steps -- spark do again to go on" % DO_MAX_STEPS
+CAPPED = hinted("stopped at %d steps -- sk do again to go on") % DO_MAX_STEPS
 UNCHECKED = "unchecked: no step printed %s -- trust the outputs above"
 OPTIONS = ("-h", "--help", "--sandbox", "--detach", "--porcelain", "--review", "--accept", "--discard")
 # a checksum tool's line -- `DIGEST  NAME`, or `DIGEST *NAME` in binary
@@ -208,7 +208,7 @@ DIGEST_LENGTHS = (32, 40, 56, 64, 96, 128)     # md5, sha1, sha224, sha256, sha3
 # contents of the files that keep them, as far as this user can read
 # them (own_secrets). A token is a long random word, so a copy of one in
 # a step's output is that token, whatever shape it takes there.
-OWN_SECRET = "a spark token"
+OWN_SECRET = "an sk token"
 OWN_SECRET_MIN = 16         # shorter contents are no token of spark's (and would hold common words)
 # a control character in the model's command or proof, or in an edit: a
 # terminal escape (C0 or C1) can draw a benign fake over what Enter
@@ -268,34 +268,34 @@ def _task_shape(kind, **fields):
 _EMPTY = {"type": "string", "enum": [""]}
 DO_SCHEMA = {"oneOf": [_task_shape("cmd"), _task_shape("done", command=_EMPTY, proof=_EMPTY)]}
 
-DO_USAGE = """%s do -- a task, step by step
+DO_USAGE = hinted("""%s do -- a task, step by step
 
-  spark do <words>             the model proposes one command at a time;
+  sk do <words>                the model proposes one command at a time;
                                you confirm each
-  spark do --sandbox <words>   the steps run in a copy of this directory,
+  sk do --sandbox <words>      the steps run in a copy of this directory,
                                offline; at the end you see the changes
                                and type yes to apply them
-  spark do --sandbox --detach <words>
+  sk do --sandbox --detach <words>
                                the same with nobody there: the changes
-                               wait for spark do --review
-  spark do --review [ID]       list the waiting runs, or review one
-  spark do --review ID PATH    review a path with its dependent changes
-  spark do --accept ID         apply a waiting run without asking
-  spark do --discard ID        drop a waiting run
-  spark do --porcelain [--sandbox] <words>
+                               wait for sk do --review
+  sk do --review [ID]          list the waiting runs, or review one
+  sk do --review ID PATH       review a path with its dependent changes
+  sk do --accept ID            apply a waiting run without asking
+  sk do --discard ID           drop a waiting run
+  sk do --porcelain [--sandbox] <words>
                                JSON lines, for a program
-  spark do -- <words>          a goal that starts with - or is help
+  sk do -- <words>             a goal that starts with - or is help
 
   At each step: Enter runs it, e edits it, s skips it, q quits, and r
   reads a long step again. A step that can destroy data runs only when
   you type yes. After a step, a check that it worked is offered too.
-  A step may be a tool of an MCP server on the list (spark mcp): a
-  spark mcp call line, held to that tool's own checks.
+  A step may be a tool of an MCP server on the list (sk mcp): a
+  sk mcp call line, held to that tool's own checks.
   Read each command. Native steps have your rights and network access.
   Trust programs that approve them. Use --sandbox for untrusted work.
   In the sandbox, steps run on their own, %d seconds each at most.
   A run is %d steps at most.
-"""
+""")
 
 
 def shown(reply):
@@ -1408,13 +1408,13 @@ class _Terminal:
         print("%s %s" % (glyph("warn"), text), file=sys.stderr)
         for p in paths:
             print("  " + sandbox.visible(p), file=sys.stderr)
-        print("  the run waits: spark do --review %s" % box["id"], file=sys.stderr, flush=True)
+        print(hinted("  the run waits: sk do --review %s") % box["id"], file=sys.stderr, flush=True)
 
     def discarded(self, box):
         say("%s run %s discarded" % (_mark(), box["id"]))
 
     def waits(self, box, n):
-        say("%s run %s waits: %s -- spark do --review %s" % (_mark(), box["id"], _plural(n, "change"), box["id"]))
+        say(hinted("%s run %s waits: %s -- sk do --review %s") % (_mark(), box["id"], _plural(n, "change"), box["id"]))
 
     def end(self, reason, hint, rc):
         if reason == "done" and rc:
@@ -1869,7 +1869,7 @@ def _settle(face, box, only=None):
         return 0, "done", "discarded run %s" % box["id"]
     _wait(box)
     face.waits(box, sandbox.count(entries))
-    return 0, "quit", "the run waits: spark do --review %s" % box["id"]
+    return 0, "quit", hinted("the run waits: sk do --review %s") % box["id"]
 
 
 def _wait(box):
@@ -1914,7 +1914,7 @@ def _apply(face, box, reviewed=None, only=None):
             if (e.remaining or 0) > 1:
                 face.note("add a path after the run id to review it separately")
         face.unapplied(box, str(e), paths)
-        return 1, "error", "%s -- the run waits: spark do --review %s" % (e, box["id"])
+        return 1, "error", hinted("%s -- the run waits: sk do --review %s") % (e, box["id"])
     face.applied(box, n, problems)
     if only is not None and box["state"] == "waiting":
         face.waits(box, sandbox.count(reviewed) - n)
@@ -1948,7 +1948,7 @@ def cmd_do(args):
     face = _Porcelain() if porcelain else _Terminal()
     bad = next((f for f in flags if f not in OPTIONS), "")
     if bad:
-        return face.refuse("no word %s; spark do -h lists them" % bad)
+        return face.refuse(hinted("no word %s; sk do -h lists them") % bad)
     if "-h" in flags or "--help" in flags:
         return _usage(0)
     verbs = [f for f in flags if f in ("--review", "--accept", "--discard")]
@@ -1958,13 +1958,13 @@ def cmd_do(args):
         return _runs_verb(flags, verbs, words)
     goal = textmod.utf8(" ".join(words).strip())
     if not goal:
-        return face.refuse("no goal: spark do --porcelain <words>") if porcelain else _usage(2)
+        return face.refuse(hinted("no goal: sk do --porcelain <words>")) if porcelain else _usage(2)
     size = len(goal.encode("utf-8"))
     if size > DO_GOAL_MAX:
         return face.refuse(GOAL_TOO_LONG % (DO_GOAL_MAX >> 10, (size + 1023) >> 10))
     boxed, detach = "--sandbox" in flags, "--detach" in flags
     if detach and not boxed:
-        return face.refuse("--detach needs --sandbox: spark do --sandbox --detach <words>")
+        return face.refuse(hinted("--detach needs --sandbox: sk do --sandbox --detach <words>"))
     if detach and porcelain:
         return face.refuse("--detach and --porcelain do not go together")
     if porcelain:
@@ -1973,8 +1973,8 @@ def cmd_do(args):
         return _porcelain(face, goal, boxed)
     if not detach and not sys.stdin.isatty() and os.environ.get(STDIN_HOOK) != "1":
         if boxed:
-            die("spark do --sandbox asks before it applies -- run it in a terminal, or add --detach")
-        die("spark do asks before every step -- run it in a terminal")
+            die(hinted("sk do --sandbox asks before it applies -- run it in a terminal, or add --detach"))
+        die(hinted("sk do asks before every step -- run it in a terminal"))
     if os.environ.get(STDIN_HOOK) == "1":
         sys.stderr.write(STDIN_BANNER + "\n")
         sys.stderr.flush()
@@ -2077,7 +2077,7 @@ def _run_box(face, cfg, goal, text, shell, cwd, mcwd, box, timeout, driver):
         elif reason0 == "done" and rc0:
             rc = max(rc, rc0)
     elif box is not None and _leave(face, box):
-        hint += " -- the run waits: spark do --review %s" % box["id"]
+        hint += hinted(" -- the run waits: sk do --review %s") % box["id"]
     face.end(reason, hint, rc)
     _prune(cfg)
     return rc
@@ -2113,7 +2113,7 @@ def _runs_verb(flags, verbs, words):
     running is refused) and let go at the end."""
     verb = verbs[0]
     if len(verbs) > 1 or len(flags) > 1 or len(words) > 2 or (verb != "--review" and len(words) != 1):
-        say("%s do -- %s takes one run's id: spark do --review lists them" % (MARK, verb))
+        say(hinted("%s do -- %s takes one run's id: sk do --review lists them") % (MARK, verb))
         return 2
     if verb == "--review" and not words:
         return _list_runs()
@@ -2134,7 +2134,7 @@ def _runs_verb(flags, verbs, words):
             if len(words) == 2:
                 say("%s do -- review a path at a terminal" % MARK)
                 return 2
-            say("%s do -- --review asks at a terminal; spark do --accept %s applies without asking"
+            say(hinted("%s do -- --review asks at a terminal; sk do --accept %s applies without asking")
                 % (MARK, box["id"]))
             return 2
         return _settle(face, box, words[1] if len(words) == 2 else None)[0]
@@ -2156,7 +2156,7 @@ def _list_runs():
             except sandbox.SandboxError:
                 what = "?"
         say("%s  %4s  %-11s %s" % (r["id"], _age(r["start"]), what, _goal_words(r)))
-    say("* spark do --review ID shows one; --accept ID applies it, --discard ID drops it")
+    say(hinted("* sk do --review ID shows one; --accept ID applies it, --discard ID drops it"))
     return 0
 
 

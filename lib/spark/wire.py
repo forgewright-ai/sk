@@ -18,7 +18,7 @@ import urllib.error
 import urllib.parse
 import urllib.request
 
-from . import BRAIN_CACHE, EMBER_TOKEN_FILE, IS_MAC, SERVE_URL_FILE, SHARE_TOKEN, SHARE_URL, STATE_DIR, TOKEN_FILE, debug, forge_url, run, state_dir
+from . import BRAIN_CACHE, EMBER_TOKEN_FILE, IS_MAC, SERVE_URL_FILE, SHARE_TOKEN, SHARE_URL, STATE_DIR, TOKEN_FILE, debug, forge_url, hinted, run, state_dir
 from . import bounded, vault
 from . import text as textmod
 from . import tls
@@ -201,7 +201,7 @@ def _metadata(r, timeout):
         raise ValueError("invalid response nesting") from None
 
 
-REDIRECT_REFUSED = "a redirect spark did not follow -- use the server's direct URL on the configured origin"
+REDIRECT_REFUSED = "a redirect sk did not follow -- use the server's direct URL on the configured origin"
 
 
 def _origin(url):
@@ -277,7 +277,7 @@ def loopback_host(host):
         return False
 
 
-FORGE_TLS_HINT = "remote Forge conversations and tokens need HTTPS -- configure HTTPS on the serving machine, then run spark client HTTPS_URL"
+FORGE_TLS_HINT = hinted("remote Forge conversations and tokens need HTTPS -- configure HTTPS on the serving machine, then run sk client HTTPS_URL")
 
 
 def private_forge_transport(url):
@@ -486,9 +486,9 @@ def _auth_hint(cfg, url, forge):
     if forge:
         if not private_forge_transport(url):
             return FORGE_TLS_HINT
-        return "token refused by %s -- spark user login NAME" % url
+        return hinted("token refused by %s -- sk user login NAME") % url
     if plain(cfg) or (cfg.client and same_origin(url, cfg.peer_ai_url)):
-        return "the engine refused the key -- spark client URL --key-file FILE"
+        return hinted("the engine refused the key -- sk client URL --key-file FILE")
     return "token refused by %s -- copy %s from the machine that serves" % (url, cfg.token_file)
 
 
@@ -881,10 +881,10 @@ def _cert_hint(cfg, url):
         # a pin holds whatever the name and the dates say; a root does not
         other = name or dated or (why == tls.NOT_PINNED and not pin)
         rest = " FINGERPRINT" + ("" if other else ", or --ca FILE") + " (%s)" % why
-        whole = "untrusted certificate -- spark client %s --pin" % cfg.peer_ai_url.rstrip("/")
+        whole = hinted("untrusted certificate -- sk client %s --pin") % cfg.peer_ai_url.rstrip("/")
         if len(whole) <= CERT_COLS:
             return whole + rest
-        remedy = "spark client URL --pin"
+        remedy = hinted("sk client URL --pin")
     elif why == tls.NOT_PINNED:
         # a pin outranks SPARK_CA_FILE, so that file would change nothing
         if not pin:
@@ -912,7 +912,7 @@ def no_brain_hint(cfg, look=True):
         return "no answer from SPARK_BASE_URL %s" % cfg.base_url
     if cfg.prefer_url:
         return "no answer from the other machine at %s -- is it up? (%s)" % (
-            cfg.prefer_url, "spark client off serves here instead" if cfg.client else "spark serve on serves here")
+            cfg.prefer_url, hinted("sk client off serves here instead") if cfg.client else hinted("sk serve on serves here"))
     from . import engine
     st = engine.service_state(cfg)
     if st == "loaded":
@@ -921,7 +921,7 @@ def no_brain_hint(cfg, look=True):
             return "no engine awake -- %slaunchctl kickstart -k %s" % ("sudo " if dom == "system" else "", engine.service_target(cfg))
         return "no engine awake -- " + engine.restart_line("serve")
     if st == "disabled":
-        return "no engine awake -- it is off on purpose; spark serve on starts it and keeps it"
+        return hinted("no engine awake -- it is off on purpose; sk serve on starts it and keeps it")
     m = engine.model_file(cfg)
     if not m:
         hint = engine.unavailable_model_hint(cfg)
@@ -929,7 +929,7 @@ def no_brain_hint(cfg, look=True):
             return "no engine awake -- " + hint
         return "no engine awake -- no model in %s (./bootstrap.sh downloads one)" % cfg.models_dir
     gb = os.path.getsize(m) / 2**30
-    return "no engine awake -- spark serve on loads %s (%.1f GB)" % (os.path.basename(m), gb)
+    return hinted("no engine awake -- sk serve on loads %s (%.1f GB)") % (os.path.basename(m), gb)
 
 
 def resolve_brain(cfg, fresh=False):

@@ -402,7 +402,7 @@ def leftovers():
 
 shutil.rmtree(VDIR, ignore_errors=True)
 try:
-    voice.fetch(None, fetch_pins(VOICE_MOUTH=row(GOOD_MOUTH, digest="0" * 64)), out=lambda s: None, again="spark voice on")
+    voice.fetch(None, fetch_pins(VOICE_MOUTH=row(GOOD_MOUTH, digest="0" * 64)), out=lambda s: None, again="sk voice on")
     refused = ""
 except voice.VoiceError as e:
     refused = str(e)
@@ -413,7 +413,7 @@ check("fetch: the part before it landed whole (runtime, its sha file)",
       voice.installed(voice.parts(fetch_pins())[0]), os.listdir(VDIR))
 said = []
 try:
-    voice.fetch(None, fetch_pins(VOICE_MOUTH=row(GOOD_MOUTH, size=5)), out=said.append, again="spark voice on")
+    voice.fetch(None, fetch_pins(VOICE_MOUTH=row(GOOD_MOUTH, size=5)), out=said.append, again="sk voice on")
     refused = ""
 except voice.VoiceError as e:
     refused = str(e)
@@ -422,14 +422,14 @@ check("fetch: a size mismatch is refused before the sha256", "the wrong size" in
 fetched_ok = voice._download
 voice._download = lambda url, dest: False
 try:
-    voice.fetch(None, fetch_pins(), out=lambda s: None, again="spark voice on")
+    voice.fetch(None, fetch_pins(), out=lambda s: None, again="sk voice on")
     failed = ""
 except voice.VoiceError as e:
     failed = str(e)
 voice._download = fetched_ok
 check("fetch: a download that fails or is damaged says what to type",
-      failed == "the download failed -- spark voice on tries again"
-      and refused.startswith("the download is the wrong size (") and refused.endswith(" -- spark voice on tries again"), (failed, refused))
+      failed == "the download failed -- sk voice on tries again"
+      and refused.startswith("the download is the wrong size (") and refused.endswith(" -- sk voice on tries again"), (failed, refused))
 check("fetch: a bad voice download never shows completion",
       said and not any(line.endswith("done, 0 s left") for line in said), said)
 
@@ -441,7 +441,7 @@ renewed_mouth = [x for x in voice.parts(renewed) if x["name"] == "mouth"][0]
 KEPT = os.path.join(ROOT, "kept-voice")
 shutil.copytree(VDIR, KEPT, symlinks=True)
 shutil.rmtree(VDIR, ignore_errors=True)
-got = voice.fetch(None, renewed, out=lambda s: None, again="spark voice on")
+got = voice.fetch(None, renewed, out=lambda s: None, again="sk voice on")
 took = "mouth" in got and voice.installed(renewed_mouth) and not leftovers()
 shutil.rmtree(os.path.join(VDIR, "mouth"))
 os.remove(os.path.join(VDIR, "mouth.sha"))
@@ -452,7 +452,7 @@ for off in (whole + b"\0", whole[:-1] + bytes([whole[-1] ^ 1])):
     with open(RENEWED, "wb") as f:
         f.write(off)
     try:
-        voice.fetch(None, renewed, out=lambda s: None, again="spark voice on")
+        voice.fetch(None, renewed, out=lambda s: None, again="sk voice on")
         whys.append("")
     except voice.VoiceError as e:
         whys.append(str(e))
@@ -470,7 +470,7 @@ for label, members in (
         ("an absolute link", [("kokoro/model.int8.onnx", "file", b"m"), ("kokoro/etc", "sym", "/etc")])):
     bad = tarball("evil.tar.bz2", members)
     try:
-        voice.fetch(None, fetch_pins(VOICE_MOUTH=row(bad)), out=lambda s: None, again="spark voice on")
+        voice.fetch(None, fetch_pins(VOICE_MOUTH=row(bad)), out=lambda s: None, again="sk voice on")
         refused = ""
     except voice.VoiceError as e:
         refused = str(e)
@@ -575,7 +575,7 @@ shutil.rmtree(TARX, ignore_errors=True)
 
 fetched[:] = []
 said = []
-got = voice.fetch(None, fetch_pins(), out=said.append, again="spark voice on")
+got = voice.fetch(None, fetch_pins(), out=said.append, again="sk voice on")
 check("fetch: the missing parts come, each said with its size; the one there is not fetched again",
       got == ["mouth", "ears", "vad"] and fetched == ["mouth.tar.bz2", "ears.tar.bz2", "silero_vad.onnx"]
       and [line for line in said if line.startswith("* downloading voice")] ==
@@ -589,15 +589,15 @@ check("fetch: the top directory is stripped, executables kept, links inside kept
       and os.readlink(os.path.join(VDIR, "runtime", "lib", "libx.so")) == "libx.so.1"
       and os.path.isfile(os.path.join(VDIR, "vad", "silero_vad.onnx")), os.listdir(VDIR))
 check("fetch: nothing missing after, nothing left over, a second fetch does nothing",
-      voice.missing(fetch_pins()) == [] and not leftovers() and voice.fetch(None, fetch_pins(), again="spark voice on") == [], leftovers())
+      voice.missing(fetch_pins()) == [] and not leftovers() and voice.fetch(None, fetch_pins(), again="sk voice on") == [], leftovers())
 # a machine that has v1.70's mouth (the int8 export): its sha file is
 # not the new pin's, so the mouth is missing, fetched again, the old gone
-voice.fetch(None, fetch_pins(VOICE_MOUTH=row(OLD_MOUTH)), out=lambda s: None, again="spark voice on")
+voice.fetch(None, fetch_pins(VOICE_MOUTH=row(OLD_MOUTH)), out=lambda s: None, again="sk voice on")
 had_int8 = os.path.isfile(os.path.join(VDIR, "mouth", "model.int8.onnx"))
 was = voice._mouth_model(os.path.join(VDIR, "mouth"))
 gone = [p["name"] for p in voice.missing(fetch_pins())]
 fetched[:] = []
-voice.fetch(None, fetch_pins(), out=lambda s: None, again="spark voice on")
+voice.fetch(None, fetch_pins(), out=lambda s: None, again="sk voice on")
 check("fetch: v1.70's int8 mouth is not the pin; fetched again, the old model gone, nothing left over",
       had_int8 and was == "model.int8.onnx" and gone == ["mouth"] and fetched == ["mouth.tar.bz2"]
       and sorted(os.listdir(os.path.join(VDIR, "mouth"))) == ["model.onnx", "voices.bin"] and not leftovers()
@@ -608,7 +608,7 @@ earlier = fetch_pins(VOICE_MOUTH=row(OLD_MOUTH), VOICE_MOUTH_KEEPS=row(GOOD_MOUT
 stranger = fetch_pins(VOICE_MOUTH=row(OLD_MOUTH), VOICE_MOUTH_KEEPS="0" * 64)
 fetched[:] = []
 check("fetch: an installed mouth voice.env still keeps stays, nothing downloaded",
-      voice.fetch(None, earlier, out=lambda s: None, again="spark voice on") == [] and not fetched
+      voice.fetch(None, earlier, out=lambda s: None, again="sk voice on") == [] and not fetched
       and [p["name"] for p in voice.missing(stranger)] == ["mouth"], fetched)
 notes = []
 voice.terms([p for p in voice.parts(earlier) if p["name"] == "runtime"], notes.append)
@@ -623,25 +623,25 @@ for gone in ([{"name": "mouth", "size": 5000000}], []):
     with mock.patch.object(voice, "missing", return_value=gone), mock.patch.object(voice, "player", return_value=["p"]), \
             mock.patch.object(setup, "door"), contextlib.redirect_stdout(io.StringIO()) as printed:
         setup._closing()
-    ends.append("spark voice clear           read aloud; downloads the voice (5 MB)" in printed.getvalue())
+    ends.append("sk voice clear           read aloud; downloads the voice (5 MB)" in printed.getvalue())
 check("setup ends with how to add the voice, unless it is here", ends == [True, False], ends)
 asked = []
 # autospec: a call the real function would refuse is refused here too
 with mock.patch.object(voice, "_fetch_said", autospec=True, side_effect=lambda c, **k: asked.append(voice.mode(c)) or True):
     update._voice_pins(Cfg(SPARK_VOICE="off"))
     update._voice_pins(Cfg(SPARK_VOICE="clear"))
-check("spark update: the voice on or clear fetches a part whose pin changed (said first); off, nothing",
+check("sk update: the voice on or clear fetches a part whose pin changed (said first); off, nothing",
       asked == ["clear"], asked)
 # the real one, nothing stood in for but the download: _voice_pins drops
 # every exception, so only what is tried and printed proves the call
-for sets, beside, again in (("clear", False, "spark voice clear"), ("clear", True, "spark voice clear --anyway"),
-                            ("on", False, "spark voice on")):
+for sets, beside, again in (("clear", False, "sk voice clear"), ("clear", True, "sk voice clear --anyway"),
+                            ("on", False, "sk voice on")):
     voice._flag(beside)
     tried, printed = [], io.StringIO()
     with mock.patch.object(voice, "_download", side_effect=lambda url, dest: tried.append(url)), contextlib.redirect_stdout(printed):
         update._voice_pins(Cfg(SPARK_VOICE=sets))
     voice._flag(False)
-    check("spark update: a changed voice part that does not download is tried and said, naming %s" % again,
+    check("sk update: a changed voice part that does not download is tried and said, naming %s" % again,
           len(tried) == 1 and "the download failed -- %s tries again\n" % again in printed.getvalue(), (tried, printed.getvalue()))
 
 # ------------------------------------------------------------ 3. speaking
@@ -650,13 +650,13 @@ for sets, beside, again in (("clear", False, "spark voice clear"), ("clear", Tru
 # readable by any local user)
 stub_engine()
 cfg = Cfg(SPARK_VOICE_RATE="125")
-w = voice.speak(cfg, "This is how spark reads aloud.", "clear")
+w = voice.speak(cfg, "This is how sk reads aloud.", "clear")
 said = engine_said()
 check("speak clear: a wav 0600 in a private 0700 dir",
       os.path.isfile(w) and stat.S_IMODE(os.stat(w).st_mode) == 0o600
       and stat.S_IMODE(os.stat(os.path.dirname(w)).st_mode) == 0o700, w)
 check("speak clear: the engine in this process -- af_heart, en-us, the rate as the speed, the text whole",
-      said == {"text": "This is how spark reads aloud.", "sid": 3, "speed": 1.25, "lang": "en-us"}, said)
+      said == {"text": "This is how sk reads aloud.", "sid": 3, "speed": 1.25, "lang": "en-us"}, said)
 check("speak: the speaking tool is never started (no text on any argv)", tool_calls() == [], tool_calls())
 d = os.path.dirname(w)
 voice.cleanup(w)
@@ -678,7 +678,7 @@ try:
 except voice.VoiceError as e:
     refused = str(e)
 check("speak with an engine that does not load: refused in one line naming the remedy, no tool started",
-      refused == voice.no_engine("clear") and refused.startswith("the voice engine does not load -- spark voice ")
+      refused == voice.no_engine("clear") and refused.startswith("the voice engine does not load -- sk voice ")
       and tool_calls() == [], (refused, tool_calls()))
 fake.install()
 voice.cleanup(voice.speak(cfg, "-rf is a flag\x1b[31m", "clear"))
@@ -705,7 +705,7 @@ try:
     refused = ""
 except voice.VoiceError as e:
     refused = str(e)
-check("speak on with no voice kept: refused, naming spark awaken", "spark awaken" in refused, refused)
+check("speak on with no voice kept: refused, naming sk awaken", "sk awaken" in refused, refused)
 
 # ------------------------------------------------- 4. no effect over it
 check("the voice: no chain, no character, no family (chain, character, CHAINS, RECIPES are gone)",
@@ -742,7 +742,7 @@ check("recipe: written 0600 as two KEY=value lines, read back the same",
 OLD = "FAMILY=choir\nSID=9\nSID_PT=42\nDEPTH=3.2\nRATE=0.31\nRING=41\nWET=0.5\n"
 with open(voice.RECIPE_FILE, "w") as f:
     f.write(OLD)
-check("recipe: an older spark's file (a family and its numbers) reads as its two speakers, not rewritten",
+check("recipe: an older sk's file (a family and its numbers) reads as its two speakers, not rewritten",
       voice.read_recipe() == {"SID": "9", "SID_PT": "42"} and open(voice.RECIPE_FILE).read() == OLD,
       voice.read_recipe())
 with open(voice.RECIPE_FILE, "w") as f:
@@ -970,7 +970,7 @@ def senv():
 stub_engine()
 rc, out = spark("voice", "-h")
 check("spark voice -h: signed, within 80 columns",
-      rc == 0 and out.startswith("spark voice -- ") and max(len(l) for l in out.splitlines()) <= 80, out)
+      rc == 0 and out.startswith("sk voice -- ") and max(len(l) for l in out.splitlines()) <= 80, out)
 rc, out = spark("voice")
 check("spark voice: the state, off; nothing written",
       rc == 0 and out.startswith("voice   off ") and "\nengine  downloaded" in out and "\nplayer  " in out
@@ -982,7 +982,7 @@ check("spark voice clear: SPARK_VOICE=clear", rc == 0 and "SPARK_VOICE=clear\n" 
 rc, out = spark("voice", "rate", "150")
 check("spark voice rate 150: kept", rc == 0 and "SPARK_VOICE_RATE=150\n" in senv(), out)
 rc, out = spark("voice", "rate", "20")
-check("spark voice rate 20: refused, exit 2", rc == 2 and out.startswith("spark voice -- ") and "50" in out, out)
+check("spark voice rate 20: refused, exit 2", rc == 2 and out.startswith("sk voice -- ") and "50" in out, out)
 rc, out = spark("voice", "test")
 check("spark voice test under SPARK_NO_APPLY: the line said, nothing played",
       rc == 0 and out.startswith("* ") and not os.path.exists(os.path.join(LOG, "player-test")), out)
@@ -992,7 +992,7 @@ rc, out = spark("voice", "test")
 check("spark voice test while off: says so, exit 1", rc == 1 and "off" in out, out)
 rc, out = spark("voice", "on")
 check("spark voice on, unawakened: refused, naming spark awaken and clear",
-      rc == 1 and "spark awaken" in out and "spark voice clear" in out and "SPARK_VOICE=on" not in senv(), out)
+      rc == 1 and "sk awaken" in out and "sk voice clear" in out and "SPARK_VOICE=on" not in senv(), out)
 stub("defaults", "#!/bin/sh\necho 1\n")
 os.makedirs(os.path.join(proc, "4545"))
 with open(os.path.join(proc, "4545", "comm"), "w") as f:
@@ -1001,7 +1001,7 @@ rc, out = spark("voice", "clear")
 check("spark voice clear beside a screen reader: stays off, says why, exit 1",
       rc == 1 and ("VoiceOver" in out or "Orca" in out) and "--anyway" in out and "SPARK_VOICE=off\n" in senv(), out)
 rc, out = spark("voice", "clear", "--anyway")
-check("spark voice clear --anyway: on, the choice kept",
+check("sk voice clear --anyway: on, the choice kept",
       rc == 0 and "SPARK_VOICE=clear\n" in senv() and os.path.exists(voice.ANYWAY_FILE), out)
 rc, out = spark("voice")
 check("spark voice: the screen reader and the --anyway named", rc == 0 and "\nreader  " in out and "--anyway" in out, out)
@@ -1011,12 +1011,12 @@ rc, out = spark("voice", "off", "--remove")
 check("spark voice off --remove under SPARK_NO_APPLY: says what would be freed, keeps it; the --anyway choice goes",
       rc == 0 and "MB would be freed" in out and os.path.isdir(VDIR) and not os.path.exists(voice.ANYWAY_FILE), out)
 rc, out = spark("voice", "loud")
-check("spark voice loud: one signed line, exit 2", rc == 2 and out.startswith("spark voice -- no word loud"), out)
+check("spark voice loud: one signed line, exit 2", rc == 2 and out.startswith("sk voice -- no word loud"), out)
 for bad in (["on", "please"], ["test", "it", "now"], ["listen", "--bufer"], ["stop", "x"], ["status", "now"],
             ["--loud"], ["of", "reason", "--x"], ["rate", "1", "2"]):
     rc, out = spark("voice", *bad, extra={"SPARK_BASE_URL": "http://127.0.0.1:9", "SPARK_API_KEY": "t"})
     check("spark voice %s: one signed line, exit 2 -- never a question for the model" % " ".join(bad),
-          rc == 2 and out.startswith("spark voice -- no word ") and out.count("\n") == 1, out[-300:])
+          rc == 2 and out.startswith("sk voice -- no word ") and out.count("\n") == 1, out[-300:])
 
 
 # --------------------------------------------------- 13. the check row
@@ -1029,7 +1029,7 @@ class Ctx:
 from spark import check as checkmod  # noqa: E402
 os.environ["SPARK_VOICE"] = "off"
 r = checkmod.row_voice(Ctx())
-check("check voice, off: na, the remedy spark voice clear", r.status == "na" and r.remedy.startswith("spark voice clear"),
+check("check voice, off: na, the remedy sk voice clear", r.status == "na" and r.remedy.startswith("sk voice clear"),
       (r.status, r.value, r.remedy))
 os.environ["SPARK_VOICE"] = "clear"
 r = checkmod.row_voice(Ctx())
@@ -1038,13 +1038,13 @@ check("check voice, clear, the engine its pins', a player: ok", r.status == "ok"
 with open(os.path.join(VDIR, "ears.sha"), "w") as f:
     f.write("0" * 64 + "\n")
 r = checkmod.row_voice(Ctx())
-check("check voice, a part not its pin: warn, naming it, the remedy spark voice clear",
-      r.status == "warn" and "ears" in r.value and r.remedy == "spark voice clear", (r.status, r.value, r.remedy))
+check("check voice, a part not its pin: warn, naming it, the remedy sk voice clear",
+      r.status == "warn" and "ears" in r.value and r.remedy == "sk voice clear", (r.status, r.value, r.remedy))
 stub_engine()
 os.environ["SPARK_VOICE"] = "on"
 r = checkmod.row_voice(Ctx())
-check("check voice, on with no voice kept: warn, the remedy spark awaken",
-      r.status == "warn" and r.remedy == "spark awaken", (r.status, r.value))
+check("check voice, on with no voice kept: warn, the remedy sk awaken",
+      r.status == "warn" and r.remedy == "sk awaken", (r.status, r.value))
 voice.write_recipe(voice.mint("plain", "box"))
 r = checkmod.row_voice(Ctx())
 check("check voice, on with its voice: ok", r.status == "ok", (r.status, r.value))
@@ -1102,7 +1102,7 @@ with open(spark_env, "w") as f:
 rc, out = awaken("plain\nkeep\n")
 check("awaken with the clear voice on: the voice kept is written, SPARK_VOICE stays clear, said in one line",
       rc == 0 and voice.read_recipe() and "SPARK_VOICE=clear\n" in senv() and "SPARK_VOICE=on" not in senv()
-      and "* the clear voice stays on -- spark voice on uses this one" in out, out[-600:])
+      and "* the clear voice stays on -- sk voice on uses this one" in out, out[-600:])
 os.remove(voice.RECIPE_FILE)
 os.remove(spark_env)
 rc, out = awaken("plain\n\n")
@@ -1122,9 +1122,9 @@ GUIDED = ("awaken", "--answer", "temperament=plain", "--answer", "pace=off", "--
 for how, body, why in (("fails", "exit 22\n", "failed"),
                        ("is damaged", 'while [ "$1" != -o ]; do shift; done\necho junk > "$2"\n', "is the wrong size (")):
     stub("curl", "#!/bin/sh\n" + body)
-    for args, again in ((("voice", "clear"), "spark voice clear"),
-                        (("voice", "clear", "--anyway"), "spark voice clear --anyway"),
-                        (("voice", "on"), "spark voice on"), (GUIDED, "spark awaken")):
+    for args, again in ((("voice", "clear"), "sk voice clear"),
+                        (("voice", "clear", "--anyway"), "sk voice clear --anyway"),
+                        (("voice", "on"), "sk voice on"), (GUIDED, "sk awaken")):
         env = dict(os.environ, SPARK_BASE_URL="http://127.0.0.1:9", SPARK_API_KEY="t", SPARK_TIMEOUT="3", **FAKE_ENV)
         env.pop("SPARK_NO_APPLY", None)
         p = subprocess.run([PY, SPARK] + list(args), capture_output=True, text=True, env=env, timeout=120)
@@ -1133,8 +1133,8 @@ for how, body, why in (("fails", "exit 22\n", "failed"),
               p.returncode == 1 and line.endswith(" -- %s tries again" % again)
               and p.stdout.count("* voice licences: ") == 1, p.stdout[-600:] + p.stderr[-300:])
     rc, out = awaken("plain\nyes\n")
-    check("awaken's voice offer: a download that %s names spark voice on" % how,
-          rc == 0 and "the voice did not download: the download " + why in out and " -- spark voice on tries again\n" in out, out[-600:])
+    check("awaken's voice offer: a download that %s names sk voice on" % how,
+          rc == 0 and "the voice did not download: the download " + why in out and " -- sk voice on tries again\n" in out, out[-600:])
 os.remove(os.path.join(STUBS, "curl"))
 if os.path.exists(voice.RECIPE_FILE):
     os.remove(voice.RECIPE_FILE)
@@ -1173,7 +1173,7 @@ check("line_words: an answer as it is; an error its reason; a paste's danger its
       voice.line_words(["answer", "Forty-two"]) == "Forty-two."
       and voice.line_words(["error", "no engine is awake"]) == "no engine is awake."
       and voice.line_words(["danger", "deletes the home"]) == "warning: deletes the home."
-      and voice.line_words([]) == "" and voice.line_words(["spark line -- usage"]) == "")
+      and voice.line_words([]) == "" and voice.line_words(["sk line -- usage"]) == "")
 block = "cat > script.py <<'EOF'\nprint(1)\nprint(2)\nprint(3)\nEOF"
 HEAD = "cat, into, script.py, from from quote EOF quote"
 check("block_words: every line outside a here-document's body said; the body by its file and its lines",
@@ -1248,7 +1248,7 @@ rc, out = spark("voice", "stop")
 check("spark voice stop: nothing playing, nothing said, exit 0", rc == 0 and out == "", repr(out))
 rc, out = spark("voice", "-h")
 check("spark voice -h: listen and stop named, within 80 columns",
-      "spark voice listen" in out and "spark voice stop" in out and max(len(l) for l in out.splitlines()) <= 80, out)
+      "sk voice listen" in out and "sk voice stop" in out and max(len(l) for l in out.splitlines()) <= 80, out)
 for k in ("SPARK_VOICE", "SPARK_VOICE_STUB", "SPARK_VOICE_STUB_HEARD"):
     os.environ.pop(k, None)
 

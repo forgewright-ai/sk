@@ -1,6 +1,6 @@
-# Contributing to spark
+# Contributing to sk
 
-spark is a local AI at the shell prompt, for Linux and macOS. This file
+sk is a local AI at the shell prompt, for Linux and macOS. This file
 is the short path to a change that lands.
 
 The principles every forgewright-ai repository shares are one page:
@@ -172,7 +172,7 @@ the live store reader. Apply a harness correction to both sides of a
 comparison; do not claim an accuracy gain from a fixture repair alone.
 
 The use-case audition keeps its two halves apart too. Its replay in the
-gate is a fixture: real replies, recorded once, judge spark's code with
+gate is a fixture: real replies, recorded once, judge sk's code with
 no model. Every indexed case with stable inputs must run and use a
 recorded reply, with at least 45 such cases. A missing recording or a
 runtime skip cannot count. Document-dependent cases are informational
@@ -195,7 +195,7 @@ to paint a browser or prompt-line response.
 
 `main` is development. A git tag signed by a release key, a line in
 `allowed-signers`, is a release. A user's clone follows the newest
-release tag, and a developer clone follows `main`. `spark update` moves
+release tag, and a developer clone follows `main`. `sk update` moves
 either one forward and converges the machine. A tag no release key
 signed moves nothing.
 
@@ -211,13 +211,13 @@ does. `docs/REFERENCE.md`, "Patches", has the whole of it.
 1. A model row. One row per pull request, in `models.env`: the 5
    fields, with the size and sha256 from Hugging Face's file metadata,
    its `_LICENSE` and an optional `_NOTE`. `_TESTED="line"` needs the
-   line proof: `spark line` answers it with valid JSON. A proof for a
+   line proof: `sk line` answers it with valid JSON. A proof for a
    row that is already there is a pull request too.
 2. A credits correction. A wrong version, a missing license, a name
    that changed: `CREDITS.md` is a pull request away from being right.
 3. A doc fix. A stale count, a broken cross-reference, a sentence that
    no longer matches the code. What a new user reads stays minimal and
-   step by step, with two nouns, spark and spark apps, and
+   step by step, with two nouns, sk and sk apps, and
    `tests/docs_test.py` says which words are out. The project site,
    spark.forgewright.ai, is these docs rendered at the newest release
    tag, so a fix here reaches it with the next one. A fix in `docs/`
@@ -226,17 +226,17 @@ does. `docs/REFERENCE.md`, "Patches", has the whole of it.
 ## Code changes
 
 Follow `docs/REFERENCE.md`, "The landing rule". A feature is not done
-until it is in `spark help`, a `spark <verb>`, a `spark check` row when
+until it is in `sk help`, an `sk <verb>`, an `sk check` row when
 it is a promise, and every doc. CI runs the full gate on your pull
 request.
 
 Commit messages: a lowercase title line, and a body that says why, not
 only what. Trailers are optional.
 
-A spark app is an editor or another tool that becomes smart as a
-client of one spark verb: `spark edit`, `spark line` or the page's API.
+An sk app is an editor or another tool that becomes smart as a
+client of one sk verb: `sk edit`, `sk line` or the page's API.
 It lives in a repository of its own, and spark-micro is the shape.
-spark itself ships no app, no app package and no app check row. A pull
+sk itself ships no app, no app package and no app check row. A pull
 request adding one is turned into a pointer to the app's own
 repository.
 
@@ -251,8 +251,8 @@ machine name or a project name to the tree regardless.
 ## Report a bug
 
 Open an issue: https://github.com/forgewright-ai/sk/issues/new/choose.
-The form asks for `spark ver`, your OS, the steps to reproduce, what
-you saw and what you expected. Steps are required. `spark check
+The form asks for `sk ver`, your OS, the steps to reproduce, what
+you saw and what you expected. Steps are required. `sk check
 --report` is welcome too. It is statuses only, with no value, no path
 and no name, and it runs your privacy word list over itself before
 printing.
@@ -261,7 +261,7 @@ We follow your steps in a fresh install, set one severity label and
 answer on the issue. A new report carries `triage` until then. Every
 reported bug gets fixed, whatever its severity:
 
-- `S1`: spark is unusable for every user of a family. The install or
+- `S1`: sk is unusable for every user of a family. The install or
   the update fails, the prompt line or the chat is dead, data is lost,
   or something private leaks.
 - `S2`: a documented behaviour does not work on a family or OS, with
@@ -274,7 +274,7 @@ Two more labels say when a report is not ready to fix:
 
 - `needs-steps`: the steps could not be followed, and the comment says
   what is missing.
-- `not-a-bug`: the comment says what spark promises instead.
+- `not-a-bug`: the comment says what sk promises instead.
 
 A fixed issue closes when the fix lands on `main`, and a comment names
 the release that carries it.

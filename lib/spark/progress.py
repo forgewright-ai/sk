@@ -9,7 +9,7 @@ import stat
 import threading
 import time
 
-from . import config, say
+from . import config, hinted, say
 
 # Release asset sizes in bytes, keyed by the flavours in engine.FLAVOURS.
 # The suite requires a new set when the engine pin moves.
@@ -116,16 +116,16 @@ def planned(cfg, plan, tmp):
         fields = line.split()
         if fields[:4] == ["would", "engine", "install", "llama.cpp"]:
             if len(fields) < 6 or fields[4] != RELEASE or fields[5] not in ENGINE_BYTES:
-                raise ValueError("unknown engine size -- spark check engine")
+                raise ValueError(hinted("unknown engine size -- sk check engine"))
             result.append(Download("engine", ENGINE_BYTES[fields[5]], lambda: _engine_size(tmp)))
         elif len(fields) >= 4 and fields[0] == "would" and fields[1] in ("model", "ember") and fields[2] == "download":
             row = models.get(fields[3])
             if (not row or not re.fullmatch(r"[a-z0-9][a-z0-9.-]{0,127}", row[0])
                     or os.path.basename(row[1]) != row[1] or row[1] in ("", ".", "..") or not 0 < row[3] < 2**63):
-                raise ValueError("invalid model download -- spark check models")
+                raise ValueError(hinted("invalid model download -- sk check models"))
             partial = os.path.join(cfg.models_dir, row[1] + ".part")
             if os.path.islink(partial):
-                raise ValueError("the partial model is a link -- spark check models")
+                raise ValueError(hinted("the partial model is a link -- sk check models"))
             if partial not in seen:
                 seen.add(partial)
                 result.append(Download(row[0], row[3], lambda path=partial: size(path)))

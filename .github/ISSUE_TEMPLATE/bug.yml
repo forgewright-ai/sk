@@ -1,12 +1,12 @@
 name: Bug report
-description: Something on your machine does not match what spark promises
+description: Something on your machine does not match what sk promises
 labels: [bug, triage]
 body:
   - type: markdown
     attributes:
       value: |
         GitHub issues are public. Share the version, OS and steps using
-        made-up names and paths. Prefer `spark check --report` for status.
+        made-up names and paths. Prefer `sk check --report` for status.
         Review any other output before posting it. Remove private prompts,
         account names, paths, addresses and tokens. Never post a login QR
         screenshot.
@@ -16,9 +16,9 @@ body:
   - type: input
     id: version
     attributes:
-      label: spark ver
-      description: The first line `spark ver` prints
-      placeholder: spark 1.88
+      label: sk ver
+      description: The first line `sk ver` prints
+      placeholder: sk 1.88
     validations:
       required: true
   - type: dropdown
@@ -67,6 +67,6 @@ body:
   - type: textarea
     id: report
     attributes:
-      label: spark check --report
-      description: Statuses only, no names, no paths. Safe to paste. `spark check --porcelain` adds values, if you are comfortable sharing them.
+      label: sk check --report
+      description: Statuses only, no names, no paths. Safe to paste. `sk check --porcelain` adds values, if you are comfortable sharing them.
       render: text

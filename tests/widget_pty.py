@@ -88,7 +88,7 @@ fi
 if [ "$1" = voice ]; then
     printf '%s\n' "$*" >> "${STUB_VOICE:-/dev/null}"
     if [ "$2" = listen ]; then
-        [ -n "${STUB_NOVOICE:-}" ] && { echo "spark voice -- the voice is off" >&2; exit 2; }
+        [ -n "${STUB_NOVOICE:-}" ] && { echo "sk voice -- the voice is off" >&2; exit 2; }
         [ -n "${STUB_HEARD:-}" ] || exit 1
         printf '%s\n' "$STUB_HEARD"
     fi
@@ -382,7 +382,7 @@ def living(shell, widget, tmp, env, ok):
     for n in (3, 1, 2):
         since = sh.mark()
         sh.send("\x1bk")
-        ok(sh.expect("\x1b7\x1b[%dA\r\x1b[2K* spark writes here -- Esc k moves it\x1b8" % n),
+        ok(sh.expect("\x1b7\x1b[%dA\r\x1b[2K* sk writes here -- Esc k moves it\x1b8" % n),
            "Esc k: the test line moves to height %d" % n, since()[-300:])
         sh.settle()
     ok(lines(hlog) == ["3", "1", "2"], "Esc k: spark height ran with 3, 1, 2", lines(hlog))
@@ -905,7 +905,7 @@ def alert_row(shell, widget, tmp, env, ok):
     finally:
         sh.close()
 
-    down = "serve: nothing answers on 127.0.0.1:8080 -- spark serve on"
+    down = "serve: nothing answers on 127.0.0.1:8080 -- sk serve on"
     put(alert, alert_line(-10, "*", "forge", "forge: ok again, after 3 min") + alert_line(0, "!", "serve", down))
     sh, seen = start("\\n" + prompt)
     try:
@@ -943,12 +943,12 @@ def alert_row(shell, widget, tmp, env, ok):
 
         # spark off: silent, nothing marked seen; after spark on it shows
         open(off, "w").close()
-        put(alert, alert_line(40, "!", "serve", "serve: down again -- spark serve on"))
+        put(alert, alert_line(40, "!", "serve", "serve: down again -- sk serve on"))
         seen = enter(sh) + enter(sh)
         ok("down again" not in seen, "alert: spark off is silent", seen[-300:])
         os.remove(off)
         seen = enter(sh)
-        ok(said(seen, "! serve: down again -- spark serve on"), "alert: after spark on the standing line shows",
+        ok(said(seen, "! serve: down again -- sk serve on"), "alert: after spark on the standing line shows",
            seen[-300:])
         seen = enter(sh)
         ok("down again" not in seen, "alert: once", seen[-300:])
@@ -1032,10 +1032,10 @@ def alert_row(shell, widget, tmp, env, ok):
     # -- and no heal; then the heal, pleased; then a paste's answer
     put(look, LOOK_AWAKE.replace("COLOUR=on", "COLOUR=off"))
     put(alert, alert_line(100, "*", "git", "git: ok again, after 2 min", mood="alarmed")
-        + alert_line(101, "!", "serve", "serve: still down -- spark serve on", mood="pleased"))
+        + alert_line(101, "!", "serve", "serve: still down -- sk serve on", mood="pleased"))
     sh, seen = start("\\nINFO-LINE\\n" + prompt, {"SPARK_HEIGHT": "2"})
     try:
-        ok(said(seen, "! (O.O) serve: still down -- spark serve on", 2, "INFO-LINE") and "ok again" not in seen,
+        ok(said(seen, "! (O.O) serve: still down -- sk serve on", 2, "INFO-LINE") and "ok again" not in seen,
            "alert, awake: the alarmed face after the mark, two rows up; a new pane says no heal", seen[-300:])
         ok("(o.o)" not in seen and "(^.^)" not in seen,
            "alert, awake: the note keeps the row -- no resting face over it, and no face the file named", seen[-300:])
@@ -1370,7 +1370,7 @@ def moved_keys(shell, widget, tmp, env, ok):
                 n = [l.strip() for l in out.splitlines() if l.strip().isdigit()]
                 free = n[-3:] == ["0", "0", "1"]
             else:
-                free = ('"^[k" undefined-key' in out and '"^[x" spark-hush' in out and '"^C" spark' not in out)
+                free = ('"^[k" undefined-key' in out and '"^[x" spark-hush' in out and '"^C" sk' not in out)
             ok(free and not lines(hlog), "a key set to none is not bound; a value spark cannot take (Ctrl-c) keeps "
                "the default key and binds no other", out[-300:])
             rec = lines(record)
@@ -1436,8 +1436,8 @@ def keys_off(shell, widget, tmp, env, ok):
             n = [l.strip() for l in out.splitlines() if l.strip().isdigit()]
             free = n[-1:] == ["0"] and "keyseq-timeout 1000" not in out
         else:
-            free = ('"^[s" spell-word' in out and '"^[r" spark' not in out and '"^[k" spark' not in out
-                    and '"^[v" spark' not in out and '"^[x" execute-named-cmd' in out and '"^G" spark' not in out
+            free = ('"^[s" spell-word' in out and '"^[r" sk' not in out and '"^[k" sk' not in out
+                    and '"^[v" sk' not in out and '"^[x" execute-named-cmd' in out and '"^G" sk' not in out
                     and "KT-40-" in out)
         ok(free, "KEYS=off: none of the five keys is spark's (a moved one neither), and the Esc wait is the shell's own",
            out[-400:])
@@ -1598,7 +1598,7 @@ def pager_main():
     marker. Then again with an absent $PAGER: plain output, no error."""
     repo = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
     spark = os.path.join(repo, "bin", "spark")
-    first = "spark -- your own AI: local model by default; no account or telemetry"
+    first = "sk -- your own AI: local model by default; no account or telemetry"
     fails = 0
 
     def ok(cond, what, extra=""):
@@ -1824,7 +1824,7 @@ def session_main(shell, widget):
         time.sleep(0.5)
         sh.read(0.5)
         ok("EXECUTED-MARK" not in since().replace("echo EXECUTED-MARK", ""), "command NOT executed on the first Enter", since())
-        ok(asked() == 1, "spark line was asked once")
+        ok(asked() == 1, "sk line was asked once")
         since = sh.mark()
         sh.send("\r")
         ok(sh.expect("EXECUTED-MARK\r\n") or sh.expect("EXECUTED-MARK\n"), "second Enter runs the landed command", since())
@@ -2166,7 +2166,7 @@ def session_main(shell, widget):
         sh.expect(prompt)
         since = sh.mark()
         sh.send("\x1bs")
-        ok(sh.expect("spark memory add"), "Esc s after the fix offers to keep it", since())
+        ok(sh.expect("sk memory add"), "Esc s after the fix offers to keep it", since())
         ok(sh.expect("failed until: mkdir fixed-dir"), "the fact records what the user did", since())
         sh.send("\x15")
         time.sleep(0.2)
@@ -2397,7 +2397,7 @@ def session_main(shell, widget):
         sh.settle()
         since = sh.mark()
         sh.send("\x1bv")
-        ok(sh.expect("Esc v needs the voice -- spark voice on"), "Esc v, no voice: says how to turn it on",
+        ok(sh.expect("Esc v needs the voice -- sk voice on"), "Esc v, no voice: says how to turn it on",
            since())
         sh.send("unset STUB_NOVOICE; export STUB_HEARD='list the big files'\r")
         sh.expect(prompt)

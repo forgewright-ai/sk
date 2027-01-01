@@ -14,7 +14,7 @@ import re
 import sys
 import time
 
-from . import MARK, config, die, forge, ledger, persona, say, session, wire
+from . import MARK, config, die, forge, ledger, hinted, persona, say, session, wire
 from . import text as textmod
 
 # what the editor sends at most
@@ -26,12 +26,12 @@ EDIT_TIMEOUT = 180                      # a big selection takes a while to read
 EDIT_WATCH_POLL = 3                     # --watch: seconds between looks at the file
 EDIT_WATCH_IDLE = 90                    # --watch: a pause this long earns a whole-draft review
 
-EDIT_USAGE = """spark edit -- write and review text with spark (text on stdin)
+EDIT_USAGE = hinted("""sk edit -- write and review text with sk (text on stdin)
 
-  spark edit <words>          rewrite the text as the words ask
-  spark edit ? [words]        ask about the text; ? alone reviews it
-  spark edit --at N           what comes next at byte N (a completion)
-  spark edit --watch FILE     comments on a draft as you save it
+  sk edit <words>             rewrite the text as the words ask
+  sk edit ? [words]           ask about the text; ? alone reviews it
+  sk edit --at N              what comes next at byte N (a completion)
+  sk edit --watch FILE        comments on a draft as you save it
   --type FT                   the kind of file (markdown, python)
   --name NAME                 the file's name (never its path)
   --about TEXT                what the text is ("a novel chapter")
@@ -47,8 +47,8 @@ EDIT_USAGE = """spark edit -- write and review text with spark (text on stdin)
   Offsets must fall between UTF-8 characters. A selection rides each turn.
   Prints plain text. Exit 1 when there is no text or no model answers.
   Editors: github.com/forgewright-ai/spark-<app> (micro, neovim, vim,
-  helix, nano). From a pipe: spark edit fix grammar < draft.md
-"""
+  helix, nano). From a pipe: sk edit fix grammar < draft.md
+""")
 
 
 def _edit_args(args):

@@ -60,7 +60,7 @@ import subprocess
 import tempfile
 import time
 
-from . import CONFIG_DIR, HOME, OS, STATE_DIR, state_dir
+from . import CONFIG_DIR, HOME, OS, STATE_DIR, hinted, state_dir
 from . import vault
 
 RUNS_DIR = os.path.join(STATE_DIR, "runs")
@@ -228,10 +228,10 @@ LOST_WALK = 2000            # a deleted directory's files weighed for a rename a
 STATES = ("running", "waiting", "applied", "discarded")
 
 NEEDS_PROJECT = "the sandbox needs a project directory, not ~ or /"
-OTHER_VOLUME = "the project and spark's state must be on the same disk"
+OTHER_VOLUME = "the project and sk's state must be on the same disk"
 CHANGED = "the copy changed after the review -- nothing applied"
 RUNNING = "run %s is still running"
-NO_RUN = "no sandboxed run %s -- spark do --review lists them"
+NO_RUN = hinted("no sandboxed run %s -- sk do --review lists them")
 DETACHED = "a detached run is already running"
 TOO_LARGE = "too large to show"
 
@@ -309,7 +309,7 @@ PROFILE = (
     ("(deny network*)", "no network: no socket out, no unix socket in or out"),
     ('(deny file-read* (subpath "/Users") (subpath "/Volumes") (subpath "/private/etc/spark")'
      ' (subpath (param "HOME")) (subpath (param "STATE")) (subpath (param "CONFIG")))',
-     "no home, no other volume, no spark token or state"),
+     "no home, no other volume, no sk token or state"),
     ('(deny file-read* (subpath "/private/var/folders") (subpath "/private/tmp")'
      ' (subpath "/private/var/tmp"))',
      "no user's temp and cache dirs, no other program's temp files"),
@@ -710,7 +710,7 @@ def load(rid):
     """The run with this id, its lock not taken -- the id's shape is
     checked before any path is built from it."""
     if not isinstance(rid, str) or not ID_SHAPE.fullmatch(rid):
-        raise SandboxError("that is not a sandboxed run's id -- spark do --review lists them")
+        raise SandboxError(hinted("that is not a sandboxed run's id -- sk do --review lists them"))
     d = _run_dir(rid)
     if not os.path.lexists(d):
         raise SandboxError(NO_RUN % rid)
@@ -845,7 +845,7 @@ def new_run(cwd, thread, platform=None, keep=False):
     try:
         fcntl.flock(cap, fcntl.LOCK_EX)
         if len(runs()) >= SANDBOX_MAX_WAITING:
-            raise SandboxError("%d sandboxed runs wait for review -- spark do --review" % SANDBOX_MAX_WAITING)
+            raise SandboxError(hinted("%d sandboxed runs wait for review -- sk do --review") % SANDBOX_MAX_WAITING)
         while True:
             rid = time.strftime("%Y%m%d-%H%M%S") + "-" + secrets.token_hex(3)
             d = _run_dir(rid)
@@ -1359,7 +1359,7 @@ def _probe_linux(key):
             "echo c >new || fail 'the copy is not writable'",
             "rm gone || fail 'a file in the copy would not go'",
             "if (: >/etc/.spark-probe) 2>/dev/null; then fail '/etc is writable inside'; fi",
-            "if test -e %s; then fail 'spark state is visible inside'; fi" % quote(marker),
+            "if test -e %s; then fail 'sk state is visible inside'; fi" % quote(marker),
             "if [ \"$(grep -c : /proc/net/dev)\" != 1 ]; then fail 'the network is up inside'; fi",
             "if [ -n \"$(ls -A /etc/spark 2>/dev/null)\" ]; then fail '/etc/spark is visible inside'; fi",
         ))
@@ -2329,7 +2329,7 @@ def _apply(run, reviewed, only):
     flat = _flatten(entries)
     locks = [e["path"] for e in flat if LOCK.search(e["path"])]
     if locks:
-        raise SandboxError("git was mid-command in the copy (%s) -- nothing applied; spark do --discard %s"
+        raise SandboxError(hinted("git was mid-command in the copy (%s) -- nothing applied; sk do --discard %s")
                            % (visible(locks[0]), run["id"]), locks)
     trees = {}
     conflicts = _conflicts(run, flat, trees)

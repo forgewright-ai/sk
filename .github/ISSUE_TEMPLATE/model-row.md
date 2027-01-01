@@ -17,7 +17,7 @@ only:
 A note, optional, one line: what this model is for, or a warning:
 
 The line proof, optional. The row is marked tested only with it: the
-output of piping a question through `spark line` with this model
+output of piping a question through `sk line` with this model
 loaded, showing valid JSON on line 1:
 
 One row per issue or pull request, please.

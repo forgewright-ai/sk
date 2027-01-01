@@ -12,7 +12,7 @@ import sys
 import time
 import traceback
 
-MARK = "spark"          # the sign every tool carries: plain, so every terminal can draw it
+MARK = "sk"             # the sign every tool carries: plain, so every terminal can draw it
 # SPARK_OS (Darwin|Linux) pins the OS the way SPARK_OS_RELEASE pins the
 # distro: bootstrap.sh hands its own uname view to lib/spark/facts.py
 # with it, so a test's uname stub steers the whole pipeline
@@ -108,8 +108,48 @@ def own_name(word):
     where that command is a link to bin/spark (skim is an sk too)."""
     if word not in ("sk", "fsk"):
         return word == "spark"
-    at = os.path.realpath(shutil.which(word) or os.path.join(BIN_DIR, word))
+    at = shutil.which(word) or os.path.join(BIN_DIR, word)
+    if not os.path.exists(at):          # a tree no name is linked to yet: all three are alike
+        return not (shutil.which("spark") or os.path.exists(os.path.join(BIN_DIR, "spark")))
+    at = os.path.realpath(at)
     return at.endswith("/bin/spark") and os.path.isfile(at[:-len("bin/spark")] + "lib/spark/persona.py")
+
+
+_ASKED = []             # the name shown, asked of PATH once, and the pattern hinted() swaps
+
+
+def shown_name():
+    """The name a hint gives for a command to type: `sk`, or where that is
+    not this program (skim is an sk), `fsk` if that is, else `spark`."""
+    if not _ASKED:
+        _ASKED.append("sk" if own_name("sk") else "fsk" if own_name("fsk") else "spark")
+    return _ASKED[0]
+
+
+def hinted(s):
+    """`s`, a text of sk's own, with its `sk VERB` commands under
+    shown_name(). Never a text from the model, a tool or the person: a
+    command of theirs means the `sk` they wrote. So it wraps the words in
+    the source, before any value goes in."""
+    name = shown_name()
+    if name == "sk":
+        return s
+    import re
+    if len(_ASKED) == 1:
+        try:
+            with open(os.path.join(REPO, "home", ".config", "spark", "completion.bash"), encoding="utf-8") as f:
+                verbs = re.search(r'-eq 1 \]; then\s*words="([^"]*)"', f.read())      # every verb, as TAB has them
+        except OSError:
+            verbs = None
+        _ASKED.append(re.compile(r"(?<=^ )sk(?=  )|(?<![\w/.~-])sk(?= (?:[<\[@%%]|-(?!- )|(?:%s)(?![\w-])))"
+                                 % "|".join((verbs.group(1).split() if verbs else []) + ["help"])))
+    out = []
+    for line in s.split("\n"):
+        new = _ASKED[1].sub(name, line)
+        # a help row keeps its second column where it was, or two spaces
+        more = len(new) - len(line)
+        out.append(re.sub(r"(?<=\S) {3,}", lambda m: " " * max(2, len(m.group()) - more), new, count=1) if more else line)
+    return "\n".join(out)
 
 
 def say(s=""):
@@ -559,7 +599,7 @@ def bind_check(host):
         return "refuse", ("%s is every interface" % host if host == str(ip)
                           else "%s is %s, every interface" % (host, ip))
     if not (ip.is_private or ip.is_loopback):
-        return "warn", "%s is not a LAN address: anyone who can route to it can reach spark" % host
+        return "warn", "%s is not a LAN address: anyone who can route to it can reach sk" % host
     return "", ""
 
 

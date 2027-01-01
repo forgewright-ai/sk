@@ -159,7 +159,7 @@ done
 printf '%s\n' "$out" | grep -qE '^(would|skip) +(daemons|lid) ' && ok "headless dry-run only announces (would/skip)" || bad "headless dry-run applied something: $(printf '%s\n' "$out" | grep -E '^ok +(daemons|lid)')"
 printf '%s\n' "$out" | grep -q 'SUDO CALLED' && bad "dry-run called sudo" || ok "dry-run never called sudo"
 printf '%s\n' "$out" | tail -1 | grep -qE '^([0-9]+ to do|Nothing to do)$' && ok "headless dry-run ends with a count line" || bad "no count line"
-printf '%s\n' "$out" | grep -qE '^skip +engine +no model chosen -- spark model NAME' && ok "no model chosen: the engine row skips (nothing to run it for)" || bad "engine row with SITE_AI_MODEL=none: $(printf '%s\n' "$out" | grep -E ' engine ' | head -1)"
+printf '%s\n' "$out" | grep -qE '^skip +engine +no model chosen -- sk model NAME' && ok "no model chosen: the engine row skips (nothing to run it for)" || bad "engine row with SITE_AI_MODEL=none: $(printf '%s\n' "$out" | grep -E ' engine ' | head -1)"
 # the rc row (the core hook): a throwaway rc file without the line is a
 # `would`; with the line appended it is ok; an unknown login shell is a todo
 case $(uname -s) in Darwin) SHELL=/bin/zsh; rc=.zshrc ;; *) SHELL=/bin/bash; rc=.bashrc ;; esac
@@ -176,7 +176,7 @@ printf '%s\n' "$out" | grep -qE "^ok +rc +~/$rc sources the hook\$" && ok "rc: w
 out=$(SHELL=/usr/local/bin/fish PATH="$T/bin:$PATH" sh "$REPO/bootstrap.sh" --dry-run 2>&1) || bad "bootstrap --dry-run (fish) failed"
 printf '%s\n' "$out" | grep -qE '^todo +rc +shell fish' && ok "rc: an unknown login shell is a todo naming it" || bad "rc: fish: $(printf '%s\n' "$out" | grep -E ' rc ')"
 printf '%s\n' "$out" | grep -qE '^[a-z]+ +(theme|console|vt-palette|quiet-login|quiet-boot) ' && bad "a row of the look survives: $(printf '%s\n' "$out" | grep -E ' (theme|console|vt-palette|quiet-login|quiet-boot) ' | head -1)" || ok "no theme, console, vt-palette or quiet row: the look left core"
-printf '%s\n' "$out" | grep -qE "^skip +handback +nothing of an older spark's look is left here" && ok "the handback row: nothing left here, a skip" || bad "handback row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -1)"
+printf '%s\n' "$out" | grep -qE "^skip +handback +nothing of an older sk's look is left here" && ok "the handback row: nothing left here, a skip" || bad "handback row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -1)"
 printf '%s\n' "$out" | grep -qE '^skip +hostname +SITE_SET_HOSTNAME=no' && ok "the hostname row is core (identity), its skip names its key" || bad "hostname row: $(printf '%s\n' "$out" | grep -E ' hostname ' | head -1)"
 printf '%s\n' "$out" | grep -qE ' micro-aspell ' && bad "a micro-aspell row survives (spark ships no app)" || ok "no micro-aspell row: spark installs no editor"
 printf '%s\n' "$out" | grep -qE "^would +dir +mkdir .*/projects" && bad "the workspace folder would be made" || ok "no workspace folder for a new user"
@@ -579,7 +579,7 @@ if [ "$(uname -s)" != Darwin ]; then
     printf '%s\n' "$out" | tail -1 | grep -qE '^[0-9]+ to do$' && ok "handback row: the would rows count in the last line" || bad "handback last line: $(printf '%s\n' "$out" | tail -1)"
     hb_clean
     out=$(HBPATH="$T/bin:$H/bin" hb sh "$REPO/bootstrap.sh" --dry-run 2>&1) || bad "bootstrap --dry-run (hand-back, clean) failed: $out"
-    printf '%s\n' "$out" | grep -qE "^skip +handback +nothing of an older spark's look is left here" && ok "handback row, nothing left: one skip" || bad "handback clean row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -2 | tr '\n' ' ')"
+    printf '%s\n' "$out" | grep -qE "^skip +handback +nothing of an older sk's look is left here" && ok "handback row, nothing left: one skip" || bad "handback clean row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -2 | tr '\n' ' ')"
 fi
 
 # 10. Arch (the second family): ID=arch in os-release, pinned by
@@ -720,7 +720,7 @@ SH
     rm -f "$V/sv.log"
     out=$(vrun SPARK_VAR_SERVICE="$V/service" sh "$REPO/bootstrap.sh" </dev/null 2>&1) || bad "bootstrap apply (Void, your runsvdir) failed: $(printf '%s\n' "$out" | tail -5 | tr '\n' ' ')"
     printf '%s\n' "$out" | grep -q 'SUDO CALLED' && bad "the apply called as_root: $(printf '%s\n' "$out" | grep 'SUDO CALLED' | head -1)" || ok "your runsvdir apply: no as_root call (the links are yours)"
-    printf '%s\n' "$out" | grep -qE "^ok +supervisor +your runsvdir-$me supervises .*/service; spark's services are linked there$" && ok "your runsvdir apply: the supervisor row says yours, linked" || bad "supervisor row: $(printf '%s\n' "$out" | grep -E ' supervisor ' | head -1)"
+    printf '%s\n' "$out" | grep -qE "^ok +supervisor +your runsvdir-$me supervises .*/service; sk's services are linked there$" && ok "your runsvdir apply: the supervisor row says yours, linked" || bad "supervisor row: $(printf '%s\n' "$out" | grep -E ' supervisor ' | head -1)"
     linked=1
     for s in spark-check spark-serve spark-forge; do [ "$(readlink "$HOME/service/$s" 2>/dev/null)" = "$svd/$s" ] || linked=0; done
     [ "$linked" = 1 ] && ok "your runsvdir apply: the three symlinks point into ~/.config/spark/sv/" || bad "links: $(ls -l "$HOME/service" 2>&1 | tr '\n' ' ')"
@@ -815,7 +815,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # a dnf whose repositories hold none of the names: the row skips, naming the target
     printf '#!/bin/sh\nexit 0\n' > "$T/fedora/dnf"
     out=$(SPARK_OS_RELEASE="$T/os-release-fedora" PATH="$T/fedora:$T/bin:$PATH" sh "$REPO/bootstrap.sh" --dry-run 2>&1) || bad "bootstrap --dry-run (Fedora, no repository) failed: $out"
-    printf '%s\n' "$out" | grep -qE '^skip +packages +not in this dnf:.* libgomp \(spark targets Fedora\)$' && ok "Fedora, a name no repository holds: the row skips and names its target" || bad "Fedora absent row: $(printf '%s\n' "$out" | grep -E ' packages ' | head -2 | tr '\n' ' ')"
+    printf '%s\n' "$out" | grep -qE '^skip +packages +not in this dnf:.* libgomp \(sk targets Fedora\)$' && ok "Fedora, a name no repository holds: the row skips and names its target" || bad "Fedora absent row: $(printf '%s\n' "$out" | grep -E ' packages ' | head -2 | tr '\n' ' ')"
 fi
 
 # 14. openSUSE (the fifth family): Tumbleweed's os-release says
@@ -852,7 +852,7 @@ if [ "$(uname -s)" != Darwin ]; then
     # a zypper that finds no provider (104): the row skips, naming the target
     printf '#!/bin/sh\nexit 104\n' > "$T/opensuse/zypper"
     out=$(SPARK_OS_RELEASE="$T/os-release-tumbleweed" PATH="$T/opensuse:$T/bin:$PATH" sh "$REPO/bootstrap.sh" --dry-run 2>&1) || bad "bootstrap --dry-run (openSUSE, no repository) failed: $out"
-    printf '%s\n' "$out" | grep -qE '^skip +packages +not in this zypper:.* libgomp1 \(spark targets openSUSE Tumbleweed\)$' && ok "openSUSE, a name no repository holds: the row skips and names its target" || bad "openSUSE absent row: $(printf '%s\n' "$out" | grep -E ' packages ' | head -2 | tr '\n' ' ')"
+    printf '%s\n' "$out" | grep -qE '^skip +packages +not in this zypper:.* libgomp1 \(sk targets openSUSE Tumbleweed\)$' && ok "openSUSE, a name no repository holds: the row skips and names its target" || bad "openSUSE absent row: $(printf '%s\n' "$out" | grep -E ' packages ' | head -2 | tr '\n' ' ')"
 fi
 
 # 15. sudo at a terminal (#121): an apply asks for sudo only when a root
@@ -892,7 +892,7 @@ case $(uname -s) in
     *) step=packages; pm=pm-bare; site='SITE_NAME=notebook\nSITE_AI_MODEL=none\n' ;;
 esac
 rc=0; out=$(at_tty "$S/home-root" "$pm" "$site") || rc=$?
-if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qx "spark needs sudo once, now, for $step\." \
+if [ "$rc" = 1 ] && printf '%s\n' "$out" | grep -qx "sk needs sudo once, now, for $step\." \
    && printf '%s\n' "$out" | grep -qx '! no sudo -- nothing changed' && ! printf '%s\n' "$out" | grep -q 'SUDO CALLED' \
    && [ ! -e "$S/home-root/.config/spark/spark.env" ]; then
     ok "a terminal, $step pending: the ask names it, a refused sudo changes nothing (#121)"

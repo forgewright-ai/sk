@@ -31,7 +31,7 @@ import shutil
 import time
 from contextlib import contextmanager
 
-from . import MARK, STATE_DIR, config, log_exc, say, vault
+from . import MARK, STATE_DIR, config, log_exc, hinted, say, vault
 from . import text as textmod
 
 NOTE_MAX = 300        # characters kept of one note
@@ -64,7 +64,7 @@ FAIL_PENDING = os.path.join(STATE_DIR, "fail-pending")   # shape head rc -- expl
 # a secret becomes NAME=... -- the sealed ledger keeps the line whole
 SECRET_RE = re.compile(r"(?i)\b(\w*(?:pass|pwd|token|secret|key|auth)\w*)=(?:\"[^\"]*\"|'[^']*'|\S+)")
 # what a writer says of a file it cannot read: never written over
-NO_OPEN = "the ledger does not open -- spark user login again"
+NO_OPEN = hinted("the ledger does not open -- sk user login again")
 
 
 def _name(name):
@@ -155,7 +155,7 @@ def _save(entries, st=None):
         st = _store()
     if st is None:
         log_exc("ledger store")
-        raise OSError("no account to hold the ledger -- a client logs in first: spark user login NAME")
+        raise OSError(hinted("no account to hold the ledger -- a client logs in first: sk user login NAME"))
     path, dk, name = st
     users.make_dirs(name)
     vault.write_sealed(path, dk, "ledger", name,
@@ -465,7 +465,7 @@ def drill_listing(name=None):
     es = [e for e in _load() if _kind(e) == KIND_DRILL and (not name or e["name"] == name)]
     head = (name + ": ") if name else ""
     if not es:
-        return [head + "no drill scheduled (spark drill --name NAME keeps a schedule)"]
+        return [head + hinted("no drill scheduled (sk drill --name NAME keeps a schedule)")]
     out = [head + "%d item%s, soonest due first" % (len(es), "" if len(es) == 1 else "s")]
     for e in sorted(es, key=lambda e: e.get("due") or "~"):
         due = e.get("due") or "rested"

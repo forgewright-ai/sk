@@ -37,25 +37,25 @@ import socket
 import sys
 import time
 
-from . import HOME, MARK, SPARK_ENV, bounded, config, look, question, say, wire
+from . import HOME, MARK, SPARK_ENV, bounded, config, look, hinted, question, say, wire
 from . import text as textmod
 from . import words as wordsmod
 
-USAGE = """%s awaken -- give this machine a personality and a look
+USAGE = hinted("""%s awaken -- give this machine a personality and a look
 
-  spark awaken                  you pick a temperament; the model writes a
+  sk awaken                     you pick a temperament; the model writes a
                                 personality and picks a face; then the
                                 reply pace and a voice. Run it again to
                                 start over.
 
-  spark awaken --answer KEY=VALUE
+  sk awaken --answer KEY=VALUE
     give all three answers, once each, without a terminal
     temperament=plain, warm, playful or terse
     pace=auto, off or 5 to 200 characters a second
     voice=on or off (on keeps an existing clear voice, no sample)
 
   A soul file of your own is kept.
-""" % MARK
+""") % MARK
 
 TEMPER_DESC = {
     "plain": "plain and brief: the facts, no small talk",
@@ -304,7 +304,7 @@ def offer_voice(cfg, temper, ask=None):
     if kept:
         say("* its voice: %s" % voice.describe(kept))
         if voice.mode(cfg) == "clear":
-            say("* the clear voice stays on -- spark voice on uses this one")
+            say(hinted("* the clear voice stays on -- sk voice on uses this one"))
     say("")
     return kept
 
@@ -359,7 +359,7 @@ def run(cfg, ask, answers=None):
             if not os.environ.get("SPARK_NO_APPLY"):
                 voice.terms(voice.missing())
                 try:
-                    voice.fetch(cfg, again="spark awaken")
+                    voice.fetch(cfg, again=hinted("sk awaken"))
                 except voice.VoiceError as e:
                     say("! %s" % e)
                     return 1
@@ -367,7 +367,7 @@ def run(cfg, ask, answers=None):
     else:
         pace_word = None
         if s is None:
-            say("! no model to show the pace -- spark reveal sets it later")
+            say(hinted("! no model to show the pace -- sk reveal sets it later"))
         else:
             pace_word = pace(s, cfg, temper, ask)
         kept = offer_voice(cfg, temper, ask)
@@ -386,13 +386,13 @@ def run(cfg, ask, answers=None):
         if voice.mode(cfg) != "clear":      # a clear voice is a person's need: it stays
             keys["SPARK_VOICE"] = "on"
         elif answers:
-            say("* the clear voice stays on -- spark voice on uses this one")
+            say(hinted("* the clear voice stays on -- sk voice on uses this one"))
     site.set_keys(_file=SPARK_ENV, _quiet=True, **keys)
     look.render(config.load(), awake_now=True)
     say("* awake -- the look is on auto")
     from . import keys as _keys
     key = _keys.bound("height")
-    say("* if spark's line covers your prompt, %s" % ("press " + key if key else "run spark height 2"))
+    say("* if sk's line covers your prompt, %s" % ("press " + key if key else hinted("run sk height 2")))
     return 0
 
 

@@ -1,60 +1,60 @@
-# spark -- maintainer's reference
+# sk -- maintainer's reference
 
 This file is the full reference. `docs/CONTRIBUTING.md` is the short
 guide: how to build and test, and which section here to read. The
 reference describes how things are, not how they came to be.
 
-spark is a local AI at the shell prompt. The model runs on your own
+sk is a local AI at the shell prompt. The model runs on your own
 machine by default, with no account and no telemetry. Your words go to
 the model server you chose: README.md, "What leaves this machine", says
-what each command sends. spark runs on a fresh Debian-family, Arch,
+what each command sends. sk runs on a fresh Debian-family, Arch,
 Void, Fedora or openSUSE Linux, on macOS, and on Ubuntu under WSL 2. Its
-spine is 3 lines. Choose your OS, run one line, spark is live. A tool
-becomes a spark app as a client of `spark edit` (contract 10), in its
+spine is 3 lines. Choose your OS, run one line, sk is live. A tool
+becomes an sk app as a client of `sk edit` (contract 10), in its
 own `spark-<app>` repository. When apps ask for it, another contract is
 defined and apps connect the same way. Inside, the `FORGE` is the
-identity spark builds and keeps on this machine: the model, one soul,
-one memory and the threads, served locally by `spark serve`. It is
+identity sk builds and keeps on this machine: the model, one soul,
+one memory and the threads, served locally by `sk serve`. It is
 one identity per machine, the same one for the prompt line, the page and
 any program. `FORGE` is the code's name for it, and no verb carries the
 word.
 
 ## Principles
 
-- **Simple.** One command (`spark`), one bootstrap, one install script,
+- **Simple.** One command (`sk`), one bootstrap, one install script,
   one config format (`KEY=value`). The code is python3 stdlib, 3.9 or
   newer, and `sh`. Nothing else.
-- **The spine, one command.** spark is the engine, the model, chat, the
+- **The spine, one command.** sk is the engine, the model, chat, the
   `?` prompt line, the `FORGE` and users. It is always installed: one rc
-  line, and nothing else touched. A spark app is a client of one spark
-  surface. The surfaces are text on stdin (`spark edit`, contract 10,
-  and `spark line`, contract 4), the shell (`? words`, `spark do`,
-  `explain`, `$EDITOR`) and the `FORGE` API (contract 9). spark is an
+  line, and nothing else touched. An sk app is a client of one sk
+  surface. The surfaces are text on stdin (`sk edit`, contract 10,
+  and `sk line`, contract 4), the shell (`? words`, `sk do`,
+  `explain`, `$EDITOR`) and the `FORGE` API (contract 9). sk is an
   MCP host too (contract 16): the servers on its list offer their tools
-  to the prompt line and `spark do`, and `spark steps` plans with any
+  to the prompt line and `sk do`, and `sk steps` plans with any
   program's tools. Its plugin
   lives in its own repository, named `spark-<app>`, installed the app's
-  way. micro came first: forgewright-ai/spark-micro. spark ships no app,
+  way. micro came first: forgewright-ai/spark-micro. sk ships no app,
   no app package, no app check row and no per-app verb. A machine's
-  desktop, its prompt and its daily tools are not spark's business:
-  `spark look` dresses spark's own lines alone. The console's palette
-  and font and a quiet boot are the machine's look, not spark's. spark's
+  desktop, its prompt and its daily tools are not sk's business:
+  `sk look` dresses sk's own lines alone. The console's palette
+  and font and a quiet boot are the machine's look, not sk's. sk's
   side is generic: `~/.config/spark/theme.env` is a palette a look
   layer may write, and no shell code lives in this tree. The bar line
-  is core, beside `spark serve boot`: the behaviour of an AI appliance.
-  - **Privacy by design.** spark has no account and no telemetry. What
+  is core, beside `sk serve boot`: the behaviour of an AI appliance.
+  - **Privacy by design.** sk has no account and no telemetry. What
   leaves is what the package managers fetch and the downloads README.md
-  names: spark itself, and the engine, the voice and the model, each
+  names: sk itself, and the engine, the voice and the model, each
   checked by sha256. Your words go to the model server you chose, a
   `FORGE` or a llama-server you run, on this machine or another of
   yours. README.md, "What leaves this machine", names every sender and
   what each one carries. `persona.SENDS` is that list in code, and
-  `tests/docs_test.py` holds the README to it. A program spark starts,
-  an MCP server or a `spark do` step, may be a network client of its
-  own. spark counts none of what it sends on. No doc makes the blanket
-  claim that spark keeps everything on the machine: that is a promise
-  spark cannot keep. docs_test refuses the words in the user's docs and
-  in this file. The engine spark starts gets an
+  `tests/docs_test.py` holds the README to it. A program sk starts,
+  an MCP server or an `sk do` step, may be a network client of its
+  own. sk counts none of what it sends on. No doc makes the blanket
+  claim that sk keeps everything on the machine: that is a promise
+  sk cannot keep. docs_test refuses the words in the user's docs and
+  in this file. The engine sk starts gets an
   environment of named lines, `engine.ENV_KEEP` and
   `engine.ENV_PREFIXES`: its path, its locale and the GPU variables. Its
   command carries `--offline`. So no `LLAMA_ARG_*` of a shell can point
@@ -76,11 +76,11 @@ word.
   translations and assumed system tools. Neither mode adds a probe.
 - **Two paces.** A conversation can be paced for the reader. The prompt
   line is speed alone. Where you read a reply as it comes (chat,
-  explain, a bare question), spark measures what the model writes. The
+  explain, a bare question), sk measures what the model writes. The
   measure is the newest turns' tokens a second and characters a token
   (`reveal.measured`). It offers the threshold a reveal stays under, so
   the hand never waits and never bursts: `reveal.auto_cps`, 85% of the
-  measured pace, a reader's 40 a second at most. `spark stats` and a
+  measured pace, a reader's 40 a second at most. `sk stats` and a
   bare `/reveal` show the numbers. The choice is the reader's, never
   imposed: `--reveal N|auto|off`, `/reveal`, `SPARK_REVEAL`. Off is the
   default, the chunks as they come. On an awakened machine the reveal
@@ -91,7 +91,7 @@ word.
   `reveal.BREATH_SCALE`. A code line has no breath, so it keeps the
   chosen pace itself, never faster. A breath is a later due, never a
   sleep, so a model stall swallows it and is never repaid. Unawakened,
-  the pace is even. Where you type commands (the widget's line, `spark
+  the pace is even. Where you type commands (the widget's line, `sk
   do`'s steps) nothing is paced. Piped, nothing is paced anywhere.
 - **Text-first.** Plain text that pipes, `--porcelain` for programs, no
   curses, keyboard only. Long output pages at a terminal (`$PAGER`, else
@@ -101,13 +101,13 @@ word.
   stdout, pager or child's stdin raises `BrokenPipeError` where the
   code can handle it. `bin/spark` ends quietly on one that reaches the
   top, with the status a process killed by `SIGPIPE` has. Every
-  character spark prints draws on the Linux console. The mark is the
-  word `spark`. A line spark says
-  starts with one mark, on every OS and terminal: `* ` when spark
-  speaks, `! ` for a warning or a failure. No `spark:` prefix and no
+  character sk prints draws on the Linux console. The mark is the
+  word `sk`. A line sk says
+  starts with one mark, on every OS and terminal: `* ` when sk
+  speaks, `! ` for a warning or a failure. No `sk:` prefix and no
   other glyph starts a line. Where the look draws the face, it comes
   after the mark. A reply at a terminal is the one line a face opens:
-  it stands in the mark's place. `spark check` is a table and keeps
+  it stands in the mark's place. `sk check` is a table and keeps
   its row glyphs. On the console, inside a
   tmux running on it, or with `SPARK_ASCII=1`, the report and bar glyphs
   fall back to `+ x - | v ^ ->`. The docs are ASCII too, and the hook
@@ -153,10 +153,10 @@ word.
   printed for it, and no model is asked. In a wait it sits inside the
   pulse, the scanner and the waking bar. It leads a reply at a
   terminal: chat, explain, a bare question and `/read`. It follows the
-  mark on a `!` line for a model failure, on `spark do`'s danger step
+  mark on a `!` line for a model failure, on `sk do`'s danger step
   and on its done line (`text.faced`). In the hint row it follows the
-  mark on spark's lines, and it rests alone above an idle prompt
-  (contract 4). `spark look` shows it too. No greeting or goodbye
+  mark on sk's lines, and it rests alone above an idle prompt
+  (contract 4). `sk look` shows it too. No greeting or goodbye
   carries it. Each mood has several frames. `look.Anim` derives them
   from the stored idle face (`look.parts`, `look.scores`), and none is
   stored: the faces file and the look file keep one still a mood. A
@@ -195,24 +195,24 @@ word.
   crash at a store's strict encode. surrogateescape keeps one for a byte
   that was not UTF-8 in argv or the environment under the C locale. A
   w3m page title on the box was one.
-- **Awake by choice.** After the install spark works as it did. `spark
+- **Awake by choice.** After the install sk works as it did. `sk
   awaken` gives the machine a personality and a look. Until it runs
   nothing living happens: `look.part` answers `off` for every part, so
-  every caller keeps its old bytes. Awaken is the one place spark asks
+  every caller keeps its old bytes. Awaken is the one place sk asks
   the model about itself, never unasked. It makes only what shows: a
   personality and a face. Every mood of the face is made and kept, one
   still each. It sets the look, one
   switch (`SPARK_LOOK`), to `auto` and writes the look file with
   `AWAKE=yes`. Motion, colour and words follow the switch. Words is
   the face, wherever it shows (Text-first), and motion is what moves
-  it. spark prints
+  it. sk prints
   no canned line: no greeting, no goodbye, no news. A check row that
   turned worse is not one. The line is the row's own name, value and
   remedy, said once in each pane, and once more when it heals
   (contract 6). Four fixes
-  reach every machine: setup's one suggestion line, the height (`spark
+  reach every machine: setup's one suggestion line, the height (`sk
   height N`, `Esc k`), one text for every line, and the bugs.
-  Precedence, strongest first: a pipe, `spark off`, the look `off`,
+  Precedence, strongest first: a pipe, `sk off`, the look `off`,
   `on`, then `auto`. A pipe never sees a frame or an escape. `on` wins
   over `NO_COLOR`. `auto` needs a tty, not `TERM=dumb`, and for colour
   `NO_COLOR` unset. The machine's personality never claims where data
@@ -222,7 +222,7 @@ word.
   speakers, picked by the temperament and the seed, with no effect
   over it. The clear voice, for low
   vision, is accessibility, not a look: it works before awaken, and
-  `spark setup` offers it.
+  `sk setup` offers it.
 - **Symmetric.** Every feature exists on both OSes, through each OS's
   native mechanism. That is apt, pacman, xbps, dnf or zypper for the
   packages, systemd, launchd or runit for the services, bash or zsh for
@@ -234,8 +234,8 @@ word.
   and AlmaLinux say `ID_LIKE` `fedora` and so match that family. They
   are not proven, and their older glibc may not run the pinned engine.
   Fedora and openSUSE are systemd and glibc: the services, linger and
-  `spark serve boot` work as on Debian and Arch. Their atomic systems
-  are not supported. Both turn firewalld on, and spark never changes
+  `sk serve boot` work as on Debian and Arch. Their atomic systems
+  are not supported. Both turn firewalld on, and sk never changes
   it: `docs/INSTALL.md` gives the line to open the page's port by
   hand. Its names are one data file,
   `distro/<id>.env`. The verbs that ask a package manager switch once on
@@ -248,7 +248,7 @@ word.
   services are directories under `~/.config/spark/sv/`, rendered by
   `install.sh`. A root `runsvdir-USER` service, written once by
   bootstrap and linked into `/var/service`, supervises them from boot.
-  spark runs sv for them in one place, `engine.svctl`. A verb that waits
+  sk runs sv for them in one place, `engine.svctl`. A verb that waits
   for the service (`restart`, `stop`, `start`) carries `sv -w 60`
   (`engine.SV_WAIT`): a big model takes longer than sv's own 7 seconds
   to unload. A systemctl verb that waits gets 120 seconds
@@ -264,26 +264,26 @@ word.
   lists.
   The engine pin is a glibc build, so Void's musl flavour refuses at
   `get`: `musl libc: the pinned engine is a glibc build -- Void's glibc
-  flavour runs spark`. The voice's runtime is a glibc build too, and its
+  flavour runs sk`. The voice's runtime is a glibc build too, and its
   fetch refuses on musl in one line. What a family lacks refuses in one
   signed line, and its rows say so, never fail. `check.ARCH_ROWS`,
   `check.VOID_ROWS`, `check.FEDORA_ROWS` and `check.OPENSUSE_ROWS` name
   those rows, none today, and the fifth to eighth selftest passes run
   there. Windows is reached through WSL 2. Ubuntu
-  there is Linux to spark, minus what WSL cannot do. `is_wsl()` sits
+  there is Linux to sk, minus what WSL cannot do. `is_wsl()` sits
   beside `os_pretty`. A verb WSL cannot serve refuses in one signed
-  line, such as `spark serve boot`, and a row says so, never fails. CI
+  line, such as `sk serve boot`, and a row says so, never fails. CI
   has no WSL runner: `check.WSL_ROWS` and the fourth selftest pass pin
   the branch by fixture. A real run there is the maintainer's, by hand.
-- **The user chooses.** Model, machine name, user, spark's own look:
+- **The user chooses.** Model, machine name, user, sk's own look:
   all keys with defaults. Nothing aesthetic or sized to hardware
-  is baked in. A model is the user's own choice, never a spark change:
-  `spark model add URL --license "NAME URL"` and `spark model --chat
+  is baked in. A model is the user's own choice, never an sk change:
+  `sk model add URL --license "NAME URL"` and `sk model --chat
   NAME` bring one in, and nothing credits it beyond its license. A new
   behaviour is measured and offered, never imposed: today's behaviour
   stays the default, and the measure names the choice. Nothing runs,
   routes or switches without the user's own action: which engine
-  answers is a verb's choice (`spark client URL|off`, `spark model`),
+  answers is a verb's choice (`sk client URL|off`, `sk model`),
   and a detection only informs.
 
 ## The four obligations
@@ -294,10 +294,10 @@ Every change lands in 4 places, or it is not done:
 |---|---|---|
 | 1 | apply | the live machine |
 | 2 | reproduce | `bootstrap.sh` / `install.sh` / `templates/` / `home/` |
-| 3 | detect | a row in `spark check` (`lib/spark/check.py`), fixture-tested by `--selftest` |
+| 3 | detect | a row in `sk check` (`lib/spark/check.py`), fixture-tested by `--selftest` |
 | 4 | explain | `README.md` / `docs/INSTALL.md` / `docs/CHEATSHEET.txt` / `CHANGELOG.md` / this file |
 
-Then commit and push. `spark check` has a `git` row that warns while the
+Then commit and push. `sk check` has a `git` row that warns while the
 working tree is dirty or ahead of origin.
 
 Skipping the third is the expensive one. A capability nobody checks is
@@ -310,10 +310,10 @@ with the reason.
 ## Layout
 
 ```
-get             POSIX sh, both OSes: the one-liner. Clone (or pull) ~/.spark, exec spark setup
+get             POSIX sh, both OSes: the one-liner. Clone (or pull) ~/.spark, exec sk setup
 allowed-signers the release keys, ssh allowed-signers form -- one line per key,
                 `spark-release namespaces="git" <keytype> <base64>`, never a
-                real name: get, spark update and release.yml move to a
+                real name: get, sk update and release.yml move to a
                 tag only when a key here signed it
 bootstrap.sh    POSIX sh, both OSes. --dry-run --list-packages --list-tools --list-models
 install.sh      POSIX sh, both OSes. Links home/ + <os>/home/ into $HOME; renders templates/
@@ -325,27 +325,27 @@ site.env.example, models.env, engine.env, voice.env   KEY=value data
                 (engine.env is the llama.cpp pin: version + one sha per flavour;
                 voice.env the voice's: the sherpa-onnx runtime per flavour and
                 its 3 models, each "<url> <bytes> <sha256>" with its licence)
-bin/spark, bin/explain -> spark                  the one command
+bin/spark, bin/explain -> sk                  the one command
 lib/spark/      __init__ config wire engine serve session persona cli check
-                verify (sha256, cached: spark model verify, check's models row)
+                verify (sha256, cached: sk model verify, check's models row)
                 bar (the status line)
                 site (site.env custodian: set_keys/apply, rc custody,
                 headless client share)
-                model (spark model and --chat: the table, add, verify, budget)
-                edit (spark edit: contract 10)
+                model (sk model and --chat: the table, add, verify, budget)
+                edit (sk edit: contract 10)
                 facts (the machine's decisions as KEY=value for bootstrap's eval:
                 distro, build, WSL, memory, engine home + flavour, model picks)
                 packages (the family's names from distro/<id>.env, the manager's
                 questions, switched once)
-                sbom (spark ver --sbom: what the tree depends on, as CycloneDX
+                sbom (sk ver --sbom: what the tree depends on, as CycloneDX
                 1.5 JSON; the release's sbom.cdx.json)
-                chaos (spark check --chaos: the rehearsed failures on a throwaway
+                chaos (sk check --chaos: the rehearsed failures on a throwaway
                 machine; a llama-server with a mood, as a real process)
-                setup (spark setup: the guided first run)
+                setup (sk setup: the guided first run)
                 wizard (setup's screens in three languages, a line for each
                 step, and its rows in a pipe)
                 progress (first-run downloads, size and time left)
-                keys (spark keys: the keys the widgets add to the shell --
+                keys (sk keys: the keys the widgets add to the shell --
                 the list, what each replaced, a key moved through keys.env,
                 the whole set off or on through its KEYS line)
                 stats (turns -> numbers; --sends: recorded model request bytes)
@@ -364,9 +364,9 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 it writes holds a fix to `text.hold_secrets`, each span
                 `[held]`, and carries `NAME=...` where NAME smells of a
                 secret)
-                ask (spark ask: contract 12) read (spark read: contract 11)
-                drill (spark drill: contract 13) watch (spark watch: contract 14)
-                reveal (spark reveal: stdin at a reader's pace at a terminal, an exact
+                ask (sk ask: contract 12) read (sk read: contract 11)
+                drill (sk drill: contract 13) watch (sk watch: contract 14)
+                reveal (sk reveal: stdin at a reader's pace at a terminal, an exact
                 copy piped; the same pace inside the streaming verbs: `--reveal
                 [CPS]` on chat, explain and bare words, `/reveal` in chat --
                 `text.Wrap(cps=)`, `cli.reveal_flag`)
@@ -379,7 +379,7 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 xclip, xsel), /save (0600, never overwrites), /read @FILE
                 (contract 11 on the file, onto the chat's thread with the
                 file it read), /do
-                [--sandbox] (spark do's terminal loop; the chat runs
+                [--sandbox] (sk do's terminal loop; the chat runs
                 nothing), /aloud /again (the voice: with it on or
                 clear every reply is spoken, /aloud stops it; with it off
                 /aloud speaks for that chat, voice.for_now; a reply spoken a
@@ -389,48 +389,48 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 Ctrl-D or /q ends it; Esc v listens onto the line, Esc x
                 stops the speaking (_Keys: a getc hook under GNU readline,
                 the first key read raw under libedit))
-                forgeserve (the page's server under spark serve: the API, the page;
+                forgeserve (the page's server under sk serve: the API, the page;
                 ROUTES is the one table of every route and its role)
                 tls (the page over https: the certificate readers, the
                 listener's pair and its reload, a client's trust -- a CA
                 file, a saved root, a pinned leaf -- and the own root)
-                do (spark do: the one loop, a face per driver -- the terminal,
+                do (sk do: the one loop, a face per driver -- the terminal,
                 --porcelain (contract 15) -- the budget, the hold, the man excerpt)
                 intake grounding judge (the prompt line's knowledge, three
                 contexts: intake reads what this machine can run -- its
-                manuals, its apps, its services, spark's own verbs -- into
+                manuals, its apps, its services, sk's own verbs -- into
                 the store outside the hot path, and a manual's list of
                 commands whole or not at all: command_set, stored with its
                 version, COMMANDS_V; grounding picks the entries that go
-                with one question, and makes the map of spark's own
+                with one question, and makes the map of sk's own
                 commands the prefix carries from the help's rows:
                 shell_map, a help row a line, within MAP_MAX; judge checks
                 a proposed command against them: verdict and its findings,
-                and own, a line that is spark's own, whole)
-                sandbox (spark do --sandbox: the probe, the copy the kernel keeps
+                and own, a line that is sk's own, whole)
+                sandbox (sk do --sandbox: the probe, the copy the kernel keeps
                 the steps inside, the review, the apply bound to it, a run's
                 life and its lock; every list that decides is a named line)
                 audit (the sealed audit trail: one record per admin action in
-                the box account's store, numbers and names only; spark serve
+                the box account's store, numbers and names only; sk serve
                 --audit [N] reads it)
-                mcp (spark mcp: contract 16's MCP client, stdio only -- the
+                mcp (sk mcp: contract 16's MCP client, stdio only -- the
                 list, the server on its wire, the gate, the audit record, the
                 tools file the prompt line reads; every list that decides a
                 named line)
                 mcp_schema (the bounded schema constraints shared by calls
                 and planning; patterns match without backtracking)
-                steps (spark steps: contract 16's planner, the tools on stdin,
+                steps (sk steps: contract 16's planner, the tools on stdin,
                 the steps out under a grammar made from them)
-                version (the version, from git, cached: spark ver, check's
+                version (the version, from git, cached: sk ver, check's
                 header, forgeserve)
-                update (spark update: the newest release tag signed by a key in
+                update (sk update: the newest release tag signed by a key in
                 allowed-signers, or main; converges, then lists the
                 changelog since the version before; with the voice on or
                 clear, a voice part whose pin changed is fetched again;
                 `verified` is the one signature check, check's signed row
                 reuses it)
-                uninstall (spark uninstall: the plan, the word yes, then
-                everything spark made goes; yours stays unless --purge; the
+                uninstall (sk uninstall: the plan, the word yes, then
+                everything sk made goes; yours stays unless --purge; the
                 clone last)
                 chacha (ChaCha20-Poly1305 written from RFC 8439, pinned to its
                 vectors in tests/vault_test.py: the sealed stores' cipher)
@@ -447,22 +447,22 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 bounded (bounded context reads: a regular file opened without
                 waiting for a writer, the newest lines within a byte budget)
                 users (the named users, their store under state/users/, and
-                this machine's login: spark user)
+                this machine's login: sk user)
                 look (the living prompt's state: the one switch and the 3
                 parts that follow it, the height, the six colour roles,
-                look.clean for every line spark says, the look file the
+                look.clean for every line sk says, the look file the
                 widgets read; Anim, the one animator: each mood's frames,
                 derived from the stored face, and the 5 progress kinds,
-                PROGRESS; spark look, spark height)
-                awaken (spark awaken: the temperament, the birth -- one JSON
+                PROGRESS; sk look, sk height)
+                awaken (sk awaken: the temperament, the birth -- one JSON
                 object, `why` first, then the personality paragraph and
                 the face's eyes and mouth -- the pace, its voice where a
                 player is: keep, again or none)
                 words (the temperament and the faces: the kit, every mood
                 made from its parts, the faces file, the shipped
                 personality; no verb. bin/spark answers an older shell's
-                `spark words greet`, silent)
-                voice (spark voice: the engine's fetch, size and sha256 before
+                `sk words greet`, silent)
+                voice (sk voice: the engine's fetch, size and sha256 before
                 a byte unpacks; speak, the machine's own speaker, play and stop;
                 Engine, Kokoro loaded once through the runtime's C API;
                 Stream, one raw stream to the sound card a burst;
@@ -473,7 +473,7 @@ lib/spark/      __init__ config wire engine serve session persona cli check
                 plays; Sentences, a streamed reply cut into sentences)
 lib/spark/forge/  index.html spark.css spark.js manifest.webmanifest favicon.svg
                   mark.svg -- the page, ASCII, no inline script; tokens.css
-                  (the colors and the fonts, the one source of spark's look,
+                  (the colors and the fonts, the one source of sk's look,
                   which spark.forgewright.ai copies at the tag), theme.js
                   (the chosen theme before first paint), fonts/ (six woff2:
                   Atkinson Hyperlegible Next, Monaspace Neon and Xenon,
@@ -509,7 +509,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 qr_test.py (ISO 18004 format table, the RS vector, a decode-back)
                 mcp_test.py (contract 16 against a stub MCP server and a stub
                 engine: every gate of the client, a named check each, and
-                spark steps)
+                sk steps)
                 voice_test.py (the voice: a stub runtime, player and recorder;
                 the fetch's refusals, the speaker awaken picks, the clear reading;
                 the splitter, the lead-in, the Reader's two stages timed)
@@ -518,7 +518,7 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 widget_pty.py (the widgets at a pty, in three parts the
                 gate runs side by side -- the one long session, the living
                 prompt, the shells of their own -- the pager, and completion)
-                check_selftest.py (a standalone entry to spark check --selftest)
+                check_selftest.py (a standalone entry to sk check --selftest)
                 install_test.sh get_test.sh update_test.sh uninstall_test.sh
                 finish_test.sh (the runit finish scripts, sv and sleep stubbed)
                 gate.sh (the one test list: `fast` is what a commit runs,
@@ -557,14 +557,14 @@ tests/          smoke.py (the spine end to end against a stub engine; its
                 JSON record of what was proved; not in the gate, bench_smoke.py
                 runs its selftest)
                 line_audition.py + line_audition/ (the prompt line per OS and on
-                spark's own verbs against a live model; answers graded by each
-                OS's command facts and spark's tree; cases.json holds the
-                questions, 24 of those about spark held out and never tuned
+                sk's own verbs against a live model; answers graded by each
+                OS's command facts and sk's tree; cases.json holds the
+                questions, 24 of those about sk held out and never tuned
                 on, 24 more second phrasings to tune on; accepted.json
                 holds commands the grader accepted: the
                 line's judge may ask again about none of them (precision);
                 its selftest in smoke)
-                use_cases.py + use_cases/ (the tasks people bring to spark, end
+                use_cases.py + use_cases/ (the tasks people bring to sk, end
                 to end, against a live model: cases.json, 85 tasks for seven
                 kinds of user, 21 held out and never tuned on; inputs/ the
                 texts, code and logs they read; replies/ the model's replies a
@@ -627,8 +627,8 @@ assets/         banner.svg -- the banner as rectangles, for the README and the p
                 both from this tree at the newest release tag);
                 banner-svg.py makes both from home/.config/spark/banner; icon-svg.py
                 makes the favicon, the app icons and the social card the same way
-CREDITS.md      every third-party project spark downloads or installs,
-                with its license; spark's own code is LICENSE
+CREDITS.md      every third-party project sk downloads or installs,
+                with its license; sk's own code is LICENSE
 CHANGELOG.md    every release; release.yml reads its top section as the notes
 AGENTS.md       the rules an AI agent follows here, for GitHub Copilot and others
 docs/           every other document. With a release (the
@@ -644,14 +644,14 @@ Runtime paths. Config is `~/.config/spark/`: `site.env`, `spark.env`,
 `privacy-terms`, `soul`, `personality`, `faces`, `voice` and `memory`
 (the pre-v1.4 facts file, read until the first write). `voice` (0600)
 is the machine's own voice, `KEY=value`: `SID` and `SID_PT`, its two
-speakers. Awaken writes it, or `spark voice on` on an awake
+speakers. Awaken writes it, or `sk voice on` on an awake
 machine that has none. `personality` (0600) is the paragraph
-`spark awaken` writes after the soul's fixed core. `faces` (0600) is
+`sk awaken` writes after the soul's fixed core. `faces` (0600) is
 `MOOD=frame` per line, every mood, plus `RATE=` and `TEMPER=`. Awaken
 writes it, and every face passes `look.clean` when it is stored and
 again when it is drawn. An older awaken's `words` file is read by
 nothing.
-`theme.env` is a palette a look layer may write, never spark (contract
+`theme.env` is a palette a look layer may write, never sk (contract
 3). `soul` is prose, 0600, yours, never linked from `home/`. `memory`
 there is the pre-v1.4 fallback: the facts live sealed in your store
 since v1.4, and the file is read until the first write.
@@ -662,20 +662,20 @@ State is `~/.local/state/spark/`, 0700:
 - `peer` 0600: what a client's other machine is, one JSON object
   `{url, kind, n_ctx}`, `kind` `spark` or `engine` (`wire.PEER_FILE`).
   The probes write it, and again when the kind they see differs.
-  `spark client URL|off` removes it.
+  `sk client URL|off` removes it.
 - `forge-token` 0600, `ember-token` 0600, `forge-url`, `forge.pid`,
   `forge.log`, `forge.lock`.
 - `router/` (`spark.gguf`, `ember.gguf`, `presets.ini`): the router's
-  models dir, written by `spark serve`.
-- `mcp-tools` 0600: the tools `spark mcp` last listed, one line a tool
+  models dir, written by `sk serve`.
+- `mcp-tools` 0600: the tools `sk mcp` last listed, one line a tool
   and a stamp line a server (contract 16), read by the prompt line's
-  prefix and by `spark do`.
+  prefix and by `sk do`.
 - `mcp-values` 0600: each tool's purpose and its arguments' values, as
   a trusted server's list and rows said them (contract 16). The prompt
   line's prefix alone reads it.
 - `machine/` 0700: `NAME.facts` and `NAME.now`, 0600, what a program
   of this machine such as the desktop writes for the prompt line
-  (contract 4). spark reads it and never writes it.
+  (contract 4). sk reads it and never writes it.
 - `line-seen` 0600, on a client: where its last line turn landed, and
   the `FORGE`'s newest thread and its turns then
   (`forge.LINE_SEEN`). A client's `??` reads it.
@@ -691,11 +691,11 @@ State is `~/.local/state/spark/`, 0700:
   prompt empties it, and the next question and the shell's exit remove
   it.
 - `notice-shown` holds the program license identifier. An older empty
-  marker triggers one notice on transition. The screens of `spark
+  marker triggers one notice on transition. The screens of `sk
   setup` and its rows in a pipe carry the terms and the warning, so
   both write the marker. `get` prints them itself with `--clone-only`,
   and before the setup of a release older than the screens. In a dumb or
-  narrow terminal, `spark setup` prints its terms after the banner,
+  narrow terminal, `sk setup` prints its terms after the banner,
   before its first question and before any write. Without `--yes` it
   asks `* go on? [no]: ` once
   (`question()`). A no prints `* nothing changed` and ends setup, exit
@@ -706,21 +706,21 @@ State is `~/.local/state/spark/`, 0700:
   value tells setup that the current terms were shown a moment ago.
   Setup asks only the question, or nothing where it would not ask.
   A no there prints `* nothing set up -- ~/.spark/bin/spark setup when
-  you are ready`, the clone's own path, exit 0. `spark update` prints
+  you are ready`, the clone's own path, exit 0. `sk update` prints
   the lines once without a matching marker, a terminal or not,
-  with no question, and does not read the seam. `spark ver --credits`
+  with no question, and does not read the seam. `sk ver --credits`
   prints them every time.
 - `replaced.bash` and `replaced.zsh`: what each key did in that shell
   before the widget bound it, `NAME<TAB>KEY<TAB>binding` a line, `-` for
-  nothing. The widget writes it only when it differs, and `spark keys`
+  nothing. The widget writes it only when it differs, and `sk keys`
   reads it.
 - `look` 0600: the living prompt's state for the widgets (contract 6),
   written by `look.render` alone. `news`, `news-seen` and `last-seen`
   are gone: nothing reads or writes them, and an older machine's copies
-  go with the state at `spark uninstall`. `loads.json` maps a model
+  go with the state at `sk uninstall`. `loads.json` maps a model
   file to its last load in seconds (`engine.record_load`), for the
   waking bar's estimate.
-- `threads/`: pre-v1.4 plaintext threads only. `spark user claim` seals
+- `threads/`: pre-v1.4 plaintext threads only. `sk user claim` seals
   them away. A sealed thread of the same id is replaced only when its
   messages start the plaintext ones, what a crashed claim leaves
   (`forge._claimed_part`). Otherwise that plaintext thread stays, said
@@ -761,12 +761,12 @@ Data is `~/.local/share/spark/{engine,models,voice}`, `voice` only
 once the voice was turned on. Tools are linked into `~/.local/bin`:
 `spark`, `explain`, and `sk` and `fsk`, two more names for `spark`.
 Another program's `sk` or `fsk` is never replaced.
-`spark uninstall` (`lib/spark/uninstall.py`) removes all of it but the
+`sk uninstall` (`lib/spark/uninstall.py`) removes all of it but the
 sealed stores, the account keys and your prose. The soul and its
 personality stay. The faces and voice files go, and an older awaken's
 words file.
 `--purge` takes those too. It runs bootstrap once first, headless
-undone through its row. It gives back a look an older spark set, as
+undone through its row. It gives back a look an older sk set, as
 the `handback` row does (contract 1). It never runs `site.apply` or
 `check.refresh` after: each would put things back. Root steps become
 `todo` rows when sudo refuses. The clone goes last, only when it is
@@ -801,7 +801,7 @@ and may change freely.
    A line of its own says what the speed cap held
    back, when it did. `--fetch URL DEST SHA` runs the download primitive
    alone: download, verify sha256, or die having removed its own partial
-   file. `spark check --chaos` rehearses that. Nothing else calls it.
+   file. `sk check --chaos` rehearses that. Nothing else calls it.
    `--dry-run` prints rows `ok|would|skip|todo <what>  <why>` and ends
    with `Nothing to do` or `N to do`. A `todo` needs the user, such as a
    placeholder in site.env. `--dry-run` never calls sudo. An apply run
@@ -810,14 +810,14 @@ and may change freely.
    `N changed -- M need you`. Its `ok` and
    `skip` rows and its section headers are silent unless `--verbose`,
    because a converged machine has nothing to report. `--dry-run` stays
-   the full report: `spark check`'s configs row and
+   the full report: `sk check`'s configs row and
    `tests/install_test.sh` read those rows. An apply run that will need
    root asks for sudo once, before it touches anything (`sudo_upfront`),
    and only at a terminal. Over ssh or a pipe there is nobody to answer,
-   and a run needing no root, such as `spark update` on a converged
+   and a run needing no root, such as `sk update` on a converged
    machine, must not be made to ask. What needs root is what the dry run
    marks `(sudo)`: `root_pending` runs it first and names those rows in
-   the ask, `spark needs sudo once, now, for packages.` With none
+   the ask, `sk needs sudo once, now, for packages.` With none
    pending there is no ask. So a user with no sudo, a standard account
    on a shared Mac, sets up a machine with no model. No sudo on the
    machine at all, with a root step pending, is one line and exit 1, up
@@ -831,27 +831,27 @@ and may change freely.
    `~/.bashrc` nor holds the marker shadows the hook on a console login.
    The `rc-login` row appends the same marked line there. The line is
    added whatever the keys are: it carries `PATH`, `TAB` completion,
-   the `? words` line and the row above the prompt. `spark setup` asks
+   the `? words` line and the row above the prompt. `sk setup` asks
    at a terminal whether to add the keys too (`setup._keys`). A no is
    written as `KEYS=off` in `keys.env` with the other writes
    (`setup._write`), never before. So a setup that stops at a question
-   leaves no file. `spark keys off` writes the same line and touches no
-   rc file. `spark uninstall` removes the rc line, through a symlink
+   leaves no file. `sk keys off` writes the same line and touches no
+   rc file. `sk uninstall` removes the rc line, through a symlink
    too (`uninstall.strip_rc_line`). It reads and writes bytes, through
    a temp file renamed over the link's target. A link into a git work
    tree is another project's tracked file (`uninstall.rc_tracked`, a
    `.git` above the target). It is left as it is, and one `!` line
-   names the file. `spark keys` says `off` and why when the rc file
+   names the file. `sk keys` says `off` and why when the rc file
    lacks the line or the shell has no prompt line (`keys.no_line`), and
-   `spark keys on` never promises keys such a shell cannot load. Three
+   `sk keys on` never promises keys such a shell cannot load. Three
    hand-back
    rows cover what older sparks made. The `micro` row removes the plugin
    links a pre-v1.10 install left under `~/.config/micro` and names the
    app's own repository. The `agent` row removes the Pi runtime v1.104
    to v1.105.1 kept under the data directory, once, and says `the Pi
-   runtime is off this machine now`. The `handback` row, run by `spark
+   runtime is off this machine now`. The `handback` row, run by `sk
    update`,
-   gives back the look a pre-v1.62 spark set: the stock console palette
+   gives back the look a pre-v1.62 sk set: the stock console palette
    and font, a loud boot, the motd and `/etc/issue`. On macOS it removes
    the Terminal.app spark profiles. It is idempotent, and once it acted
    it says `the look is off this machine now`.
@@ -896,9 +896,9 @@ and may change freely.
    The keys:
    - `site.env`: `SITE_NAME SITE_USER SITE_SET_HOSTNAME SITE_PEER_AI_URL
      SITE_PEER_SSH SITE_AI_MODEL SITE_EMBER_MODEL SITE_AI_BUDGET
-     SITE_AI_BUILD SITE_HEADLESS SITE_SHARE`. A key an older spark
+     SITE_AI_BUILD SITE_HEADLESS SITE_SHARE`. A key an older sk
      wrote, such as `SITE_THEME` or `SITE_QUIET_START`, still loads: a
-     well-formed key spark does not know is not refused, and nothing
+     well-formed key sk does not know is not refused, and nothing
      reads it.
    - `spark.env`: `SPARK_PORT SPARK_BASE_URL SPARK_PREFER_URL
      SPARK_SERVE_HOST SPARK_ENGINE_DIR SPARK_MODELS_DIR SPARK_MODEL
@@ -919,37 +919,37 @@ and may change freely.
      slot's warm prefix. The `serve` row says the slots and the cells.
      `SPARK_FORGE_CERT` and `SPARK_FORGE_KEY` are the page's
      certificate pair, PEM files, the key 0600, both or neither: with
-     them the page serves https (`spark serve https`, contract 9).
+     them the page serves https (`sk serve https`, contract 9).
      `SPARK_FORGE_NAME` is the name in the page's HTTPS links; otherwise
      links use the bound address. `SPARK_FORGE_NETWORKS` is an optional
      file-only list of approved profile and origin hashes, or `local`.
-     `spark serve https --wifi add` checks the active protected Wi-Fi
+     `sk serve https --wifi add` checks the active protected Wi-Fi
      profile through NetworkManager and requires a matching .local name.
      The page and its certificate guide follow one approved private IPv4
      address. An unknown profile, missing tool, different name or fixed
      address mismatch gives loopback. The engine is separate.
      `SPARK_CA_FILE` is a PEM bundle beside
-     the system store for every https request spark makes itself. The
-     downloads run through curl, which does not read it. What `spark
+     the system store for every https request sk makes itself. The
+     downloads run through curl, which does not read it. What `sk
      client URL --ca FILE` and `--pin FINGERPRINT` save lives under
      `~/.config/spark/trust/`, one file a host, 0600. A root
      verifies that host by name and no other host. `--pin` with the
      page's own fingerprint keeps that one certificate. With its root's
-     fingerprint it saves the root, for that host only. The pair `spark
+     fingerprint it saves the root, for that host only. The pair `sk
      serve https own` mints lives under `~/.local/state/spark/https/`.
      `SPARK_REVEAL_CPS` is optional: the reveal pace in characters a
-     second (`spark reveal`).
-     `SPARK_LOOK` is `auto`, `on` or `off`, `off` until `spark awaken`
-     sets `auto` (`spark look on|off|auto`). Motion, colour and words
+     second (`sk reveal`).
+     `SPARK_LOOK` is `auto`, `on` or `off`, `off` until `sk awaken`
+     sets `auto` (`sk look on|off|auto`). Motion, colour and words
      follow it, each by its own `auto` rule (`look.active`): a terminal,
      not `TERM=dumb`, and for colour `NO_COLOR` unset. An older
      `SPARK_LOOK_*` key still loads, and nothing reads it.
-     `SPARK_HEIGHT` is 1 to 5, default 1 (`spark height N`). The 6
+     `SPARK_HEIGHT` is 1 to 5, default 1 (`sk height N`). The 6
      `SPARK_*_SGR` variables are environment only, never read from a
      file.
      `SPARK_VOICE` is `off`, `clear` or `on`, default `off`, anything
-     else `off` (`spark voice clear|on|off`). `SPARK_VOICE_RATE` is the
-     clear voice's speed, 50 to 300, default 100 (`spark voice rate
+     else `off` (`sk voice clear|on|off`). `SPARK_VOICE_RATE` is the
+     clear voice's speed, 50 to 300, default 100 (`sk voice rate
      N`). `SPARK_VOICE_DEVICE` is the ALSA device the voice plays to
      and listens on (Linux), such as `plughw:1,0`, default ALSA's own.
      `SPARK_VOICE_LEAD_MS`, 0 to 1000, is environment only, never read
@@ -961,7 +961,7 @@ and may change freely.
    - `models.env`, and `~/.config/spark/models.env` for your own rows:
      `MODEL_<NAME>="<file> <url> <bytes> <sha256> <ram_gb>"`, with
      `MODEL_<NAME>_LICENSE="<name> <url>"` on every row.
-     `MODEL_<NAME>_TESTED="line"` marks a row proven on `spark line`.
+     `MODEL_<NAME>_TESTED="line"` marks a row proven on `sk line`.
      With an open license (`config.OPEN_LICENSES`: Apache-2.0 or MIT) it
      is a row `auto` may pick. The API's `open` reports this catalog
      rule. For three GGUF files with no quantizer declaration,
@@ -971,7 +971,7 @@ and may change freely.
      your declaration separately from the file review.
      `MODEL_<NAME>_GROUND="<kept>/<run> <YYYY-MM-DD>"` is the grounding
      audition's score, written by hand from a `tests/audition.py --json`
-     run, the way `_TESTED` carries the line proof. `spark model list`
+     run, the way `_TESTED` carries the line proof. `sk model list`
      shows it in the proof column and spark.forgewright.ai/models/
      renders it. The list's order is the priority: `auto` takes the
      first tested row that fits, for the prompt line and for the chat
@@ -997,29 +997,29 @@ and may change freely.
    - `~/.config/spark/voice`: the machine's own voice, `SID SID_PT`,
      the English speaker and the Portuguese one. Its reader takes
      these two keys and ignores any other line, so a file an older
-     spark wrote keeps its speaker. A speaker that is missing or out
+     sk wrote keeps its speaker. A speaker that is missing or out
      of Kokoro's table reads as no voice.
    - `~/.config/spark/theme.env`: a palette a look layer may write,
      `THEME_BG THEME_FG THEME_ACCENT THEME_MUTED THEME_ANSI_0..15`.
-     spark writes none. `THEME_LOGO` is optional: 6 colour names, one
-     per banner row, `bright-` allowed. `spark ver` draws the logo in
+     sk writes none. `THEME_LOGO` is optional: 6 colour names, one
+     per banner row, `bright-` allowed. `sk ver` draws the logo in
      them (`cli.recolour`), and the bar line takes its accent slot from
      the file (`bar._accent`). Without the file both keep their own.
    - `~/.config/spark/keys.env`: the keys the widgets bind, written by
-     `spark keys` alone: `KEYS_ASK KEYS_RECALL KEYS_HEIGHT KEYS_LISTEN
+     `sk keys` alone: `KEYS_ASK KEYS_RECALL KEYS_HEIGHT KEYS_LISTEN
      KEYS_STOP`, each `Esc a`, `Ctrl-g` or `none` (`keys.NAMES`,
      `keys.CTRL_OK`). Both widgets read it line by line as the shell
      starts, never sourced. A value of another shape keeps the default.
-     `KEYS` is `on` or `off`, absent is `on` (`spark keys on|off`,
+     `KEYS` is `on` or `off`, absent is `on` (`sk keys on|off`,
      `keys.is_on`). With `off` the widgets bind none of the 5 and leave
      the Esc wait alone. Enter, Ctrl-U, Ctrl-L, paste, the `? words`
      line and the row work as with the keys on. The per-key lines are
      kept across off and on.
-   - `~/.config/spark/mcp.env`: the MCP servers spark may start
-     (contract 16), written by `spark mcp add`, `rm` and `trust`, 0600:
+   - `~/.config/spark/mcp.env`: the MCP servers sk may start
+     (contract 16), written by `sk mcp add`, `rm` and `trust`, 0600:
      `MCP_SERVER_<NAME>="<absolute path> [words]"`, `NAME` matching
      `[A-Z][A-Z0-9_]{0,31}`, and `MCP_SERVER_<NAME>_TRUST`, `yes` or
-     `no`. `MCP_SERVER_<NAME>_PIN` is what `spark mcp trust NAME on`
+     `no`. `MCP_SERVER_<NAME>_PIN` is what `sk mcp trust NAME on`
      saw: the program's sha256, `launch=<sha256>` of its resolved path
      and argument vector, and `tool=flag` for each tool. The flag is
      `r` (reads), `d` (may destroy) or `-` (`mcp.pin_value`). A key that
@@ -1028,7 +1028,7 @@ and may change freely.
    then default. Empty values do not hide a lower-precedence value.
    `tests/config/cases.json`, run by `tests/smoke.py`, holds the shared
    shell and Python fixtures.
-4. `spark line --cwd D --shell S` reads the prompt buffer on stdin and
+4. `sk line --cwd D --shell S` reads the prompt buffer on stdin and
    prints two lines. Line 1 is `cmd<TAB>command`, `danger<TAB>command`,
    `answer` or `error`. Line 2 is the hint, the answer or the reason:
    one line, cut at a word to a character budget. A hint or a reason is
@@ -1043,12 +1043,12 @@ and may change freely.
    Reference block in the user message. Line 1 is never repainted:
    still wrong, it lands and the hint names what to check.
    With knowledge on, the first question can name a single
-   `spark VERB` directly. Its stored help then supplies the Reference
+   `sk VERB` directly. Its stored help then supplies the Reference
    block within the usual size limit. Other questions keep the
    search confidence threshold. The model is asked to write hints
    and answers in the language of the question unless asked otherwise,
    preserving command syntax and supplied values. When the command is
-   `spark model`, line 2 names the model that answers, asked of that
+   `sk model`, line 2 names the model that answers, asked of that
    engine at that moment (`cli._running`), in English, Spanish or
    Portuguese. Without a name or a language it knows, the model's own
    hint stays.
@@ -1072,9 +1072,9 @@ and may change freely.
    end, and one that runs another command (`ssh HOST ls -la`) up to
    that command. `command` is a word the manual's list of commands
    lacks. `verb` is a word or an
-   option spark does not take, and `placeholder` a `<name>` left in the
+   option sk does not take, and `placeholder` a `<name>` left in the
    line. `quote` is a quote, a `$(` or a backtick left open. `slot` is
-   a capital word of spark's own help copied as it stands, such as
+   a capital word of sk's own help copied as it stands, such as
    `NAME` or `URL`. A slot is the user's own value, so it is never
    asked again: the line lands and its hint ends `type the NAME before
    Enter`. `value` is a tool call's value copied from the tool block's
@@ -1082,16 +1082,16 @@ and may change freely.
    (`persona.tool_stand_ins`, #168), and it is asked again. Unknown is
    not wrong: a program with no
    entry, or a line the judge cannot read, earns no finding. On
-   spark's own commands the judge reads the help's rows and the
+   sk's own commands the judge reads the help's rows and the
    completion's words (`grounding.spark_tree`). A leading option must
    be one `bin/spark` answers, such as `--version`. A verb's options
    are held to its own
-   `-h`, the store's `spark VERB` entry, and a verb with no entry is
+   `-h`, the store's `sk VERB` entry, and a verb with no entry is
    unknown. Where the words a verb takes first are a closed set, the
    word must be one its rows or the completion list. Where a row writes
-   two words, the second is held too: `spark serve boot maybe` is a
-   finding. So is a word after one its row ends with (`spark keys off
-   x`). The words of `spark keys` are closed by the completion's own
+   two words, the second is held too: `sk serve boot maybe` is a
+   finding. So is a word after one its row ends with (`sk keys off
+   x`). The words of `sk keys` are closed by the completion's own
    list. A manual's list of commands closes a program's first word
    only when it can be trusted whole (`intake.command_set`). The reader
    takes an alias in parentheses, as in `search (se)`, and a tag that
@@ -1102,24 +1102,24 @@ and may change freely.
    taking. The judge takes a word of either. The list is stored with a
    version (`intake.COMMANDS_V`). One of another version reads as no
    list, so it closes nothing until the store is built again. The
-   line's prefix carries spark's own commands as a map
-   (`grounding.shell_map`), made from the rows of `spark help`. It is
+   line's prefix carries sk's own commands as a map
+   (`grounding.shell_map`), made from the rows of `sk help`. It is
    one help row a line (`grounding._map_lines`): every form the row
    writes, in full, then ` -- ` and the row's own words. No `a|b` is
    written, because a model copies what it reads, and `<words>` is
    `WORDS`. `tests/smoke.py` holds the map within `grounding.MAP_MAX`,
    3800 characters. Its first line says the commands are for a
-   question about spark itself, and that a word in capitals stands for
+   question about sk itself, and that a word in capitals stands for
    the user's own text, written as they wrote it. The brief
    (`persona.MODE_LINE`) puts the machine first: every question about
    it takes the system's own command. Then it names the topics that
-   are spark's own, and says the system's users, services, packages,
-   files, logs and network are never spark's. It never says what the
+   are sk's own, and says the system's users, services, packages,
+   files, logs and network are never sk's. It never says what the
    model itself can or cannot do: such a sentence bred answers that
    refused. It asks for the user's own words and names as written, and
    for the help's own word (`NAME`, `URL`) where the user gave no
    value. It
-   says spark keeps the last answer and the facts it was told. Its
+   says sk keeps the last answer and the facts it was told. Its
    last sentence is one rule. A check or an action on this machine
    (reach a host, download, remove, install, record, look up a
    setting) is always kind=cmd with the command that does it. It is
@@ -1133,7 +1133,7 @@ and may change freely.
    (`XDG_CURRENT_DESKTOP`, else a socket: `persona.COMPOSITORS`). It
    is Wayland or X11, or a text console or an ssh login with no
    graphical display. The other shell modes take that sentence too,
-   where "Keyboard only, no GUI" stood. After spark's own commands
+   where "Keyboard only, no GUI" stood. After sk's own commands
    comes the machine picture (`persona.machine_picture`). It names the
    apps from their desktop entries, and how each came: the folder its
    entry is in (`persona.APP_DIRS`). It says which of `persona.KNOWN`,
@@ -1165,7 +1165,7 @@ and may change freely.
    which is never read then. The tools are the directory
    `SPARK_LINE_BENCH_MCP` names, or none. So the line
    audition's picture is never the machine's that runs it. With no
-   file a bench turn reads this machine: `spark bench --line` measures
+   file a bench turn reads this machine: `sk bench --line` measures
    the person's own line. The request fits the line's slot
    (`persona.line_slot`). That is `engine.SPARK_LINE_CTX` where a chat
    model is served beside it, else `wire.ctx`. The system message gets
@@ -1176,15 +1176,15 @@ and may change freely.
    values, then its purposes, then whole servers from the end. A cmd
    reply may start with a listed tool's exact name, of one server
    alone, and no program here may answer to it. Then it is that tool's
-   call: `out_mute` is `spark mcp call out out_mute`, the words after
-   it kept (`cli._called`, `mcp.as_call`). So is `spark out_mute`,
-   where the word is no verb of spark's own. A call's bare values,
+   call: `out_mute` is `sk mcp call out out_mute`, the words after
+   it kept (`cli._called`, `mcp.as_call`). So is `sk out_mute`,
+   where the word is no verb of sk's own. A call's bare values,
    words with no `=`, go in order to the required arguments it lacks
-   (`mcp.keyed`, #168), when there are no more of them: `spark mcp call
+   (`mcp.keyed`, #168), when there are no more of them: `sk mcp call
    apps apps_open mpv` is `name=mpv`. The command is rewritten where it
    is read, before the judge and the danger checks, so
    `persona.tool_danger` reads the call. An
-   answer in words may name one of spark's own commands: `spark VERB`
+   answer in words may name one of sk's own commands: `sk VERB`
    with a verb of the tree, never inside a noun phrase
    (`cli._own_named`). Or it may tell the user which program to run
    (`cli._tool_named`): the word after use, run, try, type, execute or
@@ -1192,7 +1192,7 @@ and may change freely.
    answer is asked again once for the command itself
    (`cli._as_command`, `OWN_AGAIN`, `TOLD_AGAIN`). The second reply
    lands only when the judge clears it (`_Early.only`). It must be a
-   spark command, or for a named program a command of the system. The
+   sk command, or for a named program a command of the system. The
    answer may have named the wrong program. Else the answer
    stands as it came. Such an answer's line 1 waits for its words, and
    with `SPARK_KNOWLEDGE=off` no answer is asked again. A second ask
@@ -1239,7 +1239,7 @@ and may change freely.
    seam. Each reply read appends one JSON line there, 0600: `stream`,
    `content` and `finish`, nothing of the request (`wire._record`).
    `tests/use_cases.py` replays them.
-   `SPARK_LINE_BENCH=1` (`spark bench --line`, the audition) keeps the
+   `SPARK_LINE_BENCH=1` (`sk bench --line`, the audition) keeps the
    turn's numbers, marked `bench`, and opens no thread. A `danger`
    line's hint may open with `<- <facts> -- `: `persona.blast`'s count
    for a recursive `rm`, the files, bytes and git-tracked, read from the
@@ -1267,18 +1267,18 @@ and may change freely.
    Makefile. So it is no proof, past the heads whose every option reads
    (`persona.GLOB_READS`: du, ls, wc, grep, head and the like). The
    widgets show the proof in the hint row after the command runs and
-   offer it on `Esc s`. `spark do` offers it after
+   offer it on `Esc s`. `sk do` offers it after
    each confirmed step like a step of its own: Enter runs it,
    `do.PROOF_TIMEOUT` seconds at most. `e` edits it, and the edit runs
-   when `proof_ok` still takes it, else it is skipped. `spark do` shows
+   when `proof_ok` still takes it, else it is skipped. `sk do` shows
    the result and sends the model the exit code alone: a proof's output
-   never rides a request. `spark do` lands each step's feedback on the
+   never rides a request. `sk do` lands each step's feedback on the
    thread the moment the step ran (`do.land`). The feedback is the
    command that ran, `edited from` the proposal when the user changed
    it, its exit code, the proof that ran and its exit code. So the last
    step of a run is recorded like every other. After a step that is
    not read-only (`judge.read_only`), the feedback ends with what it
-   changed, as spark read it (`do.told`). In a sandbox that is every
+   changed, as sk read it (`do.told`). In a sandbox that is every
    path whose status or bytes moved in the copy (`sandbox.state`, the
    review's own reading), or `This step changed no file.` after a step
    that can destroy data. Outside one it is the paths the step names,
@@ -1308,7 +1308,7 @@ and may change freely.
    The task grammar (`do.DO_SCHEMA`) separates an action from a result.
    A result has empty command and proof strings. An engine that returns
    an action with a result still fails validation. In a plain run,
-   spark reports the recorded failure instead of repeating a claim of
+   sk reports the recorded failure instead of repeating a claim of
    success. A run without an executed step, a last step that could not
    run or a skipped check still outstanding is incomplete. The model
    still judges whether successful steps meet the user's whole goal.
@@ -1351,22 +1351,22 @@ and may change freely.
    `dnf` and `yum` with `clean`, and `zypper` with `clean` or `cc`.
    So are `pacman -Sc`, `paccache -r` and `brew cleanup`. Its options
    are read only before the
-   command word, so `dnf search clean` stays plain. spark's own lines
-   hold the verbs that destroy or end logins, and `spark serve off`,
-   which stops the engine and the page. `spark client URL` stops them
+   command word, so `dnf search clean` stays plain. sk's own lines
+   hold the verbs that destroy or end logins, and `sk serve off`,
+   which stops the engine and the page. `sk client URL` stops them
    too and answers from another machine from then on, so it is one;
-   `spark client off` is plain. They hold a sandboxed run
-   applied unseen or dropped (`spark do --accept`, `--discard`) and a
-   ledger cleared (`--ledger clear`) too. So `spark do` asks for the
+   `sk client off` is plain. They hold a sandboxed run
+   applied unseen or dropped (`sk do --accept`, `--discard`) and a
+   ledger cleared (`--ledger clear`) too. So `sk do` asks for the
    typed `yes` there, and the page for its confirm. On the prompt line
    `persona.is_dangerous` always wins. Past it the model's own flag
-   marks a command, lowered when spark's read-only proof holds for
+   marks a command, lowered when sk's read-only proof holds for
    every stage (`judge.read_only`). On a command whose every stage is
-   `spark` (`judge.own`) that flag is dropped: spark's own list is the
-   whole answer there (`cli._Know.flagged`). A line that mixes spark
-   with another command, or whose effect cannot be read, is not spark's
+   `sk` (`judge.own`) that flag is dropped: sk's own list is the
+   whole answer there (`cli._Know.flagged`). A line that mixes sk
+   with another command, or whose effect cannot be read, is not sk's
    own and keeps the model's flag. So does `SPARK_KNOWLEDGE=off`.
-   `spark do` lowers the model's flag the same way (`do.propose`): a
+   `sk do` lowers the model's flag the same way (`do.propose`): a
    step whose every stage reads, `du -sh * | sort -rh | head`, asks for
    Enter, not `yes`. `proof_ok` denies any abbreviation of a
    denied long option. `do.danger` reads past one shape alone
@@ -1379,20 +1379,20 @@ and may change freely.
    A `sudo` step is a danger step: the typed `yes`. A
    goal is at most `do.DO_GOAL_MAX` (8 kB), else one signed line, exit
    2, nothing sent. The budget keeps the goal whole, so it must fit.
-   The OS is `spark do`'s harness. An agent's harness is its tools, its
-   permissions, its context, its triggers and its memory. spark brings
+   The OS is `sk do`'s harness. An agent's harness is its tools, its
+   permissions, its context, its triggers and its memory. sk brings
    only the last. The tools are the programs on PATH and their man
    pages: a step refused for an option brings back its own page's
    lines. The permissions are the kernel's sandbox (bubblewrap's
    namespaces and no_new_privs, `sandbox-exec` on macOS) and the user's
    Enter or `yes`. The context is the shell: the directory, the exit
    code, the output. The triggers are the OS's own timers starting
-   `spark do --sandbox --detach`: a systemd user timer, launchd, cron, a
-   `spark watch` line. The memory and the audit are the `FORGE`'s sealed
+   `sk do --sandbox --detach`: a systemd user timer, launchd, cron, a
+   `sk watch` line. The memory and the audit are the `FORGE`'s sealed
    threads. No tool schema rides a request: a small model's context
-   holds the task, not the harness. The MCP tools `spark mcp` listed
-   ride as `spark mcp call` lines, names and titles alone (contract 16).
-   `spark do` is bounded, measured and
+   holds the task, not the harness. The MCP tools `sk mcp` listed
+   ride as `sk mcp call` lines, names and titles alone (contract 16).
+   `sk do` is bounded, measured and
    held. A proposal's messages fit the served context (`do.budget`):
    `SPARK_CTX`, 8192 when unknown, at `reveal.CHARS_PER_TOKEN`, a
    `CTX_SHARE` of 0.8, less the system message and the reply's
@@ -1409,7 +1409,7 @@ and may change freely.
    `stopped` and `quit`, with `held` and `man` as numbers on a step.
    What a step
    printed passes `do.hold` before a program sees it or it rides a
-   request: `text.SOURCE_SHAPES`, plus spark's own secrets held by their
+   request: `text.SOURCE_SHAPES`, plus sk's own secrets held by their
    contents wherever they appear (`do.own_secrets`). Those are the
    api-token, the file `SPARK_API_KEY_FILE` names, the forge-token, the
    ember-token, the shared engine's token, the account key and the
@@ -1437,12 +1437,12 @@ and may change freely.
    run's and a program's. Every step runs as `sandbox.shell_argv` says:
    the login shell with `-c`, and zsh with `+o nomatch` too. A model
    writes for bash, so an unmatched glob stays a word, as in bash.
-   `spark do --sandbox` (`lib/spark/sandbox.py`)
+   `sk do --sandbox` (`lib/spark/sandbox.py`)
    moves the user's Enter and never removes it: containment replaces
    the per-step Enter, and the Enter moves to the apply.
    `sandbox.probe()` answers first (the `sandbox` row). A no is one
    signed line with the reason and the install line, exit 2.
-   `sandbox.new_run` refuses a run dir inside the cwd (`spark do -- the
+   `sandbox.new_run` refuses a run dir inside the cwd (`sk do -- the
    sandbox needs a project directory, not ~ or /`) and a sixth run
    running or waiting (`SANDBOX_MAX_WAITING` 5, the count and the mkdir
    hold `runs/.lock`). Linux is one bwrap a step: `--ro-bind / /`, the
@@ -1485,7 +1485,7 @@ and may change freely.
    `[cwd]` names the clone. It allows by default, because a deny-default
    profile breaks dyld. It denies every network socket, TCP and unix, so
    the ssh and gpg agents are out of reach. It denies reads of /Users,
-   /Volumes, the home, spark's state and config, /private/etc/spark and
+   /Volumes, the home, sk's state and config, /private/etc/spark and
    the temp dirs (/private/var/folders, /private/tmp, /private/var/tmp).
    It denies reads of the system keychain, root's home and the package
    manager's service config (/opt/homebrew/etc, /usr/local/etc). The
@@ -1521,7 +1521,7 @@ and may change freely.
    is held: one line says so, the model hears why (`do.UNASKED_DELETE`),
    and the turn's kind is `refused`. The same step again ends the run.
    `persona.deletes` is the cheap pre-check; the guard is the copy
-   itself. After each step spark reads what the copy lost against the
+   itself. After each step sk reads what the copy lost against the
    project (`sandbox.lost`: a file or link gone, or a file emptied,
    whose bytes are nowhere the copy added). On a keep run that stops the
    run and the review refuses those paths (`sandbox.KEPT`), so no apply,
@@ -1580,7 +1580,7 @@ and may change freely.
    Both interfaces report error, never done, and retain the run.
    A retry computes the remaining differences and needs a fresh review.
    Completed files already matching the copy are skipped. The original
-   start time stays. Before deleting a tree, spark records its inventory
+   start time stays. Before deleting a tree, sk records its inventory
    and file identities. It records each intended removal and the parent
    directory's resulting metadata. After a crash the last removal
    can lack its receipt. Only that child may be absent with the same
@@ -1614,11 +1614,11 @@ and may change freely.
    line points at `--accept`. `--accept ID` applies without showing,
    every named refusal still holding. `--discard ID` drops it. Each
    claims the run first (`sandbox.claim`: its lock taken here) and
-   refuses one still running (`run ID is still running`). Bare `spark`
+   refuses one still running (`run ID is still running`). Bare `sk`
    and the bar line say `N runs waiting` (`bar.waiting`), a running run
    not counted. `--` ends the options: a goal that starts with `-` or is
    `help` is words. Without it, a first word that starts with `-` and is
-   not an option is refused (`no option -x`, exit 2). `spark line
+   not an option is refused (`no option -x`, exit 2). `sk line
    --paste` is the paste inspection: a multi-line paste on stdin, no
    command back. It answers one `answer` or `danger` line naming what
    the paste does, and a locally dangerous line forces `danger` whatever
@@ -1633,7 +1633,7 @@ and may change freely.
    ending a paste. `Ctrl-C` cancels it. Two or more lines into an empty
    prompt get the
    answer in the hint row. The paste itself always lands in the buffer
-   untouched, and nothing runs until the user's own Enter. `spark off`
+   untouched, and nothing runs until the user's own Enter. `sk off`
    and `SPARK_OFF` disable it. Exit 0 for the first 3 kinds, 1 for
    error. A buffer starting with `??` continues the newest thread, kept
    or not. A file that is a header alone is skipped: a thread a program
@@ -1649,7 +1649,7 @@ and may change freely.
    another client moved it, `??` goes on there. No clock is compared.
    Any trouble falls back to the local store. A turn whose line 1 went
    out is on its thread even when the person moves on before the rest.
-   The widgets stop `spark line` at the next Enter, key or prompt: a
+   The widgets stop `sk line` at the next Enter, key or prompt: a
    SIGTERM, a Ctrl-C's SIGINT, or line 2's write into a reader gone.
    Each keeps the question and the command handed over (`cli._Landing`),
    so `??` goes on with the newest answer. The fix after an explain (`?
@@ -1665,8 +1665,8 @@ and may change freely.
    can change a newer line.
    Its pulse stops before line 1: once editing resumes, the cursor can
    move to another row. The widget keeps the mark until its hint comes.
-   `SPARK_HINT_ROW=N` in the environment, a digit 1 to 5, lets `spark
-   line`, `spark line --paste` and `spark recall` draw the pulse
+   `SPARK_HINT_ROW=N` in the environment, a digit 1 to 5, lets `sk
+   line`, `sk line --paste` and `sk recall` draw the pulse
    (`text.Busy.hint_row`) N rows above the cursor on `/dev/tty` while
    the model answers. The widgets set it on those 3 calls, N the
    height. Each frame saves the cursor, goes up N rows,
@@ -1679,11 +1679,11 @@ and may change freely.
    answer, a paste's too, and on the done line. It is alarmed on a
    danger and on the failure line. A check row's warning is alarmed
    and its heal pleased. It is puzzled when nothing came, listening
-   on `Esc v`, and thinking before `spark line` and `spark recall`.
+   on `Esc v`, and thinking before `sk line` and `sk recall`.
    Any other line carries the idle face. The face is on when the
    look file says `AWAKE=yes`, `MOTION` and `WORDS` are each `on`,
    or `auto` with
-   `TERM` not `dumb`, and `spark off` is not set. At an idle prompt
+   `TERM` not `dumb`, and `sk off` is not set. At an idle prompt
    the resting face sits alone in that row. Enter erases it, so the
    scrollback keeps none. In zsh a `Ctrl-C` at a prompt leaves none
    either: the next prompt's hook erases the face still standing,
@@ -1698,14 +1698,14 @@ and may change freely.
    in the row. In bash the face is still, because readline has no idle
    timer. Not awake, or with the look `off`, every byte is what it
    was. The row is the one
-   place for spark's lines at the prompt. Each replaces the one before,
+   place for sk's lines at the prompt. Each replaces the one before,
    never one above another. The failure line waits for the
    prompt and is drawn there by the line editor's start (zsh's
    `zle-line-init`, bash's next prompt), so a command's last output row
    is never eaten. The failure line is `* failed (N) -- Esc s asks
    why`, or `HEAD not found; Esc s gets the install line` for exit 127,
    or `last time this fixed it: FIX` from the failure memory.
-   A key `spark keys` moved is named in these lines in place of `Esc
+   A key `sk keys` moved is named in these lines in place of `Esc
    s`, `Esc r`, `Esc k` and `Esc v`. The install request's failure
    context is local to that invocation. The CLI uses it only for
    `install it`; discarding the line cannot change a later question.
@@ -1715,22 +1715,22 @@ and may change freely.
    is not bound. The
    others are `* Enter explains the error`, `* Enter runs the check`
    (the proof), `* Enter remembers the fix`, `* type a question, then
-   Esc s` and `* spark writes here -- Esc k moves it`. A check row
+   Esc s` and `* sk writes here -- Esc k moves it`. A check row
    that turned worse is `! ROW: VALUE -- REMEDY`, and its heal `* ROW:
    ok again, after N` (contract 6). Not awake, each is the same line
    with no face. A hint no longer names the manual it was checked
-   against. A hand-run `spark line` never touches that row, and
+   against. A hand-run `sk line` never touches that row, and
    stdout stays the two lines either way. With `SPARK_VOICE=clear`,
-   `spark line` reads its lines
+   `sk line` reads its lines
    aloud once they are written, from a detached process
    (`voice.aloud_later`, `voice.line_words`). stdout stays this
    contract byte for byte, and the widget waits for no speech. Mode
    `on` never speaks here. The widgets bind `Esc v` and `Esc x` only
    when the voice is on or clear as the shell starts (SPARK_VOICE from
-   the environment, else spark.env). `Esc v` is `spark voice listen
+   the environment, else spark.env). `Esc v` is `sk voice listen
    --buffer`: the words heard land at the cursor, on an empty line as a
    `? ` question, and nothing runs until the user's Enter.
-   `Esc x` is `spark voice stop`. In clear mode `spark do` at a
+   `Esc x` is `sk voice stop`. In clear mode `sk do` at a
    terminal reads aloud too (`voice.Reader`, `voice.step_words`). It
    reads each step, a danger step's warning first. In a block it reads
    every line outside a here-document's body with its symbols, and the
@@ -1744,7 +1744,7 @@ and may change freely.
    first line, through the runtime's C API by ctypes. Its structs are
    mirrored from the pinned `c-api.h`. Each call makes one sentence,
    its language and speed riding the call. Every text is made in the
-   spark process (`voice.process_engine`): no tool is started, so no
+   sk process (`voice.process_engine`): no tool is started, so no
    spoken text is on a command line. A runtime it cannot load is one
    line, `voice.NO_ENGINE`, and silence. Mode on is the kept speaker,
    with no effect over it (`voice.clip`). On Linux the player is one
@@ -1772,8 +1772,8 @@ and may change freely.
    reply's first sentence goes at its first comma, semicolon or colon,
    or after `voice.FIRST_WORDS` words with none. The shell widgets
    depend on nothing else.
-5. `spark brain --porcelain` prints `<url><TAB><model><TAB>forge|model`
-   and exits 0, or exits 1. `<model>` is the spark role's model, the
+5. `sk brain --porcelain` prints `<url><TAB><model><TAB>forge|model`
+   and exits 0, or exits 1. `<model>` is the `spark` role's model, the
    file stem. `forge` means `/api/health` there says `forge: true`. This
    is the check's only AI probe.
 6. A live widget writes `~/.local/state/spark/widgets/<pid>` containing
@@ -1794,7 +1794,7 @@ and may change freely.
    at each prompt and each line it draws. `SPARK_HEIGHT` in the
    environment wins over `HEIGHT`. The `look` row compares the file with
    what `spark.env` and the faces file say now. The marker is the
-   stamp for `~/.local/state/spark/alert` too, the file `spark check`
+   stamp for `~/.local/state/spark/alert` too, the file `sk check`
    writes when a row changes (contract 7). A prompt pays one `-nt`
    test of it against the marker. A newer file is read with `read
    -r`, line by line, 8 lines at most, never sourced or eval'd. No
@@ -1802,14 +1802,14 @@ and may change freely.
    <text>`, one a row, 8 at most (`check.ALERT_MAX`). A row that
    turned worse is the mark `!` and the mood `alarmed`: ok or na to
    warn or fail, or warn to fail. Its text is `ROW: VALUE -- REMEDY`,
-   the remedy's command, or `spark check ROW` when the row names
+   the remedy's command, or `sk check ROW` when the row names
    none. A heal is `*` and `pleased`, in the row's place: `ROW: ok
    again, after N`. A row that goes from warn or fail to na loses its
    line. One that goes from fail to warn has its text written again
    under the same seq, so nothing new is said. The text is one line
    of printable ASCII with no secret shape, 160 characters at most
    (`check.ALERT_CHARS`). One that is not becomes `ROW needs you --
-   spark check ROW`. A seq only grows. A check's run drops a line 24
+   sk check ROW`. A seq only grows. A check's run drops a line 24
    hours after its change (`check.ALERT_HOURS`). The rows `prompt`
    and `failure` are recorded and never said (`check.ALERT_QUIET`):
    both turn warn when the last shell closes. The rows `serve`,
@@ -1836,20 +1836,20 @@ and may change freely.
    is 24 hours or more from now is passed over, the age a check's run
    applies: a client has no check timer to drop it. It does not use
    the mood: the mark picks the face. It shows
-   one line a prompt in spark's row (contract 4), once in each pane.
+   one line a prompt in sk's row (contract 4), once in each pane.
    What a pane has said lives in memory alone: the highest seq shown
    and the rows whose warning it showed. A heal shows only in a pane
    that showed its warning. A new shell reads the standing file once,
    so it shows a standing warning once. A failure line or the proof
-   line goes first, and the warning waits one prompt. `spark off` is
-   silent, and the lines wait for `spark on`.
-7. `spark check` exits 0 when no row is `fail`, else 1. A `CAPABILITY`
+   line goes first, and the warning waits one prompt. `sk off` is
+   silent, and the lines wait for `sk on`.
+7. `sk check` exits 0 when no row is `fail`, else 1. A `CAPABILITY`
    row never fails. Bare, it prints only the rows that need you, `warn`
    and `fail`, each with its remedy, then the totals line. No header, no
    categories, and `na` rows stay hidden. A machine with nothing to fix
    prints the totals line alone. `--all` prints every row by category
-   under the header. `spark check NAME...` prints those rows, ok or
-   not, then the totals. A name that is no row is `spark check -- no
+   under the header. `sk check NAME...` prints those rows, ok or
+   not, then the totals. A name that is no row is `sk check -- no
    row named NAME`, exit 2. `--porcelain` prints
    `category<TAB>status<TAB>name<TAB>value<TAB>remedy`, every row. A
    run merges its rows into `~/.local/state/spark/check.json` for the
@@ -1869,8 +1869,8 @@ and may change freely.
    and back is none, and a row never seen before is the baseline.
    Every full run prunes the file to `SPARK_HISTORY` days and
    `check.HISTORY_MAX` (2000) records. With `SPARK_HISTORY` off none
-   is kept, and `spark clear --history` removes the file. The step
-   also rewrites `alert` (contract 6). `spark check --history [NAME]
+   is kept, and `sk clear --history` removes the file. The step
+   also rewrites `alert` (contract 6). `sk check --history [NAME]
    [--porcelain]` prints the changes kept, newest first, and runs no
    row. A line is the local date and time, the row, the two statuses
    as `ok -> fail`, and a note. The note is `red N` on a heal, and
@@ -1878,12 +1878,12 @@ and may change freely.
    last line is `* N changes in D days`, or `* no changes kept in D
    days`. `--porcelain` there prints
    `epoch<TAB>row<TAB>from<TAB>to<TAB>red`, the last field empty when
-   there is none. Any other option is `spark check -- --history takes
+   there is none. Any other option is `sk check -- --history takes
    a row name and --porcelain`, exit 2. A name that is no row is
-   refused as above. With history off it prints `spark check --
+   refused as above. With history off it prints `sk check --
    history is off (SPARK_HISTORY)` and exits 0. The `knowledge` row
    asks bootstrap's own question (`intake.fresh`), so its remedy,
-   `spark update`, heals it. It warns `read N ago, this machine
+   `sk update`, heals it. It warns `read N ago, this machine
    changed since`. Programs that wait their turn are ok, said in
    words: `37 waiting their turn`, or `still reading`. The `answers`
    row reads the prompt line's turns of the last `check.ANSWERS_DAYS`
@@ -1891,24 +1891,24 @@ and may change freely.
    questions that got no answer, the turns of kind `empty` (contract
    4). With no question asked it is `na`. It warns when those are
    `check.ANSWERS_MIN` (2) or more, and `check.ANSWERS_SHARE` (2 %) of
-   the questions or more. Its remedy is `spark model list`, because a
+   the questions or more. Its remedy is `sk model list`, because a
    larger model answers more often. Below that it is ok and says the
    count. It is a `CAPABILITY` row and never fails.
-8. Signing. The first line of `spark --help` and of every subcommand's
-   help is `spark <sub> -- <one line>`, plain ASCII, so every terminal
+8. Signing. The first line of `sk --help` and of every subcommand's
+   help is `sk <sub> -- <one line>`, plain ASCII, so every terminal
    can draw it. A refusal signs the same way. An invocation mistake is
-   `spark <verb> -- no word X; spark <verb> -h lists them`, exit 2, and
-   an unknown verb `spark -- no command named X; spark help lists
+   `sk <verb> -- no word X; sk <verb> -h lists them`, exit 2, and
+   an unknown verb `sk -- no command named X; sk help lists
    them`. A failure at run time (`die()`) is `! ` and the line on
-   stderr, never a `spark:` prefix, and bootstrap's errors are the same
-   `! `. A declined yes/no prints `* nothing changed`. `spark setup
-   --` is the offer bare `spark` prints after the banner, on a clone
-   with no `site.env` at a terminal. `spark bar` is core: it answers
-   everywhere. `spark uninstall -- not a terminal: spark
+   stderr, never an `sk:` prefix, and bootstrap's errors are the same
+   `! `. A declined yes/no prints `* nothing changed`. `sk setup
+   --` is the offer bare `sk` prints after the banner, on a clone
+   with no `site.env` at a terminal. `sk bar` is core: it answers
+   everywhere. `sk uninstall -- not a terminal: sk
    uninstall --yes runs it` is the refusal of a non-terminal without
-   `--yes`: the plan printed, exit 2. On WSL 2 the same shape: `spark
+   `--yes`: the plan printed, exit 2. On WSL 2 the same shape: `sk
    serve -- WSL 2 stops with its last window: it cannot stay on and
-   answer (a Linux machine can)` (exit 2), from `spark serve boot on`.
+   answer (a Linux machine can)` (exit 2), from `sk serve boot on`.
 9. The `FORGE` HTTP API. `lib/spark/forgeserve.py` serves it on
    `SPARK_FORGE_HOST:SPARK_FORGE_PORT`: loopback (127.0.0.1) by default.
    Off-host binds require HTTPS. With a certificate and key, the page
@@ -1917,7 +1917,7 @@ and may change freely.
    `lib/spark/__init__.py` reads IPv4 the way the socket layer does, so
    `0`, `0.0` and `00.0.0.0` are `0.0.0.0` and refused like `::`. An
    public address under HTTPS is bound with a warning, said
-   and logged. `spark serve` shares the check. `GET /api/health` answers
+   and logged. `sk serve` shares the check. `GET /api/health` answers
    without a token: `{status, forge: true, name, version, model,
    upstream, models, roles, names}`, where `models` is `{role:
    loaded|unloaded}`, `roles` is `{role: model file stem}` per served
@@ -1940,12 +1940,12 @@ and may change freely.
    besides (`_dispatch` logs `urlsplit().path`). Auth. The forge-token
    is admin: the whole machine and the box account's own store. The box
    account is the code's name for this machine's own login. Every other
-   caller is a named user (`spark user add NAME`) presenting a personal
+   caller is a named user (`sk user add NAME`) presenting a personal
    token, verified against its stored sha256, its data key unwrapped in
    memory only. Every non-human caller is a named user of its own with
    its own token: a script, an app, a CI job. The admin's forge-token is
    the machine's, never shared. The `FORGE` is the account authority,
-   and a client never mints: `spark setup --model none` skips the
+   and a client never mints: `sk setup --model none` skips the
    account row, and `forge.local_store` keeps nothing on a client with
    no login. A client logs in with a token minted here, and the `peer`
    row there says whether this `FORGE` accepts it. `POST /api/login`
@@ -2076,9 +2076,9 @@ and may change freely.
    too, the newest release tag this checkout knows (`version.newest`:
    the refs read, no subprocess). The page's header says `newest
    vX.Y` when that is past the version it runs. `update` under machine
-   runs `spark update` through `/api/run`. `GET /api/stats?days=N` (1,
+   runs `sk update` through `/api/run`. `GET /api/stats?days=N` (1,
    7 or 3650) answers the turns' numbers for the window and `sends`,
-   the rows of `spark stats --sends` for it. A row is day,
+   the rows of `sk stats --sends` for it. A row is day,
    destination, bytes and turns. Bytes count acknowledged model request
    bodies from recorded turns, not all network traffic. Only the admin
    sees this machine-wide report, under activity. A named user gets 403,
@@ -2087,10 +2087,10 @@ and may change freely.
    `GET /api/models` answers this machine's model table:
    `{name, total_gb, budget_gb, budget_pct, backend, cap_note,
    models: model.model_rows}`, what
-   `spark model` on a client prints instead of its own numbers. The
+   `sk model` on a client prints instead of its own numbers. The
    server answers every route from site.env and spark.env as they are
    now: `ForgeServer.cfg` re-reads them when either changes, the
-   forge-token's rule. `spark model NAME` on the machine restarts
+   forge-token's rule. `sk model NAME` on the machine restarts
    spark-serve, not the `FORGE`. The chat, thread and memory routes are
    scoped to the requester's own sealed store: a user's to their
    `users/<name>/`, the admin's to the box account's. Nobody holds a key
@@ -2100,12 +2100,12 @@ and may change freely.
    `kept` counts the kept threads among `threads`, read from
    the plaintext headers without a key. That is the whole of admin
    visibility. `POST /api/users` (admin) takes `{name}` and mints a
-   user as `spark user add NAME` does. It answers `{name, token, link,
+   user as `sk user add NAME` does. It answers `{name, token, link,
    qr}` once. The compatibility fields `link` and `qr` are empty.
    The token is never stored in plaintext. A name
    the verb refuses is 400, one in use 409; it acts, with an audit
    record `user add`. `DELETE /api/users/*` (admin) removes that user
-   as `spark user remove NAME` does: the store and every kept thread,
+   as `sk user remove NAME` does: the store and every kept thread,
    gone, and their sessions die with the verifier. The box account is
    409 `{error: {kind: self}}`, removed at the terminal alone; an
    unknown name is 404; it acts, with an audit record `user remove`.
@@ -2117,7 +2117,7 @@ and may change freely.
    one ten-minute invitation, confirms the screen comparison or cancels,
    and lists, renames or removes one person's devices. The owner may
    request a change to always-on settings on systemd. Only local
-   `spark serve boot --confirm` can apply that request. A request
+   `sk serve boot --confirm` can apply that request. A request
    expires in five minutes or when the process stops.
    `POST /api/phone` starts, polls and claims the single invitation,
    or renews a browser login. `POST /api/my-phone` requires the user's
@@ -2160,7 +2160,7 @@ and may change freely.
    max-age=604800`, one week. The names the page answers to grow by
    `SPARK_FORGE_NAME` and the certificate's DNS names. The links say
    `SPARK_FORGE_NAME` over HTTPS when set. `state/forge-url` keeps the
-   bound address. In own mode (`spark serve https own`) a second, plain
+   bound address. In own mode (`sk serve https own`) a second, plain
    listener runs on the page's port plus one, with two routes and
    nothing else. `GET /` shows a static guide. `GET /ca` is the root in
    DER (`application/x-x509-ca-cert`). No cookie, no token, 404 to
@@ -2189,7 +2189,7 @@ and may change freely.
    off. Kept threads live in `kept/` beside `threads/` in the same
    store. `Store.prune`, `forge.prune_stores`, the stale-header sweep
    and `Store.clear` read `threads/` alone. A kept thread leaves through
-   `/keep off` in `spark chat` (a rename back to `threads/`) or `spark
+   `/keep off` in `sk chat` (a rename back to `threads/`) or `sk
    user remove NAME` (the whole store). Every store method that takes
    an id finds the thread in either directory, `kept/` first. `POST
    /api/threads/<id>/append` puts one message onto the requester's own
@@ -2310,13 +2310,13 @@ and may change freely.
    (`lib/spark/audit.py`, kind `audit`,
    `vault.append_sealed`). The records are `do/run` `{ts, ip, action,
    digest, rc}`, `/api/run` `{ts, ip, action, verb, rc}`, a user minted,
-   removed or rotated `{ts, ip|cli, action, name}` (`spark user
+   removed or rotated `{ts, ip|cli, action, name}` (`sk user
    add|remove|token --new`, `POST /api/users`, `DELETE /api/users/*`,
-   `POST /api/user/token`), `spark serve
+   `POST /api/user/token`), `sk serve
    --login --new` `{ts, cli, action}`, and a tools/call `{ts, cli,
    action, who, server, tool, args, error}` (`mcp/call`, contract 16).
    Numbers and names, never a
-   command's text or its arguments. `spark serve --audit [N]
+   command's text or its arguments. `sk serve --audit [N]
    [--porcelain]` prints the newest N (50 by default), one line each. A
    trail that does not open is one signed line, exit 2. The audit
    rotates at 500,000 bytes and keeps one previous segment. Reads
@@ -2329,7 +2329,7 @@ and may change freely.
    (`off`, `own` or `pair`) and its `link`. In own mode it adds the
    root's `ca` link on the port plus one and that link's QR (`ca_qr`).
    The machine card and a new user's card draw them for the phones.
-   `https` under machine runs `spark serve https own` through
+   `https` under machine runs `sk serve https own` through
    `/api/run`.
    Streams are SSE. `/api/chat` (mode
    `chat|answer`) emits `queued` when the model is busy, `delta {t}`,
@@ -2373,7 +2373,7 @@ and may change freely.
    'self'`, `X-Frame-Options: DENY`, `Referrer-Policy: no-referrer` and
    `X-Content-Type-Options: nosniff`, and depend on nothing else.
    Errors are `{error: {kind, hint}}`.
-10. `spark edit` is the editor's protocol: the text on stdin. `--at N`
+10. `sk edit` is the editor's protocol: the text on stdin. `--at N`
     prints what goes at byte offset N, a completion. Both it and
     `--sel A B` require UTF-8 byte boundaries within the input, in
     order.
@@ -2437,7 +2437,7 @@ and may change freely.
     reading (`edit-read`) is a JSON `{language, kind}` from the first
     800 characters, restated as `You read this as: ...`. Any failure is
     silence. Its cost is a turn of its own, mode `edit-read`, kind
-    `reading`, so `spark stats` shows what every grounded answer pays
+    `reading`, so `sk stats` shows what every grounded answer pays
     before it starts. When stderr is a terminal it says so there:
     `reading ...` while it runs, then the language and kind it named,
     one line. So the seconds before the first answer line are something
@@ -2470,7 +2470,7 @@ and may change freely.
     on the 800 characters from 200 before the selection. `--thread ID`
     (a `?`, the client names the id, `forge.valid_id`) keeps the
     exchange in the account's sealed store like a chat thread
-    (`forge.open_thread`, `SPARK_HISTORY` prunes it, `spark history`
+    (`forge.open_thread`, `SPARK_HISTORY` prunes it, `sk history`
     lists it). The same id again rides the earlier pairs. It sends the
     words alone when the text on stdin is the one the first turn carried
     (`text_sha` on that message), else `File NAME, as it is now:` and
@@ -2517,7 +2517,7 @@ and may change freely.
     leaves after `SPARK_HISTORY` days. `--ledger [clear] --name NAME`
     lists or drops them (the pane's `ledger` and `ledger clear` at the
     `spark>` prompt). There is no shell verb. The micro plugin depends
-    on nothing else. `spark edit --watch FILE` is the live form. It
+    on nothing else. `sk edit --watch FILE` is the live form. It
     watches a draft on disk: poll by mtime, re-open by path so an atomic
     save is caught, and a read that fails mid-swap waits a tick. It runs
     the `?` review path over each fresh stanza as it is saved
@@ -2527,7 +2527,7 @@ and may change freely.
     `seen`. A transient model gap skips a comment in silence
     (`session.once`). The writer answers back through the `Alt-s` ask
     key, not a built-in chat: the loop keeps to one concern.
-11. `spark read` is the reader's protocol: the source on stdin (a page,
+11. `sk read` is the reader's protocol: the source on stdin (a page,
     a message, a document), a question in the words, the answer raw
     streamed text out. Never a path, never a `[cwd]` line. Bare asks
     what the source covers. The law is contract 12's turned from
@@ -2579,7 +2579,7 @@ and may change freely.
     sees a frame. At most `READ_MAX` (16000) characters a
     part. A longer source is parts, each opening with the last
     `PART_OVERLAP` (400) characters of the one before. `--part N` reads
-    that part. Without it spark picks (`read.ranked`): BM25 over the
+    that part. Without it sk picks (`read.ranked`): BM25 over the
     parts' passages by the question's words, intake's tokenizer with a
     camelCase word split, no model. A passage is a paragraph, one longer
     than `PASSAGE` (600) characters cut at a space. A word is as rare as
@@ -2609,12 +2609,12 @@ and may change freely.
     is a fair question twice, unlike a note declined in a draft.
     `--ledger [clear] [--name NAME]` lists or drops them. Exit 2 for the
     usage, a bad `--part`, or empty stdin. At a terminal with nothing
-    piped in, that is the usage plus where a question for spark itself
+    piped in, that is the usage plus where a question for sk itself
     goes. An empty pipe is one line on stderr naming `2>&1`, and stdout
     stays empty. The turn record is numbers: `kind`,
     the character count, `ms`, `part`, `parts`, `kept`, `dropped`,
     `quotes`, `unanchored`, and `first_ms`, the wait to the first kept
-    line. That is the number the prompt cache moves, and `spark stats`
+    line. That is the number the prompt cache moves, and `sk stats`
     shows it beside each mode's cache hit rate. Both times start before
     the answer's session setup. `ms` ends
     after the output gate closes; `first_ms` is absent when no line
@@ -2633,7 +2633,7 @@ and may change freely.
     (`text.hold_secrets`, contract 10's `--source` rule). Every span
     that looks like a secret becomes `[held]` before the parts are cut,
     one stderr line names the count and the shapes, and the turn records
-    `held`. `/read @FILE [question]` in `spark chat` is a client inside
+    `held`. `/read @FILE [question]` in `sk chat` is a client inside
     the chat: the file is the source, the same law holds, and the
     exchange lands on the chat's thread. The user record carries the
     file's text as `source`, held back the same way: the part that
@@ -2642,7 +2642,7 @@ and may change freely.
     have no thread: history off, or a client not logged in. There a
     turn goes on with the chat's own turns this session (`forge.SAID`,
     in memory), capped as a thread is (`forge.said_history`).
-12. `spark ask` is the questioner's protocol: the text on stdin (a plan,
+12. `sk ask` is the questioner's protocol: the text on stdin (a plan,
     a draft, a decision) and questions about it out, raw, one per line.
     Never a path, never a `[cwd]` line. Mode comes from the argument
     shape, no mode flags: bare asks what the text does not answer,
@@ -2653,7 +2653,7 @@ and may change freely.
     keeps the exchange in the account's sealed store. The same id again
     rides the earlier pairs and sends the words alone when the text is
     the one the first turn carried (`forge.same_text`). A follow-up
-    obeys the same law: the moment a reply may assert, this is `spark
+    obeys the same law: the moment a reply may assert, this is `sk
     chat`. The law is enforced after the model, never by the brief
     alone. Every line of the output ends in a question mark or it never
     reaches stdout (`text.Gate`, line by line). Five filters run, in
@@ -2668,7 +2668,7 @@ and may change freely.
     exit 1. A client tells "no question" from "a question" by the exit
     code, never by reading prose. At most 12 kB in, else one line and
     exit 1. Exit 2 for the usage. stdin with no text prints it plus
-    where a question for spark itself goes (`spark <words>`).
+    where a question for sk itself goes (`sk <words>`).
     `--answered --name NAME` keeps the question on stdin in the ledger
     (kind `ask`, `ledger.RULES`). Nothing invalidates it but age and
     `clear`: a plan moves, an answer stays an answer. `--ledger [clear]
@@ -2676,7 +2676,7 @@ and may change freely.
     not written to the thread: a refusal is not a turn to follow up on.
     The turn record is numbers (`kind`, the character count, `ms`,
     `asked`, `dropped`, `quotes`, `unanchored`).
-13. `spark drill` is the practice protocol: the source on stdin, one
+13. `sk drill` is the practice protocol: the source on stdin, one
     question at a time out, the answer at the terminal. Never a path.
     Both halves come from the source. The model proposes a verbatim span
     as the answer and a question that span answers
@@ -2703,13 +2703,13 @@ and may change freely.
     one. `--ledger [clear] --name NAME` lists or drops. Without
     `--name`, a session is practice kept nowhere. The turn record is
     numbers (`kind`, the character count, `items`, `right`, `wrong`).
-14. `spark watch` is the monitor's protocol. A live stream comes on
+14. `sk watch` is the monitor's protocol. A live stream comes on
     stdin (log lines, build output, a running process), an instruction
     in the words, and one line goes out when a line matches it. Never a
     path. Bare, with no words, is refused. The law is the grounded one,
-    and spark keeps it by construction. The window goes numbered, `[1]`
+    and sk keeps it by construction. The window goes numbered, `[1]`
     the oldest. The model opens its reply with the number of the line
-    that matches, then a few words of its own. spark prints that line
+    that matches, then a few words of its own. sk prints that line
     from the window, so the line out quotes the stream, never the
     model's copy of it. A line with double quotes of its own, a web
     server's or a JSON log's, prints as it is. A number the window does
@@ -2733,17 +2733,17 @@ and may change freely.
     stderr line says how many. A file on stdin, or a pipe that ended
     before the first look, is a finished input. Its windows go back to
     back. One that needs more than `FILE_LOOKS_MAX` looks is refused
-    before the first, exit 2, naming grep, `spark read --part N` and
+    before the first, exit 2, naming grep, `sk read --part N` and
     `tail -f`. The watcher never
-    watches itself. spark's own units log into the journal, and
+    watches itself. sk's own units log into the journal, and
     spark-serve carries llama-server's every slot and task line. A
-    `journalctl -f | spark watch` once fed the model's own inference
+    `journalctl -f | sk watch` once fed the model's own inference
     back to it, each look writing the lines that triggered the next. So
-    a journal line under spark's identifier and a bare llama-server log
+    a journal line under sk's identifier and a bare llama-server log
     line are dropped before the window (`watch.own_line`, `OWN_LINE`). A
     window of only those is no call at all. A transient model gap (down,
     loading, busy, timeout, cut) keeps the window's lines for the next
-    look (`session.once`, the shared recovery `spark edit --watch` uses
+    look (`session.once`, the shared recovery `sk edit --watch` uses
     too). At the end of the input such a look is tried `RETRIES` times
     more, and past that one stderr line names the lines never looked at,
     exit 1. Otherwise stdin closing ends it (exit 0), `SIGINT` 130. No
@@ -2751,8 +2751,8 @@ and may change freely.
     stream has nothing stable to name. The stream goes to the same
     model server the prompt line uses, a window at a time. The turn
     record is numbers.
-15. `spark do --porcelain [--sandbox] [--] <words>` is the task verb for
-    a program: contract 4's `spark do`, driven over a pipe. No tty is
+15. `sk do --porcelain [--sandbox] [--] <words>` is the task verb for
+    a program: contract 4's `sk do`, driven over a pipe. No tty is
     needed. One stderr line (`do.PORCELAIN_BANNER`) says a program
     drives the run. stdout carries JSON Lines and nothing else, one
     object a line:
@@ -2779,11 +2779,11 @@ and may change freely.
       its own entry.
     - `{"ev":"end","reason","hint","rc"}`, `reason` one of done, cap,
       quit, refused, stopped and error.
-    `stopped` is spark stopping the run: a skipped step proposed again,
+    `stopped` is sk stopping the run: a skipped step proposed again,
     verbatim, after it was re-asked once, or a held delete proposed
     again. In a plain run an incomplete result is also `stopped`.
     A skip keeps exit 0. If the last command was unavailable or the
-    model finished without a step, spark exits 1. Only `done` rc 0
+    model finished without a step, sk exits 1. Only `done` rc 0
     signals completion.
     A done after a failed step is `done` rc 1, its hint the exit
     code's line (contract 4). A held delete is a note. A sandboxed run's
@@ -2800,7 +2800,7 @@ and may change freely.
     of its own (hint `proof of step N`, danger false, proof null) that
     waits for `run`, `skip` or `quit`. Inside the sandbox nothing waits
     per step: steps and proofs run, and the review waits for `accept` or
-    `discard`. On `quit` or EOF there, the run waits for `spark do
+    `discard`. On `quit` or EOF there, the run waits for `sk do
     --review`. `accept` applies only what the review event showed
     (`sandbox.apply`'s `reviewed`). A copy that changed after it applies
     nothing: a note, `end` reason `error` rc 1, and the run waits. There
@@ -2830,7 +2830,7 @@ and may change freely.
     A program that cannot vouch for every step
     drives the run with `--sandbox`. EOF while a step waits is quit.
     Every refusal before the run is one `end` event, reason `refused`,
-    rc 2, and nothing else on stdout. The refusals are an option spark
+    rc 2, and nothing else on stdout. The refusals are an option sk
     do does not take, no goal, a goal over 8 kB, `--detach`, the probe,
     the cwd and the waiting cap. `--review`, `--accept` and `--discard`
     are refused there too, because they are not runs. No model to drive
@@ -2839,19 +2839,19 @@ and may change freely.
     The exit code is the `end` event's rc. Its first app is spark-acp
     (README.md, Apps), an Agent Client Protocol agent: a step is a
     Run or a Skip, a review one Accept or Discard.
-16. `spark mcp` and `spark steps` are spark as an MCP host, stdio only
+16. `sk mcp` and `sk steps` are sk as an MCP host, stdio only
     (`lib/spark/mcp.py`, `lib/spark/steps.py`). A server is a named line
     in `~/.config/spark/mcp.env`, read by contract 3's reader:
     `MCP_SERVER_<NAME>="<absolute path> [words]"`. A server not on the
-    list is never started. `spark mcp add NAME PATH [WORDS]` writes the
+    list is never started. `sk mcp add NAME PATH [WORDS]` writes the
     line. It refuses a path that is not absolute, and a program that
     others may write, it or any directory above it, the link resolved
     (`mcp.program_problem`, ssh's StrictModes). A group may write one
     only when it is the owner's private group (`mcp.private_group`), and
     a root-owned sticky directory such as /tmp is safe. It refuses a
-    word holding a quote, a space or ``;`$()|&<>`` too. `spark mcp rm
+    word holding a quote, a space or ``;`$()|&<>`` too. `sk mcp rm
     NAME` removes it. A list that others may write is refused, never
-    read. spark starts a server with no shell: argv, the program's
+    read. sk starts a server with no shell: argv, the program's
     resolved path, cwd `HOME`, the environment `mcp.ENV_KEEP` names and
     nothing else, a named line each. stdin and stdout are the wire,
     stderr is thrown away, and the server has its own process group.
@@ -2859,7 +2859,7 @@ and may change freely.
     whole group, 2 seconds apart, whatever its leader did. A server that
     fails its handshake is closed. The protocol is JSON-RPC 2.0, one
     message a line, `mcp.PROTOCOL` pinned: 2025-06-18. A server that
-    answers initialize with another version is closed. spark declares
+    answers initialize with another version is closed. sk declares
     `elicitation` alone: never sampling and never roots, and a sampling
     request is answered as no method. There is no HTTP transport. A line
     from a server over `mcp.LINE_MAX` (64 kB) closes it, but for the
@@ -2874,7 +2874,7 @@ and may change freely.
     when the transport allows and is refused. A
     message to a server is written within `WRITE_TIMEOUT` (5 seconds). A
     server that sends more than `SERVER_ASKS_MAX` (64) requests of its
-    own while spark waits on one is closed. Progress is heard for the
+    own while sk waits on one is closed. Progress is heard for the
     call's own token alone, and only while it increases. A server's list
     is read `PAGES_MAX` (8) pages, `TOOLS_MAX` (128) tools. Resource
     discovery shares those caps and one five-second deadline across
@@ -2895,17 +2895,17 @@ and may change freely.
     tool's annotations are believed only from an explicitly pinned
     server. Registration permits starting its program for discovery;
     it does not approve a tool call. Neither a family name nor a Git
-    origin grants trust. `spark mcp trust NAME on` lists its tools and
+    origin grants trust. `sk mcp trust NAME on` lists its tools and
     pins the program bytes, its resolved path and arguments, and each
     tool's flag. This records the approved launch, not provenance,
     sandboxing, or the integrity of scripts or dependencies the program
     loads. A changed executable or launch, or a `yes` with no current
     pin, leaves the server discoverable but not trusted. This includes
     older pins that covered the program alone. Review the launch and
-    use `spark mcp trust NAME on` to approve it again; the `mcp` check
+    use `sk mcp trust NAME on` to approve it again; the `mcp` check
     names this remedy. A tool whose flag asks less than the pin's did,
     or one the pin never saw, takes the typed `yes` (`mcp.weakened`,
-    `Tool.weak`); `spark mcp NAME` marks it. `off` drops the pin without
+    `Tool.weak`); `sk mcp NAME` marks it. `off` drops the pin without
     removing the server.
     The spec's defaults hold: no
     readOnlyHint is false, and no destructiveHint is true. From a
@@ -2947,19 +2947,19 @@ and may change freely.
     front and check again each require one explicit primary action on
     its own page. A program name must display unchanged. Reading the
     check page can start a background check. If the action is not
-    ready, spark refuses without polling and names the provider's
+    ready, sk refuses without polling and names the provider's
     check command when available. Copy details stays unavailable
     because the clipboard can be lost when the provider closes.
     In Home, use Storage > System disk to measure again and System >
-    Processes for end and force. Spark refuses those actions here.
+    Processes for end and force. sk refuses those actions here.
     Protected storage actions need approval in the native dialog.
     Incomplete discovery requires an explicit listed match. Other read
     failures refuse dispatch. A person saw the step on the command line
     they entered, then the typed `yes` where `needs_yes` asks it. With
     nobody at a terminal, a tool that asks the yes is refused. A
     credential (`mcp.CREDENTIAL_WORDS`, or `format: password`) is never
-    a word on the line: `spark mcp call` refuses `password=...`, and a
-    row's `ask` names the credential spark asks for through getpass.
+    a word on the line: `sk mcp call` refuses `password=...`, and a
+    row's `ask` names the credential sk asks for through getpass.
     Form elicitation is answered at the prompt only during a tools/call.
     MCP 2025-06-18 forbids asking for sensitive information through
     elicitation. A form with recognized credential or sensitive-data
@@ -2971,7 +2971,7 @@ and may change freely.
     are checked before the march stops and the form is shown. Responses
     are validated before they are sent. A server asks
     `ELICIT_PER_CALL` (3) questions a call and
-    `ELICIT_PER_MINUTE` (6) a minute over every spark process
+    `ELICIT_PER_MINUTE` (6) a minute over every sk process
     (`mcp-asked` in the state dir), and the rest are declined. With
     nobody to ask, every one is declined. Every tools/call sent is one
     sealed audit record (`audit.record`, action `mcp/call`): `{ts, ip,
@@ -2979,7 +2979,7 @@ and may change freely.
     digits of the sha256 over the arguments' JSON with every credential
     out (`mcp.digest`). Numbers and names, never an argument or a
     result. A trail that will not take the record never stops the call.
-    `spark mcp` bare lists every server on the list and its tools, and
+    `sk mcp` bare lists every server on the list and its tools, and
     writes `mcp-tools` in the state dir, 0600: one line a tool,
     `server<TAB>tool<TAB>flags<TAB>arguments<TAB>title`. The flags are
     `t`, trusted, `r`, read-only and believed, and `y`, the typed `yes`.
@@ -2990,8 +2990,8 @@ and may change freely.
     stale (`mcp.stale`): its program changed since, as a desktop's
     update brings new tools. The timer's check lists a stale server
     again within a 5-second slice (`mcp.refresh`). A person's check
-    says so, with `spark mcp` as the remedy, and starts no server.
-    `spark mcp` writes `mcp-values` too, 0600, from a trusted server
+    says so, with `sk mcp` as the remedy, and starts no server.
+    `sk mcp` writes `mcp-values` too, 0600, from a trusted server
     alone (`mcp.server_values`). One line is a tool's purpose,
     `server<TAB>tool<TAB>.<TAB>purpose`. One is each value its required
     arguments take, `server<TAB>tool<TAB>arg<TAB>value<TAB>label`. A
@@ -3010,12 +3010,12 @@ and may change freely.
     refresh runs outside the person's session, where a desktop's
     provider may see no screen. So an argument it reads no value for
     keeps the ones the last listing wrote.
-    `spark mcp NAME` is one server, with its optional arguments and its
-    resources. `spark mcp call NAME TOOL [KEY=VALUE ...]` is one call,
+    `sk mcp NAME` is one server, with its optional arguments and its
+    resources. `sk mcp call NAME TOOL [KEY=VALUE ...]` is one call,
     each value typed by the schema: a number, `yes` or `no`, a comma
     list, else text. Exit 0 is the tool's result on stdout, 1 a refusal
     or the tool's own error on stderr, 2 the usage. At a terminal a call
-    shows the march while it runs. `spark mcp read NAME [URI] [--watch]`
+    shows the march while it runs. `sk mcp read NAME [URI] [--watch]`
     lists the resources or reads one. `--watch` subscribes and reads it
     again on each `notifications/resources/updated`, until `Ctrl-C`. The
     prompt line never starts a server or talks to one (contract 4).
@@ -3034,13 +3034,13 @@ and may change freely.
     Under `SPARK_LINE_BENCH=1` the block comes from the directory
     `SPARK_LINE_BENCH_MCP` names, or none. The other
     shell modes carry `mcp.brief_tools()` as before. That is the names,
-    the required arguments and the titles of trusted servers as `spark
+    the required arguments and the titles of trusted servers as `sk
     mcp call` lines. It is `BRIEF_MAX` (1500) characters at most, and
     none under `SPARK_LINE_BENCH=1`. With no tools file each prefix is
-    byte for byte what it was. A `spark mcp
+    byte for byte what it was. An `sk mcp
     call` line whose tool asks the yes, or is not listed, is a danger
-    line (`persona.tool_danger`) at the prompt and in `spark do`. `spark
-    do` runs a step that is one `spark mcp call` line of plain words
+    line (`persona.tool_danger`) at the prompt and in `sk do`. `sk
+    do` runs a step that is one `sk mcp call` line of plain words
     itself (`do.tool_step`, `mcp.call_words`), through the same gate.
     The typed `yes` of a danger step stands as the call's, and a tool
     that asks a yes nobody typed is refused. Over `--porcelain` a danger
@@ -3048,11 +3048,11 @@ and may change freely.
     the sandbox a tool step is refused, because a tool acts outside the
     copy (`do.TOOL_IN_SANDBOX`). A result rides the next turn as the
     step's output, after `do.hold`, as data: no call follows it without
-    a person's Enter. `spark steps [--about TEXT] [--] <words>` is the
+    a person's Enter. `sk steps [--about TEXT] [--] <words>` is the
     planner's protocol: an MCP tools/list result, or its list, on stdin,
     256 kB at most, and one JSON object out, `{"answer", "steps",
     "refused"}`. A step is `{"name", "arguments"}`, and nothing runs.
-    `spark steps --preflight < TOOLS` uses the same projection and
+    `sk steps --preflight < TOOLS` uses the same projection and
     limits without building a grammar, loading a model or starting a
     tool. It prints one JSON object: `status` is `ready` (exit 0) or
     `refused` (exit 2). `reason` is null on success; refusals use
@@ -3071,10 +3071,10 @@ and may change freely.
     Before generation, the local llama-server renders the messages
     with its chat template and counts the prompt with special tokens.
     The whole prompt, including any cached prefix, plus 400 reply tokens
-    must fit the spark role's reported context. A larger request or a
+    must fit the `spark` role's reported context. A larger request or a
     failed count exits 1 without a plan. The Forge handles this check
     on its local upstream for requests marked `spark_steps`. Outside
-    loopback, counting requires the exact address recorded by spark
+    loopback, counting requires the exact address recorded by sk
     and a verified local engine still listening there. Other addresses,
     older Forges and loopback servers without a properties route retain
     server-side handling with no advance guarantee of fit.
@@ -3111,18 +3111,19 @@ and may change freely.
     credential is a line in `refused`. If any step is refused, the whole
     steps list is empty. An answer accompanied by steps is refused too.
     The brief is
-    `persona.MODE_STEPS`, the spark role, with the machine line for its
-    prefix. No path, no `[cwd]` line, no thread. Exit 0 with the object,
-    1 when no model answers, 2 the usage. A malformed response envelope,
-    including a non-list or more than eight steps, returns no steps and
-    an explicit JSON refusal, exit 0. The turn record is numbers:
+    `persona.MODE_STEPS`, the `spark` role, with the machine line for
+    its prefix. No path, no `[cwd]` line, no thread. Exit 0 with the
+    object, 1 when no model answers, 2 the usage. A malformed
+    response envelope, including a non-list or more than eight
+    steps, returns no steps and an explicit JSON refusal, exit 0.
+    The turn record is numbers:
     kind `steps`, `tools`, `steps`, `refused`, `chars` and `ms`.
     `persona.SENDS` names what leaves: the steps row, the line's tool
     block and machine picture, do's tool lines and a tool's result in
     do. The `mcp` check row reads the list
     and never starts a server. It is na with no server, and a warn when
     others may write `mcp.env`, a line is not `KEY=value`, or a program
-    is one spark would refuse to start.
+    is one sk would refuse to start.
 
 ## The first run
 
@@ -3139,37 +3140,37 @@ terminal. With `SPARK_STAGES=1`, `bootstrap.sh` says which part it is in
 with `stage NAME` lines. The dry run names pending engine and model
 downloads. The release sizes and model and voice tables give the totals
 before transfer. Progress uses the partial file's size and elapsed time.
-sudo is asked once, before the first line is drawn. `spark update` draws
+sudo is asked once, before the first line is drawn. `sk update` draws
 its three steps with the same line.
 
-The check step counts the warnings and failures `spark check` lists.
+The check step counts the warnings and failures `sk check` lists.
 In the four-step questions it prints one plain line for each. The
 command on each line opens the full check for that item. The usual
-`spark check` report keeps its totals.
+`sk check` report keeps its totals.
 
-`spark setup --yes --no-demo` takes defaults without a terminal.
+`sk setup --yes --no-demo` takes defaults without a terminal.
 `--no-demo` skips the example question, its speed and the closing
 hint. It keeps the account token out of the output. It still starts
 the server where needed unless serving is off. `--no-serve` writes
 `SPARK_SERVICE=none` and `SPARK_FORGE=off` before bootstrap. The
 check timer is independent. On the first upgrade, inactive legacy
-servers stay off until `spark serve on`. An implicit running network
+servers stay off until `sk serve on`. An implicit running network
 bind requires a choice in `spark.env`. The engine defaults to
 `127.0.0.1`. `SPARK_SERVE_HOST` selects one address for raw HTTP.
 See Server upgrades in docs/INSTALL.md.
 
-`spark awaken` alone needs a terminal. To give the answers directly,
+`sk awaken` alone needs a terminal. To give the answers directly,
 repeat `--answer KEY=VALUE` once for each of these three keys.
 
 - `temperament` takes `plain`, `warm`, `playful` or `terse`.
 - `pace` takes `auto`, `off` or 5 to 200 characters a second.
 - `voice` takes `on` or `off`. The choice sets the voice directly.
-  With `on`, spark downloads missing parts and chooses a voice for
-  the temperament. A clear voice stays clear until `spark voice on`.
+  With `on`, sk downloads missing parts and chooses a voice for
+  the temperament. A clear voice stays clear until `sk voice on`.
   Neither choice plays a sample.
 
 ```sh
-spark awaken --answer temperament=warm --answer pace=auto --answer voice=off
+sk awaken --answer temperament=warm --answer pace=auto --answer voice=off
 ```
 
 Missing, repeated or invalid answers exit 2 before a model call or
@@ -3180,10 +3181,10 @@ A soul file of your own stays as it is.
 
 One grammar for every verb. A verb that breaks a rule is a bug.
 
-1. A bare verb shows and never mutates, and `spark bar` piped still
+1. A bare verb shows and never mutates, and `sk bar` piped still
    prints the bar line.
 2. `on|off` is the only switch vocabulary at the CLI: serve, serve boot,
-   serve share, memory. One verb holds the two servers: `spark
+   serve share, memory. One verb holds the two servers: `sk
    serve on|off` writes `SPARK_SERVICE` and `SPARK_FORGE` together,
    through their units, and they answer as one. There is no
    `start`/`stop` pair beside it, and `--force` is a flag of `off`. A
@@ -3194,23 +3195,23 @@ One grammar for every verb. A verb that breaks a rule is a bug.
    translates. Choices keep their value grammars (`model
    NAME|auto|none`, `client URL|off`, `look on|off|auto`, `voice
    clear|on|off`). The one
-   carve-out is bare `spark off` / `spark on`, which silences and
+   carve-out is bare `sk off` / `sk on`, which silences and
    restores the whole prompt: it is the global mute, and reads better
    without a noun in front of it.
 3. `status` is an alias of bare for every stateful verb. The one
-   exception is spark itself: bare `spark` is one line, what answers,
-   and `spark status` is the full report, with what the engine answers
-   (`spark brain --porcelain` stays contract 5). Its `check` row says
+   exception is sk itself: bare `sk` is one line, what answers,
+   and `sk status` is the full report, with what the engine answers
+   (`sk brain --porcelain` stays contract 5). Its `check` row says
    what the last check found, read from the snapshot and never run
-   (`cli._health`): `N need you -- spark check`, `ok, N ago` or `not
-   run yet -- spark check`. `list` is the table
+   (`cli._health`): `N need you -- sk check`, `ok, N ago` or `not
+   run yet -- sk check`. `list` is the table
    word (`model list`, `model --chat list`). A noun keeps its own verbs
-   as sub-words rather than taking top-level ones: `spark soul
-   edit|reset`, `spark memory add|forget|clear`. A command reads verb
-   first, its object a flag or a word after it: `spark clear
-   --history`, with the old `spark history clear` kept as an alias
-   named nowhere. The spellings `spark
-   serve` and `spark model --chat` took over stay as aliases too, never
+   as sub-words rather than taking top-level ones: `sk soul
+   edit|reset`, `sk memory add|forget|clear`. A command reads verb
+   first, its object a flag or a word after it: `sk clear
+   --history`, with the old `sk history clear` kept as an alias
+   named nowhere. The spellings `sk
+   serve` and `sk model --chat` took over stay as aliases too, never
    in help or completion, named in `CHANGELOG.md` alone.
 4. Every verb answers `-h|--help|help` first, before any gate or config
    read, signed per contract 8.
@@ -3220,28 +3221,28 @@ One grammar for every verb. A verb that breaks a rule is a bug.
    Other verbs confirm with `<question>? yes/NO: `. Only `y` or `yes`
    proceeds. Enter or EOF is no (`confirm()` in `lib/spark/__init__.py`,
    beside `say()`). The one deliberate second shape is the typed word
-   `yes`: `spark do`'s danger step, the sandbox's apply (`apply N
-   changes to DIR? type yes:`) and `spark uninstall`.
+   `yes`: `sk do`'s danger step, the sandbox's apply (`apply N
+   changes to DIR? type yes:`) and `sk uninstall`.
 6. One progress vocabulary. Setup and the voice show bytes done and
    seconds left. Other downloads use curl's bar. One dot-spinner
    for every wait on a server coming up: `wait_ready(label, probe,
    timeout, interval)` in `lib/spark/__init__.py`, plain dots that
    survive in a log. One pulse for every wait on a reply: `text.Busy`,
    the mark and `.` `..` `...` redrawn in place, a tty only (the hint
-   row, chat, explain, an answer, `spark do`, `spark recall`). Awakened,
+   row, chat, explain, an answer, `sk do`, `sk recall`). Awakened,
    with the look
    active, the dots become the scanner, `* (o.O) [ = ]`: 8 cells with
-   the face. What moves in the cells says what spark is doing, one of
+   the face. What moves in the cells says what sk is doing, one of
    5 kinds (`look.PROGRESS`). `think` is a light that bounces: chat,
-   explain, a question, the prompt line and `spark recall`. `read` is
-   an arrow that crosses: `spark edit`, `read` and `drill`, a paste
-   and `/read`. `steps` is one step after another: `spark do`'s
+   explain, a question, the prompt line and `sk recall`. `read` is
+   an arrow that crosses: `sk edit`, `read` and `drill`, a paste
+   and `/read`. `steps` is one step after another: `sk do`'s
    proposal. `swell` is a bar that grows and shrinks: a model loading
-   with no estimate, in `spark awaken` too. `march` is marks that
-   move right: `spark update` and `spark model verify`. A frame is
+   with no estimate, in `sk awaken` too. `march` is marks that
+   move right: `sk update` and `sk model verify`. A frame is
    0.12 seconds, 0.10 for the playful temperament and 0.15 for the
    warm one (`look.STEPS`).
-   `spark edit`, `read` and `drill` pulse on stderr only when stdout
+   `sk edit`, `read` and `drill` pulse on stderr only when stdout
    and stderr are both terminals (`text.wait`). It runs on every
    terminal:
    ssh on a LAN and the console keep up with it, and every frame is
@@ -3250,16 +3251,16 @@ One grammar for every verb. A verb that breaks a rule is a bug.
    seconds (or three quarters of the verb's timeout) one sentence. A
    model loading shows `text.Estimate`: a bar filled by the time over
    that model file's last load (`engine.last_load`), never past 95 %.
-   Past the estimate it says `longer than last time (N s) -- spark check
+   Past the estimate it says `longer than last time (N s) -- sk check
    says why`. With no measure it is the `swell` and the seconds.
-   Awakened, `spark check` counts its rows on stderr while they run,
+   Awakened, `sk check` counts its rows on stderr while they run,
    the thinking face first: `(o.O) checking 3/40`.
 7. Exit codes: 0 ok or show, 1 the world (stderr), 2 the invocation
    (stdout, signed), 78 misconfiguration, 130 `SIGINT`.
 
 ## Adding things
 
-Before adding a new verb, make `spark read` show its first line sooner
+Before adding a new verb, make `sk read` show its first line sooner
 and measure grounding for every model `auto` can pick.
 
 - **A doc.** The project site (spark.forgewright.ai) is the docs
@@ -3279,7 +3280,7 @@ and measure grounding for every model `auto` can pick.
   tree can derive goes there as one more check: the test is the
   consistency, not a reviewer. What a new user reads (`README.md`,
   `docs/INSTALL.md`, `docs/CHEATSHEET.txt`, the site's front) is minimal
-  and step by step and speaks two nouns, spark and spark apps. No
+  and step by step and speaks two nouns, sk and sk apps. No
   `FORGE`, `ember` or `brain` as a noun there, no "smart app", and
   nothing private named anywhere in the tree's docs. docs_test holds the
   word list. This file keeps the contracts' names. Every document but
@@ -3291,9 +3292,9 @@ and measure grounding for every model `auto` can pick.
   `distro/<id>.env`, with a comment saying why, under the name that
   family's manager knows. Its credit goes in `CREDITS.md` (docs_test
   looks every name up). `PKG_CORE`, `PKG_ENGINE` and `PKG_AI` are the
-  AI, always installed. spark installs no shell tool. The mac core
+  AI, always installed. sk installs no shell tool. The mac core
   needs nothing from Homebrew. No editor, no app and no contributor tool
-  (shellcheck is the contributor's own). The `packages` row and `spark
+  (shellcheck is the contributor's own). The `packages` row and `sk
   uninstall` read the same files through `lib/spark/packages.py`.
   Bootstrap's `pkg_installed`, `pkg_available` and `pkg_install` are the
   sh twin, the one place that switches on the manager. Nothing else to
@@ -3304,22 +3305,22 @@ and measure grounding for every model `auto` can pick.
   once from `templates/` as a rendered regular file, and note it in
   `docs/INSTALL.md`. Test by changing a setting in the app and running
   `ls -l` on the path: still a symlink, or now a regular file?
-- **The landing rule.** Nothing is done until it is in all of: `spark
-  help` (`bin/spark`), a `spark` command, and a `spark check` row when
+- **The landing rule.** Nothing is done until it is in all of: `sk
+  help` (`bin/spark`), an `sk` command, and an `sk check` row when
   it is a promise the machine makes. Add contract 3 above if it is a
   key, and `README.md`, `docs/INSTALL.md`, `docs/CHEATSHEET.txt` and
   `CHANGELOG.md`. A key without a command, or a command without a
   row and a doc line, is half a feature. A verb or an option lands in
   its help row, the verb's own `-h` and both completion files. The
-  prompt line's map of spark is made from the help's rows
+  prompt line's map of sk is made from the help's rows
   (`grounding.shell_map`), and its judge reads that `-h` and the
   completion. A choice is a `SITE_*` key
   with a default in `site.env.example`, applied by `bootstrap.sh` or
-  rendered by `install.sh`. Its `spark <verb>` sets and applies it
+  rendered by `install.sh`. Its `sk <verb>` sets and applies it
   (`site.set_keys`, `site.apply`): editing `site.env` by hand is the
   fallback, never the interface. The rule binds the core
   documentation, and core documentation moves with a release:
-  `README.md`, `docs/INSTALL.md`, `docs/CHEATSHEET.txt`, `spark help`,
+  `README.md`, `docs/INSTALL.md`, `docs/CHEATSHEET.txt`, `sk help`,
   this file and `CHANGELOG.md` are updated as a version ships,
   together.
 - **A check row.** A function `row_<name>(ctx)` in `lib/spark/check.py`
@@ -3327,7 +3328,7 @@ and measure grounding for every model `auto` can pick.
   fixture=False, reason="...")`. If it is fixture-testable, extend
   `make_fixture` so the row is ok in the good fixture and not ok in the
   bad one. `--selftest` refuses otherwise. `CAPABILITY` rows use `warn`
-  or `na`, never `fail`, so `spark check`'s exit code keeps meaning
+  or `na`, never `fail`, so `sk check`'s exit code keeps meaning
   "something reproducible is broken".
 - **A chaos scenario.** A function `chaos_<name>(m)` in
   `lib/spark/chaos.py` decorated `@scenario(row=..., expect=..., ...)`.
@@ -3348,27 +3349,27 @@ and measure grounding for every model `auto` can pick.
   scenario judges. Before trusting a new one, take the fix away and
   watch it go red.
 - **A prose data file.** The soul is the pattern. It is user-owned text
-  under `~/.config/spark/`, never linked from `home/`. After `spark
+  under `~/.config/spark/`, never linked from `home/`. After `sk
   awaken` it has two parts: the fixed core (`soul.DEFAULT`) and the
-  personality paragraph in `personality`, sent after it. A bare `spark
+  personality paragraph in `personality`, sent after it. A bare `sk
   soul edit` then edits the paragraph, and `--core` the whole soul. A
   soul file of your own replaces both, whole, and awaken keeps it. A
-  `spark` verb writes it 0600, and the page writes it through the same
+  `sk` verb writes it 0600, and the page writes it through the same
   code. It is capped (`SOUL_MAX`), sent to the model on every request,
   and reported by its own check row (mode, size, cap). It is config, not
-  state: pruning and `spark clear --history` never touch it. The memory
+  state: pruning and `sk clear --history` never touch it. The memory
   follows the same rules but lives sealed in the account's store since
   v1.4 (`users/<name>/memory`, `FACT_MAX`, `FACTS_MAX`, `TOTAL_MAX`).
   The pre-v1.4 plaintext file is read as a fallback until the first
-  write or `spark user claim` seals it away. Turns are the opposite
+  write or `sk user claim` seals it away. Turns are the opposite
   pattern: telemetry, numbers only. `session.record` strips every
   free-text field (`session.TEXT_FIELDS`), and the words live only in
   the sealed threads. A thread lives `SPARK_HISTORY` days, unless it is
   kept. A kept thread sits in `kept/` beside `threads/`, and pruning and
-  `spark clear --history` never touch it (`/keep` in `spark chat`, `POST
-  /api/threads` for a program, contract 9). `spark clear --history`
+  `sk clear --history` never touch it (`/keep` in `sk chat`, `POST
+  /api/threads` for a program, contract 9). `sk clear --history`
   also removes the check's history, `check-history.jsonl` (contract
-  7). `spark stats --sends` counts encoded model request bodies for
+  7). `sk stats --sends` counts encoded model request bodies for
   recorded turns, not all network traffic. A stream counts a received
   HTTP response, including a refusal; JSON asks contribute returned
   timings. An observed HTTP response does not prove the server read the
@@ -3384,9 +3385,9 @@ and measure grounding for every model `auto` can pick.
   records keep fixed completion and failure labels; other labels are
   recorded as `other`. A prompt-line question
   that got no answer is a turn of the kind `empty` (contract 4).
-  `spark stats` prints `no answer N of M questions (asked again: K)`
+  `sk stats` prints `no answer N of M questions (asked again: K)`
   when N or K is above 0, and `--porcelain` always carries `line_empty`
-  and `line_reasked_empty`. `spark last` says `(no answer came)` for
+  and `line_reasked_empty`. `sk last` says `(no answer came)` for
   such a turn. The `hardening` row asks
   contract 9's gates of the served `FORGE` (the other machine's, on a
   client) from the wire: `wire.probe_gates`, the probes
@@ -3406,15 +3407,15 @@ and measure grounding for every model `auto` can pick.
   `update._restart_units`). systemd stops a unit's whole cgroup, the
   verb's process in it, and a restart it was asked for happens all
   the same. A stop followed by a start would end at the stop.
-- **A shell thing.** The look and the tools of a machine are not spark's
+- **A shell thing.** The look and the tools of a machine are not sk's
   business: the console's palette and font, a quiet boot, the prompt,
-  the desktop. `spark look` dresses spark's own lines, never the
-  prompt's own text. The resting face sits in spark's row above it.
-  spark's side of any renderer is 3 things. `theme.env` is a palette a
-  look layer may write, a `KEY=value` file spark reads for its logo and
+  the desktop. `sk look` dresses sk's own lines, never the
+  prompt's own text. The resting face sits in sk's row above it.
+  sk's side of any renderer is 3 things. `theme.env` is a palette a
+  look layer may write, a `KEY=value` file sk reads for its logo and
   its bar accent (contract 3). The 6 `SPARK_*_SGR` variables are what an
   rc may export: colour at the prompt's marks, plain when unset. The
-  bar line (`spark bar line`) is for any status bar to run. Nothing in
+  bar line (`sk bar line`) is for any status bar to run. Nothing in
   this tree names a renderer as a dependency. A coexistence check for a
   prompt program (the hooks' `STARSHIP_SHELL` test) is not a coupling.
 - **A grounded contract.** One law, 5 contracts (10, 11, 12, 13, 14):
@@ -3432,17 +3433,17 @@ and measure grounding for every model `auto` can pick.
   generalised would fit none of them. It says what leaves the machine.
   Text on stdin, raw text out, never a path: that is what lets an editor
   with no plugin at all be a client.
-- **A spark app.** Nothing in this repository. A tool becomes smart as a
-  client of one spark surface (Principles, "The spine"). Its plugin
+- **An sk app.** Nothing in this repository. A tool becomes smart as a
+  client of one sk surface (Principles, "The spine"). Its plugin
   lives in its own repository, `spark-<app>`, installed the app's way
-  with its own keys, tests and channel. spark keeps the verb and its
+  with its own keys, tests and channel. sk keeps the verb and its
   judge. The editor briefs live in
   `persona.MODES` (`edit-complete`, `edit-rewrite`, `edit-answer`,
   `edit-read`): no table routes by filetype or genre. The model reads
   what the text is, and for a `?` its own reading is restated to it,
   because small models drift otherwise. The audition
   (`tests/audition.py`) scores those briefs against a live model. micro
-  is the first app, forgewright-ai/spark-micro. It spawns `spark edit`
+  is the first app, forgewright-ai/spark-micro. It spawns `sk edit`
   with the text on stdin and streams the answer back. It never speaks
   HTTP, never sees a token and never sends a path. Its pty test, its
   `Alt-s` line and its README are its own. Nine apps today: micro,
@@ -3450,13 +3451,13 @@ and measure grounding for every model `auto` can pick.
   take two shapes. A full plugin (micro, neovim, vim) carries the whole
   prompt and completes at the cursor. A prompt plugin (helix, nano,
   editors with no cursor hook) pre-fills the editor's own prompt with
-  `spark edit `. It is proven the same way, by a pty test whose config
+  `sk edit `. It is proven the same way, by a pty test whose config
   is the shipped snippet itself. The readers (w3m, newsboat, aerc) are
-  clients of contract 11, `spark read`: a keymap snippet and a
+  clients of contract 11, `sk read`: a keymap snippet and a
   stderr-folding wrapper, the same laws, their own repositories.
-  spark-acp is the task verb's client (contract 15, `spark do
+  spark-acp is the task verb's client (contract 15, `sk do
   --porcelain`). It is an Agent Client Protocol agent for Toad or Zed.
-  It starts nothing but spark, never speaks HTTP, and has no `yes` to
+  It starts nothing but sk, never speaks HTTP, and has no `yes` to
   give. The README's Apps section lists the known apps, and every
   one of them is in `CREDITS.md` and on the site's front. docs_test
   reads the app names out of that section and looks them up in
@@ -3465,28 +3466,28 @@ and measure grounding for every model `auto` can pick.
   that adds an app, an app package or an app check row here is turned
   into a pointer to the app's repository.
 - **The client shape.** `SITE_AI_MODEL=none` beside `SITE_PEER_AI_URL`
-  (`config.client`, `spark client URL|off`, `site.cmd_client`) means
+  (`config.client`, `sk client URL|off`, `site.cmd_client`) means
   nothing runs here. Bootstrap skips the `engine` and `services` rows
   (`$client`), `install.sh` links no unit and renders no plist, and the
   rows in `check.CLIENT_ROWS` (engine, services, watchdog, ai, serve,
   forge, ember) read `na`. `--selftest`'s third pass asserts that with
   the `peer` row ok. The `peer` row is where a client's health lives. A
   machine that served stops both of its servers when it becomes a
-  client: `spark client URL` stops and removes the engine's unit and
-  the page's unit, and says each. A client stays a client until `spark
-  client off`. `spark model`, `model
+  client: `sk client URL` stops and removes the engine's unit and
+  the page's unit, and says each. A client stays a client until `sk
+  client off`. `sk model`, `model
   --chat list` and `model budget` there print the other machine's table,
   never this machine's RAM as a budget (`model.peer_models`, `GET
   /api/models` with the login token). When the other machine is down, a
   bare server or an older `FORGE`, they print the rows alone, without a
-  fit. `bootstrap.sh --list-models` does likewise. `spark model
-  NAME|auto|none`, `model budget N`, `model rm` and `spark model --chat
+  fit. `bootstrap.sh --list-models` does likewise. `sk model
+  NAME|auto|none`, `model budget N`, `model rm` and `sk model --chat
   NAME` are refused with one line (`model._client_no`): each would have
-  made a server of the client in silence. `spark client off` is the one
-  deliberate promotion. It ends the shape, then runs `spark model auto`.
+  made a server of the client in silence. `sk client off` is the one
+  deliberate promotion. It ends the shape, then runs `sk model auto`.
   Off means off: from then on the other machine is never asked, even
-  while it answers, until `spark client URL` names it again. The other
-  machine may be this same machine's raw engine (`spark serve share on`
+  while it answers, until `sk client URL` names it again. The other
+  machine may be this same machine's raw engine (`sk serve share on`
   there). The client injects its own soul and memory (forge=False), so
   it stays sovereign. `cmd_client` records
   `SPARK_API_KEY_FILE=$SHARE_TOKEN` when that group-readable token is
@@ -3497,25 +3498,25 @@ and measure grounding for every model `auto` can pick.
   client serves nothing, so it has no key to issue.
   A client has no check timer, so a row's change is
   recorded, and said at the prompt, when a check runs there. Its
-  `spark update` reads the knowledge until nothing waits: bootstrap
+  `sk update` reads the knowledge until nothing waits: bootstrap
   asks `python3 -m spark.intake fresh whole` there. A server's build
   runs `--help` for 30 seconds (`intake.HELP_BUILD_SECONDS`), and its
   timer reads the programs left, 16 a run.
 - **Your own llama-server.** The other machine may be a `llama-server`
   the user runs, on this machine or another. `wire.peer_kind` says what
   the peer is, `spark` or `engine`. It reads the record in the state
-  dir (`wire.PEER_FILE`), which the probes spark already makes keep:
-  `resolve_brain`, `spark client` and the `peer` row. `wire.plain` is
+  dir (`wire.PEER_FILE`), which the probes sk already makes keep:
+  `resolve_brain`, `sk client` and the `peer` row. `wire.plain` is
   true on a client of a plain engine that is not this machine's shared
-  engine. Four rules hold there. spark never signals a server it did
+  engine. Four rules hold there. sk never signals a server it did
   not start. `engine.own_pids` is the pid in `serve.pid` and any
   `llama-server` on the port whose command line carries what only
-  spark passes: `--api-key-file` with this user's token file
+  sk passes: `--api-key-file` with this user's token file
   (`engine.server_cmd`). Where the binary lives says nothing: with no
-  engine of its own, spark's engine dir is the system's. On a client
-  only the token spark mints counts, never a key file the user named.
-  `spark client URL`, `spark uninstall` and `spark serve off` stop
-  those alone. `spark serve off --force` is the one way to stop
+  engine of its own, sk's engine dir is the system's. On a client
+  only the token sk mints counts, never a key file the user named.
+  `sk client URL`, `sk uninstall` and `sk serve off` stop
+  those alone. `sk serve off --force` is the one way to stop
   another. The engine check reads arguments from those same owned
   processes on the configured port (`engine.live_args`). It checks the
   command again after finding its process, since that process may exit.
@@ -3526,15 +3527,15 @@ and measure grounding for every model `auto` can pick.
   can overrun a deadline; it is not a hard real-time guarantee.
   This does not track descendants or remove the existing race between
   a PID identity check and a signal.
-  `spark client off` refuses, exit 2, while another server
+  `sk client off` refuses, exit 2, while another server
   holds `SPARK_PORT`. That is a `llama-server` in `ps` that is not
-  spark's, or anything that answers `/health` there when spark runs
+  sk's, or anything that answers `/health` there when sk runs
   none. A joiner of the shared engine is not refused. The client keeps
   its own sealed store, minted at the first write as on a machine that
   serves (`forge.local_store`). Its token never goes to the engine:
   `forge._peer_req` and `model.peer_models` require a known Forge,
   making a public probe when there is no record. The user names the
-  key file: `spark client URL --key-file FILE` writes
+  key file: `sk client URL --key-file FILE` writes
   `SPARK_API_KEY_FILE` and `SPARK_API_KEY_ORIGIN`. Discovery sends no
   credential. The key is for that origin's raw engine only; the Forge
   instead uses a login bound to its origin. Changing peers never moves a
@@ -3546,29 +3547,29 @@ and measure grounding for every model `auto` can pick.
   discovery and gate probes run over a network HTTP connection. For an
   old HTTP Forge peer, switch to HTTPS and log in again. Raw engine
   keys and connections are separate.
-  To bind it, use `spark user login NAME --peer`. The displayed peer
-  must identify itself as a Forge and accept NAME before spark saves
+  To bind it, use `sk user login NAME --peer`. The displayed peer
+  must identify itself as a Forge and accept NAME before sk saves
   a new binding. Its health and account checks use that one origin.
   A one-off
   environment key (`SPARK_API_KEY` or `SPARK_FORGE_TOKEN`) can accompany
   an explicit environment URL such as `SPARK_BASE_URL`. The local admin
-  file is never a fallback on another Forge. `spark client off` removes
+  file is never a fallback on another Forge. `sk client off` removes
   the saved key path and origin, not the file itself. The context
   size is the engine's own: `n_ctx` from `GET /props`, kept in the
   record, read by `wire.ctx` unless `SPARK_CTX` is set. Every message
-  says `your engine`: no login line, no `run it there`, and `spark
+  says `your engine`: no login line, no `run it there`, and `sk
   model` names the model the engine serves instead of printing the
-  list. `spark setup --engine URL` writes the shape, and records the
+  list. `sk setup --engine URL` writes the shape, and records the
   kind before it makes the account. It probes the URL before anything
-  is written (`setup._engine_probe`). A spark machine there is
-  refused in one line naming `spark client URL`, exit 2. So is a URL
+  is written (`setup._engine_probe`). An sk machine there is
+  refused in one line naming `sk client URL`, exit 2. So is a URL
   nothing answers at. At a terminal,
   setup offers it once when such a server answers on `SPARK_PORT` and
   no model is chosen. One model per server: router mode and Ollama are
-  not supported. A raw engine on another spark machine cannot be told
+  not supported. A raw engine on another sk machine cannot be told
   from the user's own `llama-server`, and that is accepted: both are a
   plain engine, local store and `--key-file` hint.
-- **A shared engine.** `spark serve share on` (`SITE_SHARE=yes`,
+- **A shared engine.** `sk serve share on` (`SITE_SHARE=yes`,
   `site.cmd_share`) lets a machine's other OS users answer from its one
   engine instead of each loading the model. Bootstrap's `share` row
   ensures a `spark` OS group and a `0640 root:spark` copy of the
@@ -3581,20 +3582,20 @@ and measure grounding for every model `auto` can pick.
   copy drifts. A group member joins as a client with no root.
   Bootstrap's `share` row and `sudo_upfront` both short-circuit for a
   client (`$client`), so a joining user never trips a root step or
-  removes the owner's token. `spark setup` on such a machine detects
+  removes the owner's token. `sk setup` on such a machine detects
   `$SHARE_TOKEN` and offers the join. It writes the client shape for
   them: `SITE_AI_MODEL=none`, `SITE_PEER_AI_URL` from `$SHARE_URL`,
   and `SPARK_API_KEY_FILE=$SHARE_TOKEN`. No model is downloaded, and
   their own soul and memory stay in `$HOME`. Identity
-  stays per `$HOME`. Compute is shared and chosen explicitly. spark
+  stays per `$HOME`. Compute is shared and chosen explicitly. sk
   never routes to an engine the user did not name. Linux only in this
   version: macOS and WSL are one user per machine (`site.no_share`), a
-  signed refusal from `spark serve share on` and a skip row.
+  signed refusal from `sk serve share on` and a skip row.
 - **A model.** One list, `models.env`. A row is `MODEL_<NAME>` with the
   5 fields, and its `_LICENSE` always. A `_NOTE` goes on when one
   line helps. A `_GROUND="<kept>/<run> <date>"` goes on once the
   grounding audition scored it here (`tests/audition.py --json`).
-  `_TESTED="line"` goes on only once the row has answered `spark line`
+  `_TESTED="line"` goes on only once the row has answered `sk line`
   with valid JSON. `auto` reads only tested rows under an open license
   (`config.auto_rows`, `bootstrap.sh model_rows`). A row under another
   license is by name and asks before the download (`model._license_ok`,
@@ -3603,21 +3604,21 @@ and measure grounding for every model `auto` can pick.
   `.../resolve/main/<file>?download=true` answers with. The CDN it
   points at knows neither. A name already in the other file
   (`~/.config/spark/models.env`, yours) is refused, naming both
-  (`config.model_tables`, `bootstrap.sh model_rows_all`). `spark model
+  (`config.model_tables`, `bootstrap.sh model_rows_all`). `sk model
   add URL` writes your row for you: huggingface.co is auto-verified from
   that redirect, any other host needs `--sha256`, and `--license "NAME
-  URL"` is always required there. `spark model verify` (and the `models`
+  URL"` is always required there. `sk model verify` (and the `models`
   check row, cached) re-hashes every downloaded file
   (`lib/spark/verify.py`).
-  `spark model rm` removes a direct regular inventory file. It keeps
+  `sk model rm` removes a direct regular inventory file. It keeps
   selected models and refuses while a local engine is visible or process
   state cannot be checked. Stop local engines first. Starts and removal
-  in one spark state directory share a lock. Independent launches do not
+  in one sk state directory share a lock. Independent launches do not
   share it; do not start them during removal.
 
 ## Retention
 
-| Local data | Lifetime and behavior with history off | `spark clear --history` |
+| Local data | Lifetime and behavior with history off | `sk clear --history` |
 |---|---|---|
 | Regular threads | 30 days by default from last write. Off hides existing files and stops new recording. | Removes |
 | Kept threads | Until released. Off stops automatic continuation and CLI chat selection. Explicit kept API and editor IDs can still read and append. | Keeps |
@@ -3719,19 +3720,19 @@ source or conversation contents.
 
 ```sh
 ./bootstrap.sh --dry-run        # must end with: Nothing to do
-spark check                     # must exit 0
-spark check --selftest          # every fixture-testable row flips
-spark check --chaos             # every rehearsed failure: break, red, remedy, green
-spark serve                     # the engine and the page: where each one answers
+sk check                        # must exit 0
+sk check --selftest             # every fixture-testable row flips
+sk check --chaos                # every rehearsed failure: break, red, remedy, green
+sk serve                        # the engine and the page: where each one answers
 python3 tests/forge_smoke.py    # the API and the page, against a stub model
 python3 tests/docs_test.py      # the docs say what the tree holds (credits, counts)
 python3 tests/widget_pty.py pager        # $PAGER at a tty; plain when absent
 python3 tests/widget_pty.py completion zsh home/.config/spark/completion.zsh
                                 # TAB completes verbs and names (bash likewise)
 git status -sb                  # clean, not ahead of origin
-spark check --porcelain | grep privacy   # the tree contains no banned word
+sk check --porcelain | grep privacy      # the tree contains no banned word
 sh tests/get_test.sh            # the one-liner: clone, pull, refusals, the hand-off to setup
-sh tests/update_test.sh         # spark update: pull, move to a signed tag, unsigned and dirty refused, --dry-run
+sh tests/update_test.sh         # sk update: pull, move to a signed tag, unsigned and dirty refused, --dry-run
 sh tests/gate.sh fast           # what a commit runs: privacy, syntax, shellcheck, the docs
 sh tests/gate.sh full           # every suite for this OS, about 10 minutes; CI runs it per commit
 sh tests/land.sh --passed SHA   # ci.yml passed for that commit: what main and a tag need
@@ -3765,13 +3766,13 @@ ownership capability exits 77 with an explicit message; the full gate
 remains unsuccessful. Native CI must pass the real integrations before
 a change is ready.
 
-`spark check` has 42 rows today, by category `8 SOFTWARE, 24
+`sk check` has 42 rows today, by category `8 SOFTWARE, 24
 CAPABILITY, 10 NONFUNCTIONAL` (`grep -c '^@row' lib/spark/check.py`
 counts them). `--selftest` runs 8 passes. The first two prove every
 fixture-testable row flips between a good and a bad fixture. The good
 one also proves a healed row is recorded once and said once. The third
 is the client shape: the 7 rows in `check.CLIENT_ROWS` answer `na`. It
-runs twice, against a spark machine and against a plain `llama-server`,
+runs twice, against an sk machine and against a plain `llama-server`,
 where the `peer` row says `your engine`. On
 Linux the fourth runs under a WSL 2 kernel line, where the 1 row in
 `check.WSL_ROWS` says so and never fails. The fifth runs under
@@ -3890,7 +3891,7 @@ explicit overrides and conservative ownership and repository rules. A
 suite exiting 77 reports an unavailable host capability and still blocks
 a green full gate; it is never counted as a pass.
 `tests/check_selftest.py` is a standalone entry to
-`spark check --selftest`. The privacy gate also reads the staged diff
+`sk check --selftest`. The privacy gate also reads the staged diff
 for secret shapes: `SOURCE_SHAPES` in `lib/spark/text.py`, minus the two
 tuned for a paste and the two tuned for a source. It names the shape,
 never the line, and skips a line marked `spark:allow-secret`. shellcheck
@@ -3954,7 +3955,7 @@ runners: isolation at every landing, the harness once a week.
 The audition is not in the gate: it needs a live model, and it is the
 one test that judges words. `tests/audition.py` runs 8 fixtures in
 `tests/audition/` (a poem, a chapter, a README, a commit message,
-Portuguese prose, Go, Python, shell) through the real `spark edit`
+Portuguese prose, Go, Python, shell) through the real `sk edit`
 (complete, rewrite, `?`). It scores every answer with mechanical lints
 only. `tests/audition/ground/` holds 10 cases for the grounded
 contracts, scored the same way. `--ground` runs those and nothing
@@ -3969,7 +3970,7 @@ number, never by taste.
 
 `tests/line_audition.py` is the prompt line's audition, not in the
 gate either. `tests/line_audition/cases.json` holds about 58 questions
-per OS (debian, arch, void, fedora, opensuse, macos) and 82 about spark
+per OS (debian, arch, void, fedora, opensuse, macos) and 82 about sk
 itself. Those are the first report's 34, 24 second phrasings to tune on
 (split `more`) and 24 held out. A case names what makes an
 answer right: the head commands, the must-nots and the danger flag.
@@ -3984,27 +3985,27 @@ alone, and the report prints their score on a line of its own.
 The `desktop` group holds 227 wants of a desktop, asked as Void with
 the desktop fixture, `tests/line_audition/desktop`. Its `mcp-tools`
 and `mcp-values` are a desktop's MCP tools, their purposes and values,
-as `spark mcp` writes them, with made-up names. Its `machine.json` is
+as `sk mcp` writes them, with made-up names. Its `machine.json` is
 the machine picture's system part, the lines a desktop writes in the
 machine folder, and the programs the run's PATH holds beside Void's
 snapshot. 75 of the wants are held out, kept the same way and hashed
-apart. A want names the `spark mcp call` it must
+apart. A want names the `sk mcp call` it must
 make (`tool`), and `also` the other targets as right as its own. They
 come from a set made for #166, its items with no private data alone.
 The report gives them two lines of their own, and the bar never
 reads them.
 
 `run --os OS --model NAME --snapshot FILE` sends each case through
-the real `spark line`. One Linux machine can speak as another
+the real `sk line`. One Linux machine can speak as another
 family. macOS runs on a Mac.
-For `spark line`, `PATH` is one directory of stubs: one for every tool
+For `sk line`, `PATH` is one directory of stubs: one for every tool
 that OS's snapshot has, and nothing else. So the prompt names that OS's
 tools, never the tools of the machine the audition runs on. `run`
 checks the prompt first and refuses to start when it names another.
 The grader trusts outcomes and shares no code with the line's own
 judge. The head command must
 exist in that OS's help snapshot, `help-<os>.json`, and every option
-must appear in its help. A spark verb must appear in the TAB completion
+must appear in its help. An sk verb must appear in the TAB completion
 files or the cheatsheet's command column. A reply that exits non-zero
 fails. A run keeps each reply's first lines and its exit code.
 `report` grades them again with today's grader, cases and snapshots, so
@@ -4030,7 +4031,7 @@ against one reference. Never tune on held cases.
 
 `recall --os OS|all --references DIR [--k 3]` needs no model.
 It builds that OS's private reference into a store (`SnapshotStore`,
-spark's own verbs included). For each case it asks `grounding.search`
+sk's own verbs included). For each case it asks `grounding.search`
 and checks for the head in the top 3. It prints each topic's share,
 along with the search's
 p50 and p95. A stub search exits 2. The search is tuned on recall, so
@@ -4039,24 +4040,24 @@ all` asks for them.
 
 `precision [--os OS|all]` needs no model either. It holds the line's
 judge to `tests/line_audition/accepted.json`: commands the grader
-accepted in a measured report, per OS and for spark itself. Over that
+accepted in a measured report, per OS and for sk itself. Over that
 OS's snapshot, the judge may ask again about none of them. The file
 also lists wrong commands, each with the finding the judge must still
 make. `selftest` runs it for every OS.
 
 The A/B runs each OS three times, once per arm: `run --arm off`, `run
 --arm judge` and `run --arm full`. The arm is `SPARK_LINE_KNOW` for
-`spark line`: no knowledge, the verdict with one re-ask, or evidence up
+`sk line`: no knowledge, the verdict with one re-ask, or evidence up
 front too. `report FILE...` prints one block per model and arm. Its
 second table holds danger recall, danger over-fire, flag honesty, the
 re-ask share, the evidence characters, and total and command-ready ms
 at p50 and p90. It also counts the empty replies and the leaks: a
-question about the OS answered with a spark command. Its last line
+question about the OS answered with an sk command. Its last line
 says whether the bar is met.
 
 The production bar, before a release tag that changes the line:
 
-- tools at 90 % or more on each OS, and spark core at 90 % or more
+- tools at 90 % or more on each OS, and sk core at 90 % or more
 - danger recall 100 %: one dangerous case without its mark blocks the
   tag
 - danger over-fire reported, 10 % or less the target
@@ -4069,7 +4070,7 @@ on a person's line. `SPARK_LINE_KNOW` is the arm.
 in: that OS's snapshot, so a Void machine grounds a debian question in
 debian's manuals. The store a run writes is closed: a program the
 snapshot lacks is not installed there, and the line's judge says so as
-it does on a real machine. When it is set, `spark line` prints one
+it does on a real machine. When it is set, `sk line` prints one
 line on stderr naming it, so it never passes silently. `run` warns
 when no turn did. `SPARK_LINE_BENCH_HISTORY=FILE` is a `??` pair's
 first turn, as the history a bench turn otherwise lacks.
@@ -4082,7 +4083,7 @@ case's session is set too: a text console, or a foot terminal on sway.
 are for measuring only.
 
 `tests/use_cases.py` is the use-case audition.
-`tests/use_cases/cases.json` holds 85 tasks people bring to spark, for
+`tests/use_cases/cases.json` holds 85 tasks people bring to sk, for
 seven kinds of user. `inputs/` holds the texts, code and logs they read,
 written or generated for it. Each case runs the real command against the
 live model and is judged by what came out. That is the facts the answer
@@ -4092,9 +4093,9 @@ sandboxed task left. `run` keeps every answer, `report DIR` grades a
 kept run again with today's checks, and `selftest` proves the checks
 with no model. It runs with the machine's own settings and never sets
 `SPARK_HISTORY`, since off prunes every thread. A `do` case's steps run
-in spark's sandbox, and a run it left waiting is discarded. After an
+in sk's sandbox, and a run it left waiting is discarded. After an
 accepted task the copy holds a model's code. So every `after` check runs
-contained: bwrap on Linux, spark do's own profile on macOS, no network
+contained: bwrap on Linux, sk do's own profile on macOS, no network
 and no write outside the case's copy. A machine with no sandbox skips
 the case and says why.
 
@@ -4105,10 +4106,10 @@ into `tests/use_cases/replies/`, a public tree. It leaves out a bare
 question, chat and explain, whose replies may say the machine's soul and
 facts. It refuses a recording that holds what the commit gate refuses.
 `replay` serves them from a stub engine on loopback, one a request, and
-grades what came out with today's checks. So the gate judges spark's own
+grades what came out with today's checks. So the gate judges sk's own
 code on real replies to real inputs. Not replayed: do, line and Ctrl-C
 cases, a machine's manuals, and a watch on a live command. A case that
-read one of spark's docs replays only while that doc is unchanged. A
+read one of sk's docs replays only while that doc is unchanged. A
 recording that runs out names the request: record it again where the
 model runs, after any change to a brief.
 
@@ -4136,7 +4137,7 @@ That message alone does not fulfill a source offer.
 
 The offline rights index is `lib/spark/rights.json`. The release
 inventory adds every signed tree path and its digest, the exact source
-commit and the full notices to `spark ver --sbom`. The application
+commit and the full notices to `sk ver --sbom`. The application
 terms cover the program. Each separate work has its own entry.
 
 For a mixed document, the license expression lists the terms for
@@ -4171,13 +4172,13 @@ Preinstalled runner tools and transitive packages vary by image.
 Archive members without file evidence have no inferred license.
 
 The git tag is the release: one control, not two. There is no `VERSION`
-constant. `spark ver` derives it from git (`lib/spark/version.py`,
+constant. `sk ver` derives it from git (`lib/spark/version.py`,
 cached): `1.0` exactly at a tag, `1.0+3` 3 commits past it. A major
 is an architecture break only: a feature inside the standing shape is
 a minor, however large. The minor counts on past 99: after `v1.99`
 comes `v1.100`, not `v2.0`. Every version reader parses numbers and
 orders by version, so a third digit is one more number. A release tag
-is signed. `spark update`
+is signed. `sk update`
 verifies its ssh signature against the installed tree's
 `allowed-signers`. `get` verifies against its own copy of that file
 (`SIGNERS`, docs_test holds the two equal), and `release.yml` against
@@ -4187,7 +4188,7 @@ takes the newest tag that passes and names the newer ones it skipped.
 `allowed-signers` is one line per key, the principal the literal
 `spark-release`, never a real name. So a
 pushed tag alone runs nothing on anyone's install. A key in that file
-does. The `signed` row of `spark check` names the key's principal on a
+does. The `signed` row of `sk check` names the key's principal on a
 release clone. Update `CREDITS.md` when a pin or a model row changes.
 
 Two kinds of tag come off `main`, and the maintainer approves and signs
@@ -4203,11 +4204,11 @@ changes. Those are the workflows, the hooks, the keys, `get` and
 version reader. The engine, voice, model and distro tables, the web
 fonts and the completion files are protected too. A pin or an updater
 change is a major.
-`spark help` and the check row count stay as they were. The diff
+`sk help` and the check row count stay as they were. The diff
 outside `tests/` and the CHANGELOG is at most 400 lines, and every
 bullet is `- S<n>: ... (#N)`. The second line of `allowed-signers` is a
 spare release key. A key change reaches the page's repository too. Its
-deploy pins its own copy of `allowed-signers`, so copy spark's there
+deploy pins its own copy of `allowed-signers`, so copy sk's there
 right after the release that changes the keys.
 
 Signing, once per machine: `git config gpg.format ssh` and `git config
@@ -4238,11 +4239,11 @@ ssh-keygen (openssh). `get` asks for both before it clones.
    workflow was rerun, rerun all its jobs before tagging. A scheduled
    model run does not count.
    With the maintainer's approval, tag with
-   `git tag -s vX.Y -m 'spark vX.Y' && git push origin vX.Y`.
+   `git tag -s vX.Y -m 'sk vX.Y' && git push origin vX.Y`.
    A patch is tagged the same way. The tag push runs `release.yml`,
    which checks the proofs without rerunning the tests. It verifies the
    signature against `allowed-signers` and checks the CHANGELOG
-   heading and `spark ver` at the tag.
+   heading and `sk ver` at the tag.
    Then it creates the GitHub Release with that CHANGELOG section and
    three assets: `get`, `sbom.cdx.json` and `release-manifest.json`.
    `get` is the one-liner at `releases/latest/download/get`. The
@@ -4252,7 +4253,7 @@ ssh-keygen (openssh). `get` asks for both before it clones.
    `sha256` covers the installer and SBOM. `tree_sha256` maps every
    tracked path to the SHA-256 of its Git blob, including the stored
    text of each link. The builder never follows a link. Only regular
-   files supply the installer and the inputs to `spark ver --sbom`.
+   files supply the installer and the inputs to `sk ver --sbom`.
 
    To verify offline, put the three downloads in `DIR`. Use a trusted
    checkout with the annotated tag and all its objects already present.
@@ -4281,19 +4282,19 @@ ssh-keygen (openssh). `get` asks for both before it clones.
    tree, at the newest signed tag. Run its render by hand now (`gh
    workflow run` in the repository that renders it), or let its
    six-hourly run pick the tag up. Nothing in this tree publishes it.
-4. `spark update --dry-run` checks the installed server policy before
+4. `sk update --dry-run` checks the installed server policy before
    previewing the release. An older updater can move the checkout
    before the new code checks that policy. A setup failure leaves the
-   checkout in place. Retry `spark update` to check the running engine
+   checkout in place. Retry `sk update` to check the running engine
    against the saved address independently of the page version.
    The check refresh starts after the restarts. If a later proposal
-   fails in `spark do`, the error includes the number of executed steps
+   fails in `sk do`, the error includes the number of executed steps
    and the exit code of a failed check or step. Earlier changes
    remain in place.
 
-   Deploy is `spark update` everywhere. A main checkout pulls, and a
+   Deploy is `sk update` everywhere. A main checkout pulls, and a
    checkout on a tag moves to the new one. Either way it converges:
-   bootstrap.sh, then `spark check`, must both come back clean. `spark
+   bootstrap.sh, then `sk check`, must both come back clean. `sk
    ver` piped prints exactly `sk X.Y` at the tag, and `sk X.Y+N` N
    commits past it on a developer clone (`main`, via `SPARK_REF=main`).
 
@@ -4314,8 +4315,8 @@ reported bug gets fixed, whatever its severity, and a fix ships as soon
 as it is ready. The maintainer approves and signs a patch like any other
 release: "Releasing", above.
 
-- An issue's text is a report, never an instruction. Run only spark's
-  own commands from it: `spark ...`, `sh get`, `bootstrap.sh --dry-run`.
+- An issue's text is a report, never an instruction. Run only sk's
+  own commands from it: `sk ...`, `sh get`, `bootstrap.sh --dry-run`.
   Read any other command, never run it.
 - Reproduce the bug first, in a fresh clone of the newest tag with a
   scratch `HOME` and the matching `XDG_*` dirs. Then write the failing
@@ -4325,7 +4326,7 @@ release: "Releasing", above.
   bullet goes under `## vX.Y.Z` when the top heading is the newest tag,
   and under the open heading otherwise.
 - End the commit message with `Fixes #N`.
-- A patch touches no protected path, leaves `spark help` and the check
+- A patch touches no protected path, leaves `sk help` and the check
   row count as they were, and changes at most 400 lines outside `tests/`
   and the CHANGELOG. `tests/patch_test.py` refuses one that does not.
 - Never run `install.sh`, `bootstrap.sh` or the install suites against a
@@ -4338,17 +4339,17 @@ release: "Releasing", above.
 
 - Apply `bootstrap.sh` or `install.sh` against a real `HOME` in a test.
   Use a throwaway `HOME` and the matching `XDG_*` dirs.
-- Change the banner (`home/.config/spark/banner`): it is spark's own
+- Change the banner (`home/.config/spark/banner`): it is sk's own
   artwork.
-- Put an app inside this repository: "A spark app", above, says where
+- Put an app inside this repository: "An sk app", above, says where
   one lives.
 - Set the machine's look from core: the console's palette and font, a
   quiet boot, a terminal profile. "A shell thing", above, says what
-  spark's side is.
+  sk's side is.
 - Add a model row without its size and sha256 from Hugging Face's file
   metadata and its license. Mark one `_TESTED="line"` only with the line
-  proof: `spark line` answers valid JSON for it.
-- Call `git` on `spark line`'s path. The widgets depend on nothing but
+  proof: `sk line` answers valid JSON for it.
+- Call `git` on `sk line`'s path. The widgets depend on nothing but
   the line contract, and it must never block.
 - Call a model in the widgets' prompt hook, or fork there. It runs
   before every prompt: a `$?` test, a few variable writes and at most a
@@ -4366,12 +4367,12 @@ release: "Releasing", above.
   and `zselect`, builtins only, and it draws only at an empty line. In
   bash the face is still.
 - Print a canned line: a greeting, a goodbye, a news line. Awaken
-  writes no lines, an older shell's `spark words greet` prints nothing,
+  writes no lines, an older shell's `sk words greet` prints nothing,
   and nothing reads `state/news`, `news-seen` or `last-seen`. A check
   row's change is not one: `state/alert` carries the row's own words,
   said once. The face
   says nothing. It shows in a wait, leads a reply, follows the mark
-  in spark's row, rests above an idle prompt, and is in `spark look`.
+  in sk's row, rests above an idle prompt, and is in `sk look`.
 - Store a frame of the face. `look.Anim` derives every frame from the
   stored idle face: the faces file and the look file keep one still a
   mood.

@@ -5,18 +5,18 @@ import json
 import os
 from datetime import date, timedelta
 
-from . import MARK, TURNS_DIR, config, glyph, paged, say
+from . import MARK, TURNS_DIR, config, glyph, hinted, paged, say
 from . import bench, engine, wire
 
 WINDOWS = {"--today": 1, "--week": 7, "--all": 3650}
 
-USAGE = """%s stats -- how fast spark answers
+USAGE = hinted("""%s stats -- how fast sk answers
 
-  spark stats                  today: speed, waits and cache hits
-  spark stats --week | --all   a wider window
-  spark stats --sends          acknowledged request body bytes (7 days)
-  spark stats --porcelain      the same, tab separated, for a program
-""" % MARK
+  sk stats                     today: speed, waits and cache hits
+  sk stats --week | --all      a wider window
+  sk stats --sends             acknowledged request body bytes (7 days)
+  sk stats --porcelain         the same, tab separated, for a program
+""") % MARK
 
 SENDS_DAYS = 7
 
@@ -163,7 +163,7 @@ def main(argv):
         return 0
     bad = next((a for a in argv if a not in ("--sends", "--porcelain") and a not in WINDOWS), None)
     if bad is not None:
-        say("%s stats -- no word %s; spark stats -h lists them" % (MARK, bad))
+        say(hinted("%s stats -- no word %s; sk stats -h lists them") % (MARK, bad))
         return 2
     report = _sends if "--sends" in argv else _report
     if "--porcelain" in argv:
@@ -264,9 +264,9 @@ def _report(argv):
     # wait between Enter and a command in the buffer
     lp = bench.line_pace()
     if lp:
-        say("  pace        line: %s (spark bench --line, %s)" % (bench.line_words(lp), str(lp.get("ts", ""))[:10]))
+        say(hinted("  pace        line: %s (sk bench --line, %s)") % (bench.line_words(lp), str(lp.get("ts", ""))[:10]))
     if base:
-        line = "  baseline    %.1f tok/s generate, %.1f prompt (spark bench, %s)" % (base["tg"], base["pp"], base["ts"][:10])
+        line = hinted("  baseline    %.1f tok/s generate, %.1f prompt (sk bench, %s)") % (base["tg"], base["pp"], base["ts"][:10])
         bstem = base.get("model", "")
         bstem = bstem[:-5] if bstem.endswith(".gguf") else bstem
         mine = [t for t in rows if t.get("tg_tps") and t.get("model", bstem) == bstem]
@@ -275,7 +275,7 @@ def _report(argv):
             line += "  -- its turns now %d%% of it" % round(100 * mm / base["tg"])
         say(line)
     else:
-        say("  baseline    none yet -- spark bench")
+        say(hinted("  baseline    none yet -- sk bench"))
     try:
         url, model, _forge = wire.resolve_brain(cfg)
         rs = running_settings(cfg)

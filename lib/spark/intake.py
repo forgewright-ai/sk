@@ -1945,7 +1945,7 @@ def spark_slots():
             if not line.startswith(" ") or not line.strip():
                 last = None
                 continue
-            left, right = line[:30].strip(), " ".join(line[30:].split())
+            left, right = told(line[:30].strip()), told(" ".join(line[30:].split()))
             if not left and last is not None:
                 last[1].append(right)
                 continue
@@ -1958,6 +1958,24 @@ def spark_slots():
             for v in vs:
                 out.setdefault(v, []).append(last)
     return {v: [(s, " ".join(ws)) for s, ws in lst] for v, lst in out.items()}
+
+
+_TOLD = re.compile(r"(?<![\w/.~$=@{}:-])(an )?sk(?![\w/=@-]|\.\w| X\.Y)")
+
+
+def told(text):
+    """The help's words as the model is told them: under the name
+    `spark`, a column after it three cells nearer."""
+    out = []
+    for ln in text.split("\n"):
+        for m in reversed(list(_TOLD.finditer(ln))):
+            rest = ln[m.end():]
+            gap = re.search(r"(?:^|(?<=\S)) {4,}(?=\S)", rest)
+            if gap:
+                rest = rest[:gap.end() - 3] + rest[gap.end():]
+            ln = ln[:m.start()] + ("a " if m.group(1) else "") + "spark" + rest
+        out.append(ln)
+    return "\n".join(out)
 
 
 def spark_entry(verb, body, subs, slots):
@@ -1987,13 +2005,14 @@ def spark_entry(verb, body, subs, slots):
 
 def spark_help(verb, scratch):
     """`spark VERB -h` (`spark help` for None) from the repo's own
-    bin/spark with this python, an empty home and config, 5 seconds."""
-    env = {"PATH": abs_path(), "HOME": scratch, "LC_ALL": "C", "TERM": "dumb", "NO_COLOR": "1",
+    bin/spark with this python, an empty home, PATH and config, so it
+    names itself `sk` whatever else is here, 5 seconds."""
+    env = {"PATH": scratch, "HOME": scratch, "LC_ALL": "C", "TERM": "dumb", "NO_COLOR": "1",
            "XDG_CONFIG_HOME": os.path.join(scratch, "config"), "XDG_STATE_HOME": os.path.join(scratch, "state"),
            "XDG_DATA_HOME": os.path.join(scratch, "data")}
     argv = [sys.executable, os.path.join(REPO, "bin", "spark")] + (["help"] if verb is None else [verb, "-h"])
     rc, out = bounded(argv, "/", env, SPARK_SECONDS, 65536)
-    return out if rc == 0 else ""
+    return told(out) if rc == 0 else ""
 
 
 # ------------------------------------------------------------ the store
@@ -2184,7 +2203,7 @@ def row_words(meta=None):
     """The bootstrap row's words: `N programs, M manuals, A apps, V
     services, S spark verbs (T s)`."""
     m = meta if meta is not None else summary()
-    return "%d programs, %d manuals, %d apps, %d services, %d spark verbs (%.1f s)" % (
+    return "%d programs, %d manuals, %d apps, %d services, %d sk verbs (%.1f s)" % (
         m.get("programs", 0), m.get("manuals", 0), m.get("apps", 0),
         (m.get("counts") or {}).get("service", 0), m.get("verbs", 0), m.get("seconds", 0.0))
 

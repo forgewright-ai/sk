@@ -1452,7 +1452,7 @@ ok() { printf '%s %s\n' "$1" "$2"; }
                            capture_output=True, text=True, timeout=30)
         saved = fresh_home / ".config" / "spark" / "site.env"
         t.ok(p.returncode == 0 and "ok     settings     saved\n" in p.stdout and saved.exists()
-             and saved.read_text(encoding="utf-8").startswith("# spark site configuration")
+             and saved.read_text(encoding="utf-8").startswith("# sk site configuration")
              and "SITE_AI_MODEL=none\n" in saved.read_text(encoding="utf-8")
              and "SITE_AI_BUDGET=60\n" in saved.read_text(encoding="utf-8")
              and not saved.with_name("spark.env").exists(),
@@ -1738,7 +1738,7 @@ def handback_cases(t):
          "spark-shell's profile, and any name spark never made, is not spark's", sorted(names))
     text = "A=1\nB=2 #spark-quiet#\nC=3 #spark-shell-quiet#\n"
     t.ok(hb.unmarked(text) == "A=1\nC=3 #spark-shell-quiet#\n",
-         "spark's marked lines go, spark-shell's marked lines stay", repr(hb.unmarked(text)))
+         "sk's marked lines go, spark-shell's marked lines stay", repr(hb.unmarked(text)))
     t.ok(not "#spark-shell-quiet# default_options=x".startswith(hb.SPLASH_MARK),
          "spark's splash mark never matches spark-shell's")
     t.ok(hb.PALETTE_ROWS in "setvtrgb ~/.config/spark/console-colors.rgb"
@@ -1770,8 +1770,8 @@ def lan_wait_cases(t):
              "a service waits for the LAN address as long as it takes, %d s a look" % spark.LAN_WAIT_SECONDS,
              "%r %r" % (got, naps))
         said = out.getvalue().splitlines()
-        t.ok(said == ["spark serve -- no LAN address yet: waiting for one (SPARK_SERVE_HOST names one)",
-                      "spark serve -- the LAN address is 192.0.2.7"],
+        t.ok(said == ["sk serve -- no LAN address yet: waiting for one (SPARK_SERVE_HOST names one)",
+                      "sk serve -- the LAN address is 192.0.2.7"],
              "the wait says so once, then the address when it comes", said)
         answers[:] = [""]
         naps[:] = []
@@ -2484,14 +2484,14 @@ def knowledge_cases(t):
             "rpm -e x", "rpm -ev x", "rpm --erase x", "zypper --non-interactive remove x",
             # permissions and owners, and spark's own destroying verbs
             "chmod +x deploy.sh", "chmod 644 f", "chown bob f", "chgrp staff f",
-            "spark uninstall", "spark clear --history", "spark history clear", "spark memory forget 3",
+            "spark uninstall", "spark clear --history", "sk history clear", "spark memory forget 3",
             "spark memory clear",
-            "spark user remove ana", "spark model rm qwen3-4b", "spark soul reset", "spark forge token --new",
+            "spark user remove ana", "spark model rm qwen3-4b", "sk soul reset", "spark forge token --new",
             "spark serve --login --new", "spark user token --new"]
     safe = ["apt-get install x", "apt-cache search x", "dpkg -l", "dpkg -L curl", "pacman -Qi x",
             "pacman -Syu", "brew list", "brew info jq", "apk add x", "rpm -q x", "rpm -qa | grep -e curl",
             "rpm -q --whatprovides python3", "rpm --eval '%{_libdir}'", "dnf check-update", "zypper list-updates",
-            "spark history", "spark clear", "spark memory", "spark memory add x", "spark user list",
+            "sk history", "spark clear", "spark memory", "spark memory add x", "spark user list",
             "spark model list",
             "spark forge", "spark serve", "spark serve --login", "ls -l deploy.sh", "stat -f %p f",
             "find . -exec ls {} \\;", "find . -name x -print", "dd if=/dev/zero bs=1 count=1", "cmd 2>/dev/null",
@@ -2637,14 +2637,14 @@ def line_knowledge_cases(t, spark, home):
     from spark import judge as _jdg
     F = _jdg.Finding
     t.ok(_cli._said(F("flag", "spark bench", "--model")) == "--model is not in spark bench's help."
-         and _cli._gap(F("flag", "spark bench", "--model")) == "the spark bench help has no --model"
-         and _cli._left(F("flag", "spark bench", "--model")) == "the spark bench help has no --model -- check it before Enter"
+         and _cli._gap(F("flag", "spark bench", "--model")) == "the sk bench help has no --model"
+         and _cli._left(F("flag", "spark bench", "--model")) == "the sk bench help has no --model -- check it before Enter"
          and _cli._said(F("flag", "ps", "--sort")) == "--sort is not in ps's manual here."
          and _cli._gap(F("flag", "ps", "--sort")) == "the ps manual has no --sort"
          and _cli._said(F("verb", "spark", "--ver")) == "spark has no --ver option."
-         and _cli._gap(F("verb", "spark", "engine")) == "spark has no engine command"
+         and _cli._gap(F("verb", "spark", "engine")) == "sk has no engine command"
          and _cli._said(F("verb", "spark keys off", "prompt_line")) == "prompt_line is not a word spark keys off takes."
-         and _cli._gap(F("verb", "spark serve boot", "maybe")) == "spark serve boot takes no maybe"
+         and _cli._gap(F("verb", "spark serve boot", "maybe")) == "sk serve boot takes no maybe"
          and _cli._said(F("quote", "echo", "quote")) == "A quote in the command is never closed."
          and _cli._gap(F("quote", "ls", "substitution")) == "a $( is not closed"
          and _cli._left(F("quote", "ls", "backtick")) == "a backtick is not closed -- close it before Enter"
@@ -4099,7 +4099,7 @@ def empty_answer_cases(t, spark, home, url, env):
         rc, out, err = spark("check", "answers", "--porcelain", extra=machine(name, rows, **more))
         got = [l.split("\t") for l in out.splitlines() if l.split("\t")[2:3] == ["answers"]]
         return (rc, got[0][0], got[0][1], got[0][3], got[0][4]) if len(got) == 1 else (rc, out, err)
-    remedy = "spark model list  (a larger model answers more often)"
+    remedy = "sk model list  (a larger model answers more often)"
     served = os.path.join(home, "answers-served-now.gguf")
     open(served, "w").close()
     got = [answers_row("a", []),
@@ -4693,28 +4693,28 @@ def own_engine_cases(t):
         # the server is the user's: spark client URL leaves it alive
         rc, out, err = spark("client", url)
         t.ok(rc == 0 and eng.poll() is None and "the engine that ran here is stopped" not in out,
-             "own engine: a llama-server spark did not start survives spark client URL", out + err)
-        t.ok("* using your engine at %s -- spark never starts or stops it" % url in out and "log in" not in out,
+             "own engine: a llama-server spark did not start survives sk client URL", out + err)
+        t.ok("* using your engine at %s -- sk never starts or stops it" % url in out and "log in" not in out,
              "own engine: spark client URL says whose it is, with no login line", out)
         rc, out, _ = spark("client")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark client -- of your engine at " + url
-             and re.search(r"engine +ok, my-own-7b-q4", out) and "login" not in out and "spark user" not in out,
+        t.ok(rc == 0 and out.splitlines()[0] == "sk client -- of your engine at " + url
+             and re.search(r"engine +ok, my-own-7b-q4", out) and "login" not in out and "sk user" not in out,
              "own engine: spark client names the engine and its model, no login", out)
         rc, out, _ = spark("model")
-        t.ok(rc == 0 and out.splitlines() == ["spark model -- your engine at %s serves my-own-7b-q4" % url,
-                                             "  spark downloads and serves no model here"],
+        t.ok(rc == 0 and out.splitlines() == ["sk model -- your engine at %s serves my-own-7b-q4" % url,
+                                             "  sk downloads and serves no model here"],
              "own engine: spark model names the model it serves, and prints no list of spark's", out)
         rc, out, _ = spark("model", "auto")
-        t.ok(rc == 2 and out.strip() == "spark model -- the model is your engine's: change it there, or spark client off",
+        t.ok(rc == 2 and out.strip() == "sk model -- the model is your engine's: change it there, or sk client off",
              "own engine: a model choice is refused in one line that tells the truth", out)
         rc, out, _ = spark("status")
-        t.ok(rc == 0 and "  service  your engine -- spark never starts or stops it" in out and "starts when needed" not in out,
+        t.ok(rc == 0 and "  service  your engine -- sk never starts or stops it" in out and "starts when needed" not in out,
              "own engine: spark status has no `starts when needed`", out)
         rc, out, _ = spark("serve", "--login")
         t.ok(rc == 0 and "no page is served here" in out and "there" not in out,
              "own engine: spark serve --login has no `run it there`", out)
         rc, out, _ = spark("serve")
-        t.ok(rc == 0 and out.startswith("spark serve -- your engine at 127.0.0.1:%d answers" % port),
+        t.ok(rc == 0 and out.startswith("sk serve -- your engine at 127.0.0.1:%d answers" % port),
              "own engine: spark serve says whose engine answers", out)
         rc, out, _ = spark("check", "peer")
         t.ok("your engine 127.0.0.1:%d ok" % port in out, "own engine: the peer row says your engine", out)
@@ -4762,7 +4762,7 @@ def own_engine_cases(t):
 
         # spark client off never starts an engine into the user's port
         rc, out, _ = spark("client", "off")
-        t.ok(rc == 2 and out.strip() == "spark client -- another server holds port %d -- stop it, or set SPARK_PORT" % port
+        t.ok(rc == 2 and out.strip() == "sk client -- another server holds port %d -- stop it, or set SPARK_PORT" % port
              and "SITE_AI_MODEL=none\n" in open(site_env).read() and eng.poll() is None,
              "own engine: spark client off refuses while the user's server holds SPARK_PORT, nothing written", out)
 
@@ -4779,10 +4779,10 @@ def own_engine_cases(t):
         keyed, kport, kurl, klog = serve("--api-key", "their-engine-key")
         rc, out, err = spark("client", kurl)
         rc, out, err = spark("chat", "count")
-        t.ok(rc == 1 and "the engine refused the key -- spark client URL --key-file FILE" in err
+        t.ok(rc == 1 and "the engine refused the key -- sk client URL --key-file FILE" in err
              and "machine that serves" not in err, "own engine: a refused key names --key-file", out + err)
         rc, out, _ = spark("client", kurl, "--key-file", tmp + "/no-such-file")
-        t.ok(rc == 2 and out.strip() == "spark client -- no file to read at %s/no-such-file -- --key-file FILE holds the key" % tmp,
+        t.ok(rc == 2 and out.strip() == "sk client -- no file to read at %s/no-such-file -- --key-file FILE holds the key" % tmp,
              "own engine: --key-file refuses a file that is not there, naming it", out)
         keyfile = os.path.join(tmp, "engine-key")
         with open(keyfile, "w") as f:
@@ -4835,9 +4835,9 @@ def own_engine_cases(t):
         rc, out, _ = spark("client", burl, extra=bx)
         rc2, out2, _ = spark("client", "off", extra=bx)
         t.ok(rc == 0 and rc2 == 2 and bare.poll() is None
-             and out2.strip() == "spark client -- another server holds port %d -- stop it, or set SPARK_PORT" % bport
+             and out2.strip() == "sk client -- another server holds port %d -- stop it, or set SPARK_PORT" % bport
              and "SITE_AI_MODEL=none\n" in open(site_env).read(),
-             "own engine: a server with no --port in its command line is still refused at spark client off", out + out2)
+             "own engine: a server with no --port in its command line is still refused at sk client off", out + out2)
         bare.terminate()
         bare.wait(timeout=10)
         rc, out, _ = spark("client", "off", extra=bx)
@@ -4851,7 +4851,7 @@ def own_engine_cases(t):
         rc, out, _ = spark("client", surl, extra={"SPARK_PORT": str(sport), "SPARK_ENGINE_DIR": theirs})
         time.sleep(1)
         t.ok(rc == 0 and same.poll() is None and "the engine that ran here is stopped" not in out,
-             "ours: a llama-server in spark's engine dir without spark's key file is the user's, and survives", out)
+             "ours: a llama-server in sk's engine dir without spark's key file is the user's, and survives", out)
         mine, mport, murl, _mlog = serve("--api-key-file", state + "/api-token")
         rc, out, _ = spark("client", murl, extra={"SPARK_PORT": str(mport)})
         gone = True
@@ -4860,7 +4860,7 @@ def own_engine_cases(t):
         except subprocess.TimeoutExpired:
             gone = False
         t.ok(rc == 0 and gone and "the engine that ran here is stopped" in out,
-             "ours: a llama-server that carries spark's --api-key-file is spark's own, and is stopped", out)
+             "ours: a llama-server that carries sk's --api-key-file is spark's own, and is stopped", out)
         rc, out, _ = spark("client", "off", extra={"SPARK_PORT": str(mport)})
 
         # the page's server too: on a client it serves nothing and spark
@@ -4899,7 +4899,7 @@ def own_engine_cases(t):
             gone = False
             pager.kill()
         t.ok(rc == 0 and gone and "the page stopped" in out,
-             "client: spark serve off stops a page's server left over from when this machine served", out)
+             "client: sk serve off stops a page's server left over from when this machine served", out)
         rc, out, _ = spark("serve", "off", extra={"SPARK_PORT": str(bport)})
         t.ok(rc == 0 and "nothing serves here" in out, "client: and with none left, spark serve off says nothing serves here", out)
         rc, out, _ = spark("client", "off", extra={"SPARK_PORT": str(bport)})
@@ -4964,7 +4964,7 @@ def own_engine_cases(t):
         e2 = {"HOME": home2, "XDG_CONFIG_HOME": home2 + "/.config", "XDG_STATE_HOME": home2 + "/.local/state",
               "XDG_DATA_HOME": home2 + "/.local/share", "SPARK_PORT": str(port2)}
         rc, out, _ = spark("setup", "--engine", "127.0.0.1:%d" % port2, extra=e2)
-        t.ok(rc == 2 and out.strip().endswith("spark setup -- --engine URL is http://host:port")
+        t.ok(rc == 2 and out.strip().endswith("sk setup -- --engine URL is http://host:port")
              and not os.path.exists(home2 + "/.config/spark/site.env"),
              "setup --engine: an address with no scheme is refused, nothing written", out)
         t.ok(len(out.splitlines()) == 1, "setup --engine: a bad word is refused before the banner and any question", out)
@@ -4973,18 +4973,18 @@ def own_engine_cases(t):
         fsrv, furl, _fasked = forge_stub()
         rc, out, _ = spark("setup", "--engine", furl, extra=e2)
         left = [n for n in ("account", "users", "peer", "notice-shown") if os.path.exists(home2 + "/.local/state/spark/" + n)]
-        t.ok(rc == 2 and out.strip() == "spark setup -- %s is a spark machine -- spark client %s" % (furl, furl)
+        t.ok(rc == 2 and out.strip() == "sk setup -- %s is an sk machine -- sk client %s" % (furl, furl)
              and not left and not os.path.exists(home2 + "/.config/spark/site.env"),
              "setup --engine URL of a spark machine: refused in one line naming spark client, no account, nothing written",
              out + repr(left))
         fsrv.shutdown()
         rc, out, _ = spark("setup", "--engine", "http://127.0.0.1:9", extra=e2)
         left = [n for n in ("account", "users", "peer") if os.path.exists(home2 + "/.local/state/spark/" + n)]
-        t.ok(rc == 2 and out.strip() == "spark setup -- no answer from http://127.0.0.1:9 -- start your llama-server first"
+        t.ok(rc == 2 and out.strip() == "sk setup -- no answer from http://127.0.0.1:9 -- start your llama-server first"
              and not left and not os.path.exists(home2 + "/.config/spark/site.env"),
              "setup --engine URL nothing answers at: refused in one line, no account, nothing written", out + repr(left))
         rc, out, _ = spark("setup", "--engine", url2, "--model", "auto", extra=e2)
-        t.ok(rc == 2 and out.strip() == "spark setup -- --engine uses your server's model: leave --model out",
+        t.ok(rc == 2 and out.strip() == "sk setup -- --engine uses your server's model: leave --model out",
              "setup --engine with --model: refused before the banner", out)
         rc, out, err = spark("setup", "--engine", url2 + "/", extra=e2)
         site2 = open(home2 + "/.config/spark/site.env").read()
@@ -5019,8 +5019,8 @@ def own_engine_cases(t):
         rc3, out3, _ = spark("line", stdin="?? and again", extra=e2)
         hits = seen(log2)
         t.ok(rec2.get("kind") == "engine" and rc == 0 and rc2 == 0 and out == out2
-             and out.splitlines() == ["spark model -- your engine at %s serves my-own-7b-q4" % url2,
-                                      "  spark downloads and serves no model here"]
+             and out.splitlines() == ["sk model -- your engine at %s serves my-own-7b-q4" % url2,
+                                      "  sk downloads and serves no model here"]
              and hits and len(tok2) >= 16 and not any(tok2 in h or "Bearer" in h for h in hits)
              and not any("/api/models" in h or "/api/threads" in h for h in hits),
              "setup --engine URL: spark model right after it, and with no peer record, says your engine and sends "
@@ -5052,7 +5052,7 @@ def own_engine_cases(t):
              and got[0].splitlines()[-1] == "join %s ['* use it, and download no model? [yes]: ']" % url2,
              "setup at a terminal: a server of the user's on SPARK_PORT is offered once, Enter takes it", got[0])
         t.ok(got.pop().splitlines()[-1].startswith("join %s [" % url2),
-             "setup at a terminal: a system llama-server in spark's engine dir is still the user's, and is offered", repr(got))
+             "setup at a terminal: a system llama-server in sk's engine dir is still the user's, and is offered", repr(got))
         t.ok(got[1].splitlines()[-1].startswith("None [") and [g.strip() for g in got[2:]] == ["None []"] * 3,
              "setup at a terminal: n declines; a model named, spark's own engine or nothing on the port asks nothing", repr(got[1:]))
         # #153: a stock llama-server started with no --port listens on its
@@ -5161,7 +5161,7 @@ def engine_env_cases(t):
     seen = json.load(open(dump)) if os.path.exists(dump) else {"env": {"missing": p.stderr[-300:]}, "argv": []}
     t.ok(p.returncode == 0 and not [k for k in seen["env"] if k.startswith(("LLAMA_", "HTTP_", "SSH_"))]
          and seen["env"].get("HSA_OVERRIDE_GFX_VERSION") == "11.0.0" and "--offline" in seen["argv"],
-         "engine start: the fake engine spark started saw no LLAMA_ARG_* and no proxy, the GPU variable and --offline",
+         "engine start: the fake engine sk started saw no LLAMA_ARG_* and no proxy, the GPU variable and --offline",
          repr((p.returncode, sorted(seen["env"])[:20], seen["argv"][:8], p.stdout[-200:], p.stderr[-300:])))
     # outbound: this process's own connection to a listener of its own
     srv = socket.socket()
@@ -5705,7 +5705,7 @@ def chat_tools_cases(t, spark, home):
 
     # --- /do: spark do's own driver, in the same terminal, then back
     rc, out, err = spark("chat", stdin="/do list the files\n/do\n:q\n")
-    t.ok(rc == 0 and "! spark do asks before every step -- run it in a terminal" in err
+    t.ok(rc == 0 and "! sk do asks before every step -- run it in a terminal" in err
          and "* back in the chat" in out and "! /do takes a goal" in err,
          "chat: /do reaches spark do's driver (piped, its own refusal) and the chat goes on", out + err)
 
@@ -6328,7 +6328,7 @@ def chat_voice_pty_cases(t, env, home):
          repr((said, early, text[-300:])))
     # the line it says is printed above the prompt it keeps: Ctrl-D follows at once
     st, text, alive = drive(e, [("\nchat>", b"\x1bv", 1.5), (None, b"\x04", 2.0)])
-    t.ok(ended(st) and "! the voice is off -- spark voice on, then Esc v" in text
+    t.ok(ended(st) and "! the voice is off -- sk voice on, then Esc v" in text
          and "chat> how many" not in text and not spoken(),
          "chat pty (%s): voice off -- Esc v says how to turn it on, nothing heard or said" % lib,
          text[-400:])
@@ -6440,7 +6440,7 @@ def living_core_cases(t):
              and len(bare.splitlines()) == 5 and "fine" not in bare and "none" not in bare
              and "CAPABILITY" not in bare and bare.splitlines()[-1] == every.splitlines()[-1],
              "check: bare prints the warn and fail rows with their remedies, then the totals", bare)
-        t.ok(every.startswith("spark check ") and "\nCAPABILITY\n" in every and "  %s a           fine" % _ck.GLYPH["ok"] in every
+        t.ok(every.startswith("sk check ") and "\nCAPABILITY\n" in every and "  %s a           fine" % _ck.GLYPH["ok"] in every
              and "  %s d           none" % _ck.GLYPH["na"] in every,
              "check --all: the header, the category, every row", every)
         calm = [_ck.ok("fine"), _ck.na("none")]
@@ -6448,8 +6448,8 @@ def living_core_cases(t):
             r.name, r.category = n, "CAPABILITY"
         t.ok(len(_ck.render(_Ctx, calm, False).splitlines()) == 1,
              "check: a machine with nothing to fix prints the totals alone", _ck.render(_Ctx, calm, False))
-        t.ok(_ck.row_look(_Ctx).status == "na" and _ck.row_look(_Ctx).remedy == "spark awaken",
-             "living: the look row is na until spark awaken", _ck.row_look(_Ctx).value)
+        t.ok(_ck.row_look(_Ctx).status == "na" and _ck.row_look(_Ctx).remedy == "sk awaken",
+             "living: the look row is na until sk awaken", _ck.row_look(_Ctx).value)
 
         # --- clean(): what a words or faces line may hold
         t.ok(look.clean("  I am awake.  ") == "I am awake." and look.clean("a\x1b[31mred") is None
@@ -6793,7 +6793,7 @@ def living_core_cases(t):
         e.started = time.monotonic() - 30
         late = _tx.SGR_RE.sub("", e._frame(0))
         t.ok(cells.endswith("> ") and len(cells) == 20 and pct == 95 and "[========>           ] 45%" in mid
-             and "longer than last time (10 s) -- spark check says why" in late and "waking" in mid,
+             and "longer than last time (10 s) -- sk check says why" in late and "waking" in mid,
              "living: the waking bar holds a gap at 95 %, then says it is longer than last time", repr((mid, late)))
         t.ok(_tx.Estimate("waking", None, Tty()).bar is False, "living: no estimate is the scanner and the seconds")
         _tx.open = lambda path, mode="r": Tty()
@@ -6869,12 +6869,12 @@ def living_core_cases(t):
         with open(look.FACES_FILE, "w") as f:
             f.write("RATE=5\nIDLE=(o\x1b[31m.o)\n")
         r = _ck.row_look(_Ctx2)
-        t.ok(r.status == "warn" and r.remedy == "spark awaken" and look.faces()["idle"] == "(o.o)",
+        t.ok(r.status == "warn" and r.remedy == "sk awaken" and look.faces()["idle"] == "(o.o)",
              "living: a faces line with an escape warns, and is never drawn", r.value)
         with open(look.FACES_FILE, "w") as f:
             f.write("RATE=5\nTEMPER=warm\n")
         r = _ck.row_look(_Ctx2)
-        t.ok(r.status == "warn" and r.remedy == "spark look", "living: a look file older than the faces file warns", r.value)
+        t.ok(r.status == "warn" and r.remedy == "sk look", "living: a look file older than the faces file warns", r.value)
         look.render(_cf.load())
         t.ok("BLINK=5\nTEMPER=warm\n" in open(look.LOOK_FILE).read() and "rate" not in look.faces()
              and _ck.row_look(_Ctx2).status == "ok", "living: render takes RATE and TEMPER; faces() ignores them")
@@ -6939,19 +6939,19 @@ def living_core_cases(t):
     senv = open(os.path.join(home, ".config", "spark", "spark.env")).read()
     lk = open(os.path.join(home, ".local", "state", "spark", "look")).read()
     t.ok(rc0 == 0 and "* not awake yet" in bare and bare.startswith("look    off\n") and "\nreveal  off\n" in bare
-         and "\nheight  1 " in bare and rc1 == 0 and "after spark awaken" in said and rc2 == 0
+         and "\nheight  1 " in bare and rc1 == 0 and "after sk awaken" in said and rc2 == 0
          and "SPARK_LOOK=on\n" in senv_on and "SPARK_LOOK=auto\n" in senv and "SPARK_LOOK_" not in senv
          and "SPARK_HEIGHT=3" in senv and "AWAKE=no" in lk and "MOTION=off" in lk and "HEIGHT=3" in lk,
          "living: spark look on|auto and spark height write spark.env (one key, SPARK_LOOK) and render the look file",
          bare + senv + lk)
-    t.ok(rc3 == 2 and bad.startswith("spark look -- ") and rc6 == 2 and bad2.startswith("spark height -- ")
-         and rc5 == 0 and hi.startswith("height 3") and rc7 == 0 and helped.startswith("spark look -- ")
-         and rc8 == 0 and helped2.startswith("spark height -- "),
+    t.ok(rc3 == 2 and bad.startswith("sk look -- ") and rc6 == 2 and bad2.startswith("sk height -- ")
+         and rc5 == 0 and hi.startswith("height 3") and rc7 == 0 and helped.startswith("sk look -- ")
+         and rc8 == 0 and helped2.startswith("sk height -- "),
          "living: the verbs refuse signed, exit 2, and answer -h first", bad + bad2 + helped + helped2)
     _was = open(os.path.join(home, ".config", "spark", "spark.env")).read()
     _gone = [(a, sp(*a)) for a in (("look", "motion", "on"), ("look", "colour", "auto"), ("look", "words", "off"),
                                    ("look", "reveal", "off"), ("look", "on", "now"))]
-    t.ok(all(rc == 2 and o.startswith("spark look -- ") for _a, (rc, o) in _gone)
+    t.ok(all(rc == 2 and o.startswith("sk look -- ") for _a, (rc, o) in _gone)
          and open(os.path.join(home, ".config", "spark", "spark.env")).read() == _was,
          "living: spark look motion|colour|words|reveal on is refused as unknown, exit 2, spark.env untouched",
          repr(_gone))
@@ -6964,13 +6964,13 @@ def living_core_cases(t):
     rcg, greet = sp("words", "greet")
     rcw, words_out = sp("words")
     t.ok(rcg == 0 and greet == "", "living: the greeting is silent on an unawakened machine")
-    t.ok(rcw == 2 and words_out.startswith("spark -- no command named words"),
+    t.ok(rcw == 2 and words_out.startswith("sk -- no command named words"),
          "living: spark words is gone (v1.73), an unknown word like any other", words_out)
     env["SPARK_BASE_URL"] = "http://127.0.0.1:9"     # a question here reaches no model
     rcq, q1 = sp("look", "for", "big", "files", "in", "downloads")
     rcq2, q2 = sp("height", "of", "the", "row?")
     rcq3, q3 = sp("look", "sideways")
-    t.ok(rcq != 2 and "spark look --" not in q1 and rcq2 != 2 and "is a number" not in q2
+    t.ok(rcq != 2 and "sk look --" not in q1 and rcq2 != 2 and "is a number" not in q2
          and rcq3 == 2 and "no word sideways" in q3,
          "living: look and height hand ordinary words to the question, as before them; one odd word is refused",
          repr((rcq, q1[:80], rcq2, q2[:80], q3[:80])))
@@ -7035,12 +7035,12 @@ def first_run_cases(t):
     seen = []
     t.ok(question("go on", "no", seen.append) == "no" and seen == ["* go on? [no]: "],
          "first run: the one question shows what Enter chooses", repr(seen))
-    rows = [check.ok("fine"), check.warn("not running", "spark serve"),
-            check.na("absent"), check.fail("no\nspace", "spark check disk")]
+    rows = [check.ok("fine"), check.warn("not running", "sk serve"),
+            check.na("absent"), check.fail("no\nspace", "sk check disk")]
     for r, name in zip(rows, ("tools", "ai", "voice", "disk")):
         r.name = name
-    t.ok(check.first_run_summary(rows) == ["! check the model -- spark check ai",
-                                           "! check disk space -- spark check disk"]
+    t.ok(check.first_run_summary(rows) == ["! check the model -- sk check ai",
+                                           "! check disk space -- sk check disk"]
          and check.first_run_summary(rows[::2]) == [],
          "first run: one plain line per warning or failure and silence for healthy rows")
     from unittest.mock import patch
@@ -7078,7 +7078,7 @@ def first_run_cases(t):
     rows[1].name, rows[1].value = "failure", "no shell has it yet"
     rows[3].name = "pending"
     t.ok(check.first_run_summary(rows) == ["! open a new shell to see help after a command fails -- exec $SHELL",
-                                           "! check available system updates -- spark check pending"],
+                                           "! check available system updates -- sk check pending"],
          "first run: explain the new shell and pending updates in words")
     log = []
     plan = ["would  linger       enable (sudo)", "would  supervisor   install (sudo)",
@@ -7130,13 +7130,13 @@ def first_run_cases(t):
                 return_value=SimpleNamespace(stdout="todo   supervisor   fixture-path", stderr="fixture-log", returncode=1)), \
                 contextlib.redirect_stdout(diagnostics):
             failed = site.apply([], setup_tmp=d, setup_quiet=True)
-        t.ok(failed == 1 and "spark check" in diagnostics.getvalue() and "fixture" not in diagnostics.getvalue(),
+        t.ok(failed == 1 and "sk check" in diagnostics.getvalue() and "fixture" not in diagnostics.getvalue(),
              "setup: --no-demo keeps raw bootstrap diagnostics private")
         diagnostics = io.StringIO()
         with patch.object(setup, "_serve", side_effect=lambda c: print("fixture-address") or 1), \
                 contextlib.redirect_stdout(diagnostics):
             failed = setup._start(cfg, False)
-        t.ok(failed == 1 and "spark check serve" in diagnostics.getvalue() and "fixture" not in diagnostics.getvalue(),
+        t.ok(failed == 1 and "sk check serve" in diagnostics.getvalue() and "fixture" not in diagnostics.getvalue(),
              "setup: --no-demo gives a remedy without server details")
         with patch.dict(os.environ, SPARK_NO_APPLY="", SPARK_NO_REFRESH="1"), \
                 patch.object(setup, "_plan", return_value=plan), patch.object(config, "model_tables", return_value=models), \
@@ -7189,7 +7189,7 @@ def first_run_cases(t):
             with open(account) as f:
                 token = next(line[6:].strip() for line in f if line.startswith("token="))
             t.ok(p.returncode == 0 and token and not any(word in p.stdout + p.stderr for word in
-                 ("fixturebox", "fixtureuser", token, "how many files", "spark awaken")),
+                 ("fixturebox", "fixtureuser", token, "how many files", "sk awaken")),
                  "setup: --no-demo keeps the %s run private" % turn)
 
 
@@ -7368,7 +7368,7 @@ def living_awaken_cases(t):
         env = home_env(home, "http://127.0.0.1:9")
         cfgd, std = home + "/.config/spark", home + "/.local/state/spark"
         rc, out, _ = run(env, "awaken")
-        t.ok(rc == 2 and out.startswith("spark awaken -- ") and not os.path.exists(cfgd + "/faces"),
+        t.ok(rc == 2 and out.startswith("sk awaken -- ") and not os.path.exists(cfgd + "/faces"),
              "awaken: no terminal is one signed line, exit 2, nothing written", out)
         driven = home_env(root + "/driven", env["SPARK_BASE_URL"])
         folder = driven["XDG_CONFIG_HOME"] + "/spark"
@@ -7430,7 +7430,7 @@ def living_awaken_cases(t):
              "spark soul: the fixed core kept, the personality after it", out)
         rc, out, _ = run(env, "soul", "edit", extra={"EDITOR": "true"})
         t.ok(rc == 0 and "personality" in out and not os.path.exists(cfgd + "/soul"),
-             "spark soul edit after awaken edits the personality, the core stays (no soul file)", out)
+             "sk soul edit after awaken edits the personality, the core stays (no soul file)", out)
         pyw = ("import sys; sys.path.insert(0, %r); from spark import soul, config; c = config.load(); "
                "print(soul.write_edit(c, soul.DEFAULT + '\\n\\nYou speak like a lighthouse keeper.')); "
                "print(soul.read(c)[1])" % os.path.join(REPO, "lib"))
@@ -7470,7 +7470,7 @@ def living_awaken_cases(t):
             f.write("greet.1\t" + esc + "[2Jcleared\n")
         rc, out, _ = run(env, "words")
         rc2, out2, _ = run(env, "check", "look")
-        t.ok(rc == 2 and out.startswith("spark -- no command named words") and esc not in out + out2
+        t.ok(rc == 2 and out.startswith("sk -- no command named words") and esc not in out + out2
              and "words" not in out2,
              "spark words: gone (v1.73); an old words file is read by nothing, not even the look row", repr(out + out2))
 
@@ -7494,7 +7494,7 @@ def living_awaken_cases(t):
                 for ln in read(tdir + "/" + n).splitlines()]
         mine = [r for r in recs if r.get("kind") == "awaken"]
         t.ok(len(mine) == 2 and all(isinstance(r.get("out_bytes"), int) and r.get("dest") for r in mine),
-             "awaken: the birth and the hello are 2 turn records, so spark stats --sends counts them", str(recs))
+             "awaken: the birth and the hello are 2 turn records, so sk stats --sends counts them", str(recs))
         rc, out, err = run(env, "awaken", answers="terse\n\n")
         t.ok(rc == 0 and "TEMPER=terse" in read(cfgd + "/faces") and "SPARK_REVEAL=38" in read(cfgd + "/spark.env"),
              "awaken again: the birth runs again, Enter at the pace keeps the one kept", out + err)
@@ -7549,7 +7549,7 @@ def living_widget_cases(t):
              "%s passes its height to both spark line calls and to spark recall (SPARK_HINT_ROW=N)" % name)
         say = body(text, "_spark_say")
         t.ok("_spark_height" in say and "[1A" not in say, "%s draws its row _spark_height rows up" % name, say)
-        t.ok("spark writes here -- $_spark_k_height moves it" in text and "_spark_k_height='Esc k'" in text
+        t.ok("sk writes here -- $_spark_k_height moves it" in text and "_spark_k_height='Esc k'" in text
              and re.search(r"^_spark_key height \S+$", text, re.M),
              "%s binds Esc k and draws the test line" % name)
         for fallback in ("no hint came", "no answer came", "no model answers"):
@@ -7790,7 +7790,7 @@ def living_waits_cases(t):
             closing = sys.stdout.getvalue()
         finally:
             sys.stdout = out
-        t.ok(closing.splitlines()[-1] == "next, in a new shell: spark awaken -- give this machine a personality and a look"
+        t.ok(closing.splitlines()[-1] == "next, in a new shell: sk awaken -- give this machine a personality and a look"
              and os.path.exists(_su.OFFERED),
              "door: setup ends with the one suggestion to awaken, where to type it (and marks it offered)", closing)
         os.remove(_su.OFFERED)
@@ -7856,7 +7856,7 @@ def living_waits_cases(t):
             shut = sys.stdout.getvalue()
         finally:
             sys.stdout = out
-        t.ok("spark awaken" not in shut and not os.path.exists(_su.OFFERED),
+        t.ok("sk awaken" not in shut and not os.path.exists(_su.OFFERED),
              "door: an awakened machine is never told to awaken", shut)
         _en.measured_file = lambda c: model
         up, got, bar = waited("loading", 2, Tty(), Tty())
@@ -7988,11 +7988,11 @@ def check_history_cases(t):
         _c.ALERT_SETTLE = ()            # the cases below use serve as any row; the settling rows have their own
         # ---- no snapshot yet: the baseline says nothing
         d = fresh()
-        t.ok(go([R("serve", "fail", "down", "spark serve on")], full=False) is False and os.listdir(d) == ["check.lock"],
+        t.ok(go([R("serve", "fail", "down", "sk serve on")], full=False) is False and os.listdir(d) == ["check.lock"],
              "check: a named run with no snapshot writes nothing", str(os.listdir(d)))
         t0 = clock.now
-        before = [R("serve", "ok"), R("git", "ok"), R("peer", "na"), R("look", "warn", "old", "spark look"),
-                  R("models", "fail", "gone", "spark model verify"), R("forge", "warn", "stale", "spark serve on"),
+        before = [R("serve", "ok"), R("git", "ok"), R("peer", "na"), R("look", "warn", "old", "sk look"),
+                  R("models", "fail", "gone", "sk model verify"), R("forge", "warn", "stale", "sk serve on"),
                   R("ember", "fail", "gone"), R("disk", "ok"), R("swap", "na"), R("prompt", "ok"), R("failure", "ok")]
         t.ok(go(before) is True and hist() is None and alert() is None,
              "check: the first run is the baseline -- no record, no alert, red rows included", str((hist(), alert())))
@@ -8009,10 +8009,10 @@ def check_history_cases(t):
 
         # ---- every transition of the table, in one run
         clock.now = t0 + 300
-        after = [R("serve", "fail", "nothing answers on 127.0.0.1:8080", "spark serve on"),
+        after = [R("serve", "fail", "nothing answers on 127.0.0.1:8080", "sk serve on"),
                  R("git", "warn", "2 files changed", "commit and push"), R("peer", "warn", "no answer"),
-                 R("look", "fail", "the look file is gone", "spark look   (writes it again)"),
-                 R("models", "warn", "1 file not verified", "spark model verify"), R("forge", "ok"),
+                 R("look", "fail", "the look file is gone", "sk look   (writes it again)"),
+                 R("models", "warn", "1 file not verified", "sk model verify"), R("forge", "ok"),
                  R("ember", "na", "not used"), R("disk", "na"), R("swap", "ok"), R("prompt", "warn", "no shell"),
                  R("failure", "ok")]
         go(after)
@@ -8028,15 +8028,15 @@ def check_history_cases(t):
             {"ts": t1, "row": "prompt", "from": "ok", "to": "warn"}],
             "check history: each change of the table is one record; ok <-> na is none", str(hist()))
         t.ok(all(sorted(r) in (["from", "row", "to", "ts"], ["from", "red", "row", "to", "ts"]) for r in hist())
-             and "127.0.0.1" not in open(_c.CHECK_HISTORY).read() and "spark serve" not in open(_c.CHECK_HISTORY).read()
+             and "127.0.0.1" not in open(_c.CHECK_HISTORY).read() and "sk serve" not in open(_c.CHECK_HISTORY).read()
              and stat.S_IMODE(os.stat(_c.CHECK_HISTORY).st_mode) == 0o600,
              "check history: names, statuses and numbers only -- never a value or a remedy; 0600")
         lines = alert()
         t.ok(lines == [
-            "%d %d ! alarmed serve serve: nothing answers on 127.0.0.1:8080 -- spark serve on" % (t1, t1),
+            "%d %d ! alarmed serve serve: nothing answers on 127.0.0.1:8080 -- sk serve on" % (t1, t1),
             "%d %d ! alarmed git git: 2 files changed -- commit and push" % (t1 + 1, t1),
-            "%d %d ! alarmed peer peer: no answer -- spark check peer" % (t1 + 2, t1),
-            "%d %d ! alarmed look look: the look file is gone -- spark look" % (t1 + 3, t1),
+            "%d %d ! alarmed peer peer: no answer -- sk check peer" % (t1 + 2, t1),
+            "%d %d ! alarmed look look: the look file is gone -- sk look" % (t1 + 3, t1),
             "%d %d * pleased forge forge: ok again, after 5 min" % (t1 + 4, t1)],
             "check alert: a worse line a row that turned worse, a heal line, the remedy's aside cut, "
             "`spark check ROW` with no remedy; fail -> warn with no standing line, -> na and the quiet rows say nothing",
@@ -8059,9 +8059,9 @@ def check_history_cases(t):
 
         # ---- fail -> warn refreshes the standing text, same seq
         clock.now = t1 + 60
-        after[0] = R("serve", "warn", "127.0.0.1:8080, started with old settings", "spark serve off   (clears it)")
+        after[0] = R("serve", "warn", "127.0.0.1:8080, started with old settings", "sk serve off   (clears it)")
         go(after)
-        t.ok(said("serve") == ["%d %d ! alarmed serve serve: 127.0.0.1:8080, started with old settings -- spark serve off"
+        t.ok(said("serve") == ["%d %d ! alarmed serve serve: 127.0.0.1:8080, started with old settings -- sk serve off"
                                % (t1, t1)]
              and hist()[-1] == {"ts": t1 + 60, "row": "serve", "from": "fail", "to": "warn"},
              "check alert: fail -> warn is recorded and refreshes the standing text, its seq kept", str(said("serve")))
@@ -8081,10 +8081,10 @@ def check_history_cases(t):
         with open(_c.ALERT_FILE, "w") as f:
             f.write(body)
         clock.now = t1 + 1270
-        after[0] = R("serve", "fail", "down again", "spark serve on")
+        after[0] = R("serve", "fail", "down again", "sk serve on")
         after[1] = R("git", "na", "not a clone")
         go(after)
-        t.ok(said("serve") == ["%d %d ! alarmed serve serve: down again -- spark serve on" % (big + 1, t1 + 1270)]
+        t.ok(said("serve") == ["%d %d ! alarmed serve serve: down again -- sk serve on" % (big + 1, t1 + 1270)]
              and said("git") == [] and hist()[-1]["row"] == "git" and hist()[-1]["to"] == "na" and "red" in hist()[-1],
              "check alert: a new worse replaces the heal, warn -> na withdraws the line, a seq only grows",
              str(alert()))
@@ -8137,18 +8137,18 @@ def check_history_cases(t):
             go([R("serve", "ok")])
             clock.now = t0 + 20
             a, b = (t0 + 10, t0 + 11) if order == "first" else (t0 + 11, t0 + 10)
-            go([R("serve", "fail", "down", "spark serve on")], started=a)
-            go([R("serve", "fail", "down", "spark serve on")], started=b)
+            go([R("serve", "fail", "down", "sk serve on")], started=a)
+            go([R("serve", "fail", "down", "sk serve on")], started=b)
             t.ok(len(hist()) == 1 and len(alert()) == 1 and stored("serve")["at"] == t0 + 11,
                  "check: two runs that both saw one break record it once (the older start merged %s)" % order,
                  str(hist()))
         # ---- a slow run that started before a break records no false heal
         fresh()
         clock.now = t0
-        go([R("serve", "fail", "down", "spark serve on"), R("git", "ok")])
+        go([R("serve", "fail", "down", "sk serve on"), R("git", "ok")])
         clock.now = t0 + 30
         go([R("serve", "ok"), R("git", "ok")], started=t0 + 5)                      # healed, seen at +5
-        go([R("serve", "fail", "down", "spark serve on")], full=False, started=t0 + 20)     # broke, seen at +20
+        go([R("serve", "fail", "down", "sk serve on")], full=False, started=t0 + 20)     # broke, seen at +20
         go([R("serve", "ok"), R("git", "warn", "ahead")], started=t0 + 10)          # the slow run: saw ok at +10
         t.ok([(r["from"], r["to"]) for r in hist() if r["row"] == "serve"] == [("fail", "ok"), ("ok", "fail")]
              and stored("serve")["status"] == "fail" and said("serve")[0].split()[2] == "!"
@@ -8199,7 +8199,7 @@ def check_history_cases(t):
         with open(_c.CHECK_HISTORY, "w") as f:
             for i in range(_c.HISTORY_MAX + 100):
                 f.write(json.dumps({"ts": int(t0) - 5000 + i, "row": "git", "from": "ok", "to": "warn"}) + "\n")
-        go([R("serve", "fail", "down", "spark serve on")])
+        go([R("serve", "fail", "down", "sk serve on")])
         h = hist()
         t.ok(_c.HISTORY_MAX == 2000 and len(h) == 2000 and h[-1] == {"ts": int(t0), "row": "serve", "from": "ok", "to": "fail"}
              and h[0]["ts"] == int(t0) - 5000 + 101,
@@ -8217,35 +8217,35 @@ def check_history_cases(t):
         token = "sk-" + "Q7" * 12                 # a secret's shape, built so no file holds one
         long_value = " ".join(["word%d" % i for i in range(80)])
         texts = {
-            "plain": _c.worse_text(R("voice", "warn", "off", "spark voice clear   (reads aloud)")),
+            "plain": _c.worse_text(R("voice", "warn", "off", "sk voice clear   (reads aloud)")),
             "bare": _c.worse_text(R("voice", "warn", "off")),
-            "folded": _c.worse_text(R("voice", "warn", "one\ttwo\n three   four", "spark  voice\ton")),
-            "glyph": _c.worse_text(R("peer", "warn", "192.0.2.7:8081 ok · login refused …", "spark user")),
-            "escape": _c.worse_text(R("voice", "warn", "bad \x1b[31mred\x1b[0m thing", "spark voice on")),
-            "bell": _c.worse_text(R("voice", "warn", "ok", "spark voice on\x07")),
-            "accent": _c.worse_text(R("voice", "warn", "café is closed", "spark voice on")),
-            "secret": _c.worse_text(R("voice", "warn", "the key is " + token, "spark voice on")),
-            "long": _c.worse_text(R("voice", "warn", long_value, "spark update   (--fetch to ask origin)")),
+            "folded": _c.worse_text(R("voice", "warn", "one\ttwo\n three   four", "sk  voice\ton")),
+            "glyph": _c.worse_text(R("peer", "warn", "192.0.2.7:8081 ok · login refused …", "sk user")),
+            "escape": _c.worse_text(R("voice", "warn", "bad \x1b[31mred\x1b[0m thing", "sk voice on")),
+            "bell": _c.worse_text(R("voice", "warn", "ok", "sk voice on\x07")),
+            "accent": _c.worse_text(R("voice", "warn", "café is closed", "sk voice on")),
+            "secret": _c.worse_text(R("voice", "warn", "the key is " + token, "sk voice on")),
+            "long": _c.worse_text(R("voice", "warn", long_value, "sk update   (--fetch to ask origin)")),
             "chain": _c.worse_text(R("privacy", "warn", "site.env readable by others",
                                      "chmod 700 ~/.local/state/spark; " + "chmod 600 ~/.config/spark/site.env; " * 3)),
         }
-        fallback = "voice needs you -- spark check voice"
-        t.ok(texts["plain"] == "voice: off -- spark voice clear" and texts["bare"] == "voice: off -- spark check voice"
-             and texts["folded"] == "voice: one two three four -- spark voice on"
-             and texts["glyph"] == "peer: 192.0.2.7:8081 ok | login refused ... -- spark user",
+        fallback = "voice needs you -- sk check voice"
+        t.ok(texts["plain"] == "voice: off -- sk voice clear" and texts["bare"] == "voice: off -- sk check voice"
+             and texts["folded"] == "voice: one two three four -- sk voice on"
+             and texts["glyph"] == "peer: 192.0.2.7:8081 ok | login refused ... -- sk user",
              "check alert text: ROW: VALUE -- REMEDY, the aside cut, whitespace folded, spark's own glyphs as ASCII",
              str(texts))
         t.ok(texts["escape"] == fallback and texts["bell"] == fallback and texts["accent"] == fallback
              and texts["secret"] == fallback and token not in str(texts),
              "check alert text: a control character, non-ASCII or a secret shape becomes `ROW needs you`", str(texts))
         t.ok(140 < len(texts["long"]) <= 160
-             and texts["long"] in ["voice: " + long_value[:i] + "... -- spark update" for i in range(len(long_value))
+             and texts["long"] in ["voice: " + long_value[:i] + "... -- sk update" for i in range(len(long_value))
                                    if long_value[i] == " "],
              "check alert text: a long value is cut at a word within 160 characters, the remedy kept whole", texts["long"])
-        t.ok(texts["chain"] == "privacy: site.env readable by others -- spark check privacy",
+        t.ok(texts["chain"] == "privacy: site.env readable by others -- sk check privacy",
              "check alert text: a remedy too long to say whole is never cut -- `spark check ROW` shows it", texts["chain"])
-        t.ok(_c.alert_text("git", "ab " * 200) == "ab " * 51 + "ab..." and _c.alert_text("git", " \n ") == "git needs you -- spark check git"
-             and _c.alert_text("git", "x1" * 200) == "git needs you -- spark check git"
+        t.ok(_c.alert_text("git", "ab " * 200) == "ab " * 51 + "ab..." and _c.alert_text("git", " \n ") == "git needs you -- sk check git"
+             and _c.alert_text("git", "x1" * 200) == "git needs you -- sk check git"
              and _c.heal_text("git", 7300) == "git: ok again, after 2 h" and _c.heal_text("git", 3 * day) == "git: ok again, after 3 days",
              "check alert text: alert_text never returns an empty or an over-long text; a heal counts s, min, h, days")
         # the prompt may say a line hours after its run: the battery's names no level, which would be an old one
@@ -8309,21 +8309,21 @@ def check_history_cases(t):
              "check: healed inside the 3 minutes, it is never said, break or heal; the history has both",
              str((alert(), hist())))
         clock.now += 300
-        go([R("serve", "warn", "nothing answers at 192.0.2.7:8080", "spark serve on"), R("privacy", "ok")])
+        go([R("serve", "warn", "nothing answers at 192.0.2.7:8080", "sk serve on"), R("privacy", "ok")])
         held_at = clock.now
         clock.now += 100
-        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "spark serve on")], full=False)
+        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "sk serve on")], full=False)
         t.ok(said("serve") == [] and stored("serve").get("held") == held_at,
              "check: still inside the 3 minutes, a held row that turns to fail stays held", str(alert()))
         clock.now += 200
-        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "spark serve on"), R("privacy", "ok")])
+        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "sk serve on"), R("privacy", "ok")])
         line = said("serve")
         t.ok(len(line) == 1 and shape.match(line[0]) and " ! alarmed serve serve: nothing answers at 192.0.2.7:8080 "
-             "-- spark serve on" in line[0] and "held" not in stored("serve"),
+             "-- sk serve on" in line[0] and "held" not in stored("serve"),
              "check: still red after the 3 minutes, it is said once, with the row's value and remedy as they are now",
              str(alert()))
         clock.now += 300
-        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "spark serve on"), R("privacy", "ok")])
+        go([R("serve", "fail", "nothing answers at 192.0.2.7:8080", "sk serve on"), R("privacy", "ok")])
         t.ok(said("serve") == line, "check: a held row that was said is not said again while it stays red", str(alert()))
         clock.now += 300
         go([R("serve", "ok"), R("privacy", "ok")])
@@ -8433,24 +8433,24 @@ def check_history_cases(t):
          % (now - 40, now - 1300, now - 36000),
          "check --history --porcelain: epoch, row, from, to, red; the same order, no totals", repr(out))
     rc, out, _ = spark("check", "--history", "nosuchrow")
-    t.ok(rc == 2 and out == "spark check -- no row named nosuchrow\n", "check --history: an unknown row is refused, exit 2", repr(out))
+    t.ok(rc == 2 and out == "sk check -- no row named nosuchrow\n", "check --history: an unknown row is refused, exit 2", repr(out))
     for bad in (["--history", "--all"], ["--history", "--fresh", "serve"], ["--history", "serve", "git"],
                 ["--selftest", "--history"]):
         rc, out, _ = spark("check", *bad)
-        t.ok(rc == 2 and out == "spark check -- --history takes a row name and --porcelain\n",
+        t.ok(rc == 2 and out == "sk check -- --history takes a row name and --porcelain\n",
              "check %s: refused in one signed line, exit 2" % " ".join(bad), repr((rc, out[:200])))
     rc, out, err = spark("check", "--history", extra={"SPARK_HISTORY": "0"})
-    t.ok(rc == 0 and out == "spark check -- history is off (SPARK_HISTORY)\n", "check --history: history off says so, exit 0", repr((rc, out)))
+    t.ok(rc == 0 and out == "sk check -- history is off (SPARK_HISTORY)\n", "check --history: history off says so, exit 0", repr((rc, out)))
     rc, out, err = spark("check", "--history", "--porcelain", extra={"SPARK_HISTORY": "off"})
-    t.ok(rc == 0 and out == "" and err == "spark check -- history is off (SPARK_HISTORY)\n",
+    t.ok(rc == 0 and out == "" and err == "sk check -- history is off (SPARK_HISTORY)\n",
          "check --history --porcelain: history off keeps stdout empty, the line on stderr", repr((rc, out, err)))
     rc, out, _ = spark("check", "-h")
     line = [ln for ln in out.splitlines() if "--history" in ln]
-    t.ok(rc == 0 and line == ["  spark check --history    what changed and when (--history NAME: one row)"]
+    t.ok(rc == 0 and line == ["  sk check --history       what changed and when (--history NAME: one row)"]
          and all(len(ln) <= 80 for ln in out.splitlines()),
          "check -h: one line for --history, every line within 80 columns", str(line))
     rc, out, _ = spark("check", "--history", "-h")
-    t.ok(rc == 0 and out.startswith("spark check -- "), "check --history -h: the usage", out[:60])
+    t.ok(rc == 0 and out.startswith("sk check -- "), "check --history -h: the usage", out[:60])
     for name in ("completion.bash", "completion.zsh"):
         text = open(os.path.join(REPO, "home", ".config", "spark", name)).read()
         m = re.search(r"check\)\s+\w+=[\"(]([^\")]*)[\")]", text)
@@ -8514,7 +8514,7 @@ def own_mark_cases(t, url):
     _both = [c for _n, _d, _s in _cache for c in _d + _s] + [
         "rm -rf /", "ls", "truncate -s 0 f", "ln -sf a b", "cp /dev/null f", "doas ls", "sv down x", "sv status x",
         "rsync -a --remove-source-files a b", "cp x ~/.bashrc", "echo hi", "cd /tmp && truncate -s 0 f",
-        "/usr/bin/doas ls", "(sv down x)", "nice ls", "spark serve off", "git push --force", "x > f"]
+        "/usr/bin/doas ls", "(sv down x)", "nice ls", "sk serve off", "git push --force", "x > f"]
     _differ = [c for c in _both if any(p.search(c) for p in _pers.DANGER) != _pers.danger_shape(c)]
     t.ok(not _differ and len(_pers.DANGER_SCAN) < len(_pers.DANGER) and len(_pers._AS_CMD) >= 13,
          "danger: the scan joins the lines anchored as the command into one pattern, and says what the list says",
@@ -8541,11 +8541,11 @@ def own_mark_cases(t, url):
              "sed -i s/a/b/ f", "ls | tee f", "shred f", "ls | xargs rm", "mv -f a b", "history -c",
              "git stash drop", "unlink f", "find . -exec rm {} ;", "dd if=a of=b", "ls 2> f", "crontab f",
              "apt remove x", "dpkg -r x", "pacman -R x", "brew uninstall x", "dnf remove x", "rpm -e x", "apk del x",
-             "chgrp g f", "spark uninstall", "spark do --accept 3", "spark edit --ledger clear --name n",
+             "chgrp g f", "spark uninstall", "spark do --accept 3", "sk edit --ledger clear --name n",
              "crontab -u ana -r", "snap remove x", "flatpak uninstall x", "pip uninstall x", "npm uninstall x",
              "kill -9 1", "doas ls", "cp /dev/null f", "cp x ~/.bashrc", "ln -sf a b", "truncate f",
              "rsync --remove-source-files a b", "sv d x", "apt clean", "dnf clean all", "zypper clean", "pacman -Sc",
-             "brew cleanup", "paccache -r", "spark client http://192.0.2.7:8081", "spark serve off", "rm -f x"]
+             "brew cleanup", "paccache -r", "spark client http://192.0.2.7:8081", "sk serve off", "rm -f x"]
     _plain = ["ls", "echo hi", "git status", "apt install x", "cat f", "spark update", "spark client off", "ls >> f",
               "ls 2>/dev/null", "find . -name x", "rsync -a a b", "ls | tee -a f", "kill 123", "sv status x"]
     _off = [c for c in _each + _plain + _both if any(p.search(c) for p in _pers.DANGER) != _pers.danger_shape(c)]
@@ -8646,6 +8646,7 @@ def own_mark_cases(t, url):
     t.ok(not _bad, "own names: a quoted word is read as the program receives it, and a word the shell makes keeps "
          "the model's mark", str(_bad))
     _path, _names = os.environ.get("PATH", ""), {}
+    import spark as _spark_pkg
     with tempfile.TemporaryDirectory() as _d:
         try:
             for _kind in ("ours", "skim"):
@@ -8665,11 +8666,19 @@ def own_mark_cases(t, url):
                     _judge.own("sk update && make install"), _cli._Know("full").flagged("sk update", True, False),
                     bool(_judge.verdict("sk serve of").findings), _pers.missing_word("sk update"),
                     _cli._tool_named("run sk now"), _judge.own("spark update")]
+                _shown, _spark_pkg._ASKED[:] = _spark_pkg._ASKED[:], []
+                _names[_kind] += [_spark_pkg.hinted("sk do --review %s -- sk is on\n  sk do <words>   runs") % "ls | sk -m"]
+                _spark_pkg._ASKED[:] = _shown
         finally:
             os.environ["PATH"] = _path
-    t.ok(len(_names["ours"][0]) == 6 and _names["ours"][1:] == [False, False, True, "", [], True]
-         and _names["skim"][0] == [] and _names["skim"][1:3] == [False, True] and _names["skim"][4:] == ["", ["sk"], True],
+    t.ok(len(_names["ours"][0]) == 6 and _names["ours"][1:-1] == [False, False, True, "", [], True]
+         and _names["skim"][0] == [] and _names["skim"][1:3] == [False, True] and _names["skim"][4:-1] == ["", ["sk"], True],
          "own names: sk and fsk are spark where they are its links; another program's sk keeps the model's mark", str(_names))
+    t.ok([_names[k][-1] for k in ("ours", "skim")] == [
+        "sk do --review ls | sk -m -- sk is on\n  sk do <words>   runs",
+        "spark do --review ls | sk -m -- sk is on\n  spark do <words>  runs"],
+         "a hint of sk's own names the command this machine has; a command someone wrote stays as written",
+         str([_names[k][-1] for k in _names]))
 
     # the mark on the prompt line (_Know.flagged). On spark's own line the
     # model's mark is dropped in the judge arms, and arm off keeps v1.52's
@@ -8863,9 +8872,9 @@ def own_mark_cases(t, url):
         from spark import cli as _cl
         named = [_cl._own_named(x) for x in (
             "You can run spark check to see.", "Use `spark model list` or spark stats.", "the spark model answers",
-            "a spark user can sign in", "spark is a local AI", "ask spark anything", "/usr/bin/spark check", "")]
+            "a spark user can sign in", "sk is a local AI", "ask spark anything", "/usr/bin/spark check", "")]
         t.ok(named == [["check"], ["model", "stats"], [], [], [], [], [], []],
-             "line: an answer names a spark command only as `spark VERB` with a verb of the tree, never in a noun "
+             "line: an answer names a spark command only as `sk VERB` with a verb of the tree, never in a noun "
              "phrase or a path", repr(named))
         # the consumers of spark's list beyond line 1: a turn's display
         # (spark last) and the paste check
@@ -9308,7 +9317,7 @@ def untrusted_cases(t, url, handler, root):
     peer = cfg(prefer_url=url, peer_ai_url=url, client=True)
     head = "untrusted certificate at 127.0.0.1 -- "
     pinned = " (%s)" % tls.NOT_PINNED
-    client_way = "untrusted certificate -- spark client %s --pin FINGERPRINT" % url
+    client_way = "untrusted certificate -- sk client %s --pin FINGERPRINT" % url
     # these need the whole handshake: a stalled runner is no failure
     roomy = patch.object(wire, "CERT_TIMEOUT", 20)
     roomy.start()
@@ -9347,14 +9356,14 @@ def untrusted_cases(t, url, handler, root):
         for host in ("studio.lan-1.io", "a-much-longer-name.of-a-machine.example.com"):
             u = "https://%s:8081" % host
             shown = cli._one_line(wire.no_brain_hint(cfg(prefer_url=u, peer_ai_url=u, client=True)))
-            want = "spark client %s --pin" % (u if len(host) == 15 else "URL")
+            want = "sk client %s --pin" % (u if len(host) == 15 else "URL")
             t.ok(want in shown and len(shown) <= 80, "80 columns, a client of a host of %d characters: %s" % (len(host), want), shown)
             for name in ("base_url", "prefer_url"):
                 shown = cli._one_line(wire.no_brain_hint(cfg(**{name: u})))
                 t.ok("SPARK_CA_FILE in spark.env" in shown and host[:8] in shown and len(shown) <= 80,
                      "80 columns, %s of a host of %d characters: SPARK_CA_FILE in spark.env" % (name, len(host)), shown)
         hint = wire.no_brain_hint(cfg(prefer_url="https://Studio.lan:8081", peer_ai_url="https://studio.LAN:8081", client=True))
-        t.ok("spark client https://studio.LAN:8081 --pin" in hint, "no brain: the letter case of a host makes no other machine", hint)
+        t.ok("sk client https://studio.LAN:8081 --pin" in hint, "no brain: the letter case of a host makes no other machine", hint)
     # the page's server says the plain line, and asks nothing
     from spark import forgeserve
     up = forgeserve.Upstream(cfg(base_url=url), "http://127.0.0.1:9")
@@ -9371,7 +9380,7 @@ def untrusted_cases(t, url, handler, root):
     try:
         for extra, want in (({"SPARK_BASE_URL": url}, head + "set SPARK_CA_FILE in spark.env"),
                             ({"SPARK_PREFER_URL": url}, head + "set SPARK_CA_FILE in spark.env"),
-                            ({"SITE_PEER_AI_URL": url, "SITE_AI_MODEL": "none"}, "untrusted certificate -- spark client %s --pin" % url)):
+                            ({"SITE_PEER_AI_URL": url, "SITE_AI_MODEL": "none"}, "untrusted certificate -- sk client %s --pin" % url)):
             p = subprocess.run([sys.executable, SPARK, "line"], input="list files", env=dict(env, **extra), cwd=home,
                                capture_output=True, text=True, timeout=30)
             t.ok(p.returncode == 1 and want in p.stdout and max(map(len, p.stdout.splitlines())) <= 80,
@@ -10209,18 +10218,18 @@ def main():
         rc, out, _ = spark("off")
         t.ok(rc == 0 and os.path.exists(home + "/.local/state/spark/off"), "off creates the flag")
         rc, out, _ = spark("status")
-        t.ok("prompt   off -- spark on turns it on" in out, "status says off", out)
+        t.ok("prompt   off -- sk on turns it on" in out, "status says off", out)
         rc, out, _ = spark("on")
         t.ok(rc == 0 and not os.path.exists(home + "/.local/state/spark/off"), "on removes the flag")
 
         # grammar rule 4: the loop verbs answer -h first, signed (contract 8)
-        for sub, first in (("last", "spark last -- the last exchange"),
-                           ("status", "spark status -- what answers, and how this machine is set"),
-                           ("brain", "spark status -- what answers, and how this machine is set"),
-                           ("off", "spark off -- turn the prompt line off, in every shell"),
-                           ("on", "spark on -- turn the prompt line back on"),
-                           ("history", "spark history -- the threads kept on this machine"),
-                           ("ver", "spark ver -- the version")):
+        for sub, first in (("last", "sk last -- the last exchange"),
+                           ("status", "sk status -- what answers, and how this machine is set"),
+                           ("brain", "sk status -- what answers, and how this machine is set"),
+                           ("off", "sk off -- turn the prompt line off, in every shell"),
+                           ("on", "sk on -- turn the prompt line back on"),
+                           ("history", "sk history -- the threads kept on this machine"),
+                           ("ver", "sk ver -- the version")):
             rc, out, _ = spark(sub, "-h")
             t.ok(rc == 0 and out.splitlines()[0] == first, "spark %s -h signs (contract 8)" % sub, out)
 
@@ -10229,7 +10238,7 @@ def main():
         t.ok(rc == 0 and out == "* stub-ember-q4 at %s\n" % url,
              "bare spark answers with one line: the chat model and where", out)
         rc, out, _ = spark("status")
-        t.ok(rc == 0 and "line     stub-7b-q4" in out and "chat     stub-ember-q4" in out and "'s spark on" in out
+        t.ok(rc == 0 and "line     stub-7b-q4" in out and "chat     stub-ember-q4" in out and "'s sk on" in out
              and len(out.splitlines()) > 3,
              "spark status stays the full report: each role's model by name", out)
         # v1.87: the report says what the last check found, one row read
@@ -10261,9 +10270,9 @@ def main():
         else:
             with open(_cj, "w") as f:
                 f.write(_kept)
-        t.ok(_got == ["  check    not run yet -- spark check", "  check    ok, 12 min ago",
-                      "  check    2 need you -- spark check", "  check    1 needs you -- spark check",
-                      "  check    not run yet -- spark check"] and not any(_ran),
+        t.ok(_got == ["  check    not run yet -- sk check", "  check    ok, 12 min ago",
+                      "  check    2 need you -- sk check", "  check    1 needs you -- sk check",
+                      "  check    not run yet -- sk check"] and not any(_ran),
              "spark status: the check row -- not run yet, ok and its age, N need you; the snapshot is read, "
              "no check is run", repr(_got) + repr(_ran))
         rc, out, _ = spark("status", "-h")
@@ -10320,11 +10329,15 @@ def main():
              and re.match(r"^llama\.cpp %s [·|] MIT$" % re.escape(_veng.pinned_version()), _det[3]) is not None
              and _det[6:] == list(_nsu.NOTICE[:-1]) + ["* additional information -- see CREDITS.md", _nsu.NOTICE[-1]]
              and "by forgewright" not in out and not os.path.exists(home + "/.local/state/spark/notice-shown"),
-             "spark ver --credits: the engine, its repo and the notice, CREDITS.md before the model's line; nothing marked shown", out)
+             "sk ver --credits: the engine, its repo and the notice, CREDITS.md before the model's line; nothing marked shown", out)
         rc3, out3, _ = spark("help")
+        # in a pipe, sks up to v0.253 looks for these two rows under `spark`
+        out3, _, _old = out3.partition("the same under the older name, spark\n")
+        t.ok(re.search(r"(?m)^ *spark steps ", _old) is not None and re.search(r"(?m)^ *spark mcp ", _old) is not None,
+             "sk help in a pipe: the steps and mcp rows under the older name", repr(_old))
         t.ok(rc3 == 0 and out3.endswith("\n".join(_det) + "\n\n") and not out3.endswith("\n\n\n")
              and "\nversion " not in out3,
-             "spark help ends with spark ver --credits' lines and one blank line", out3[-700:])
+             "sk help ends with spark ver --credits' lines and one blank line", out3[-700:])
 
         # spark ver --sbom (v1.36, lib/spark/sbom.py): the JSON and one
         # newline, nothing else -- CycloneDX 1.5 with its four top-level
@@ -10370,7 +10383,7 @@ def main():
             return re.sub(r'"timestamp": "[^"]*"', '"timestamp": ""', s)
         t.ok(rc2 == 0 and _stamped(out) == _stamped(out2), "ver --sbom: byte-identical across two runs but the timestamp")
         rc, out, _ = spark("ver", "-h")
-        t.ok(rc == 0 and "--sbom" in out, "spark ver -h names --sbom", out)
+        t.ok(rc == 0 and "--sbom" in out, "sk ver -h names --sbom", out)
 
         # a fork's credits line names its own remote (cli.credits(), from
         # `git remote get-url origin`), not the forgewright-ai literal.
@@ -10421,32 +10434,32 @@ def main():
 
         # a lone word is a slip, not a question
         rc, out, _ = spark("theme")
-        t.ok(rc == 2 and out.startswith("spark -- no command named theme"),
+        t.ok(rc == 2 and out.startswith("sk -- no command named theme"),
              "theme alone is an unknown word like any other (v1.62: the look left core)", out)
         rc, out, _ = spark("qwen3-8b")
-        t.ok(rc == 2 and "spark model qwen3-8b" in out, "a model name alone points at spark model", out)
+        t.ok(rc == 2 and "sk model qwen3-8b" in out, "a model name alone points at spark model", out)
         rc, out, _ = spark("frobnicate")
         t.ok(rc == 2 and "no command named" in out, "an unknown word alone is refused, not asked", out)
         rc, out, _ = spark("frobnicate?")
         t.ok(rc == 0 and out.startswith("* "), "one word ending in ? is still a question, marked", out)
         rc, out, _ = spark("modle", "list")
-        t.ok(rc == 2 and "try: spark model" in out, "a misspelled verb with arguments is a typo, not a question", out)
+        t.ok(rc == 2 and "try: sk model" in out, "a misspelled verb with arguments is a typo, not a question", out)
         rc, out, _ = spark("awakn")
-        t.ok(rc == 2 and "try: spark awaken" in out, "a misspelled verb alone points at the right spelling", out)
+        t.ok(rc == 2 and "try: sk awaken" in out, "a misspelled verb alone points at the right spelling", out)
         # spark quiet left in v1.69: an unknown word like any other
         rc, out, _ = spark("quiet")
-        t.ok(rc == 2 and out.startswith("spark -- no command named quiet") and "try:" not in out,
+        t.ok(rc == 2 and out.startswith("sk -- no command named quiet") and "try:" not in out,
              "spark quiet: an unknown word (v1.69), never pointed at a verb", out)
         rc, out, _ = spark("clean", "up", "my", "downloads")
         t.ok(rc == 0 and out.startswith("* "), "a question that starts with clean is not a slip of clear", out)
         rc, out, _ = spark("claer", "--history")
-        t.ok(rc == 2 and "try: spark clear" in out, "a misspelled clear with its flag is a typo", out)
+        t.ok(rc == 2 and "try: sk clear" in out, "a misspelled clear with its flag is a typo", out)
         # a verb that is gone, or a word people reach for, is refused whatever
         # follows -- `spark shell on` never becomes a question for the model
         for gone in (("shell", "on"), ("remember", "a", "fact"), ("stop",), ("talk", "to", "me")):
             hits0 = STATE["hits"]
             rc, out, _ = spark(*gone)
-            t.ok(rc == 2 and out.strip() == "spark -- no command named %s; spark help lists them" % gone[0]
+            t.ok(rc == 2 and out.strip() == "sk -- no command named %s; sk help lists them" % gone[0]
                  and STATE["hits"] == hits0,
                  "spark %s: a gone verb answers the no-command line, exit 2, no model call" % " ".join(gone), out)
         hits0 = STATE["hits"]
@@ -10512,7 +10525,7 @@ def main():
         # chat: one turn goes on with the newest thread; the REPL reads stdin
         spark("line", stdin="? a")
         rc, out, _ = spark("chat", "count")
-        t.ok(rc == 0 and out.strip() == "* 4", "spark chat <words> continues the newest thread, marked (system + 2 + line)", out)
+        t.ok(rc == 0 and out.strip() == "* 4", "sk chat <words> continues the newest thread, marked (system + 2 + line)", out)
         t.ok(STATE.get("model") == "ember", "chat: the request names the ember role", str(STATE.get("model")))
         rc, out, _ = spark("chat", stdin="count\n\n/new\ncount\n")
         answers = re.findall(r"^\* (\d+)", out, re.M)
@@ -10524,9 +10537,9 @@ def main():
         t.ok("* " in out, "chat replies print marked answers", out)
         t.ok(len(os.listdir(threads)) == 2, "the REPL left one thread continued and one new")
         rc, out, _ = spark("chat", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark chat -- talk with the model", "spark chat -h signs (contract 8)", out)
+        t.ok(rc == 0 and out.splitlines()[0] == "sk chat -- talk with the model", "spark chat -h signs (contract 8)", out)
         rc, out, _ = spark("talk")
-        t.ok(rc == 2 and out.startswith("spark -- no command named talk"),
+        t.ok(rc == 2 and out.startswith("sk -- no command named talk"),
              "spark talk is no command any more (v1.3's stub is gone): a slip, exit 2, no model call", out)
         # the quit grammar: all silent, rc 0, nothing sent to the model
         hits0 = STATE["hits"]
@@ -10591,12 +10604,12 @@ def main():
         rc, out, err = spark("chat", stdin="/resume\n:q\n", extra={"SPARK_HISTORY": "off"})
         t.ok(rc == 0 and "! history is off" in err, "chat: /resume with history off says so", out + err)
         rc, out, _ = spark("chat", "--thread", "1", "count")
-        t.ok(rc == 0 and out.strip() == "* 8", "spark chat --thread 1 count goes on with the newest thread", out)
+        t.ok(rc == 0 and out.strip() == "* 8", "sk chat --thread 1 count goes on with the newest thread", out)
         rc, out, _ = spark("chat", "--thread", "9", "count")
-        t.ok(rc == 2 and out.strip() == "spark chat -- no thread 9: spark history lists them",
+        t.ok(rc == 2 and out.strip() == "sk chat -- no thread 9: sk history lists them",
              "chat --thread with an unknown N refuses, signed, exit 2", out)
         rc, out, _ = spark("chat", "--thread", "1", "count", extra={"SPARK_HISTORY": "off"})
-        t.ok(rc == 2 and out.strip() == "spark chat -- history is off (SPARK_HISTORY)",
+        t.ok(rc == 2 and out.strip() == "sk chat -- history is off (SPARK_HISTORY)",
              "chat --thread with history off refuses, signed, exit 2", out)
 
         # /clear piped: a silent no-op -- no escapes on stdout, the thread lives
@@ -10627,19 +10640,19 @@ def main():
              "spark clear --history removes the rest and says the kept thread stays", out)
         rc, out, _ = spark("history", "clear")
         t.ok(rc == 0 and out.startswith("* removed ") and out.rstrip().endswith("; 1 kept thread stays"),
-             "spark history clear still works, the older spelling of spark clear --history", out)
+             "sk history clear still works, the older spelling of spark clear --history", out)
         rc, out, _ = spark("clear")
         rc2, out2, _ = spark("clear", "--everything")
         rc3, out3, _ = spark("clear", "-h")
         t.ok(rc == 2 and rc2 == 2 and rc3 == 0 and out == out3
-             and out.splitlines()[0] == "spark clear -- remove the history this machine keeps"
-             and out2 == "spark clear -- no word --everything; spark clear -h lists them\n"
-             and "spark clear --history" in out and sorted(os.listdir(kdir)) == kept0,
+             and out.splitlines()[0] == "sk clear -- remove the history this machine keeps"
+             and out2 == "sk clear -- no word --everything; sk clear -h lists them\n"
+             and "sk clear --history" in out and sorted(os.listdir(kdir)) == kept0,
              "spark clear bare: its usage; an unknown flag: one signed line; exit 2, nothing removed; -h exit 0",
              out + out2)
         rc, out, _ = spark("history", "-h")
         rc2, out2, _ = spark("help")
-        t.ok("history clear" not in out and "spark clear --history" in out
+        t.ok("history clear" not in out and "sk clear --history" in out
              and "history [clear]" not in out2 and "clear --history" in out2,
              "help names spark clear --history, never the older spelling", out + out2)
         rc, out, _ = spark("chat", "count", extra={"SPARK_HISTORY": "off"})
@@ -10721,7 +10734,7 @@ def main():
         t.ok(rc == 0 and out.startswith("soul  builtin") and "You are spark" in out, "spark soul: built-in paragraph", out)
         rc, out, _ = spark("soul", "edit", extra={"EDITOR": "true"})
         soulf = home + "/.config/spark/soul"
-        t.ok(rc == 0 and os.path.isfile(soulf) and oct(os.stat(soulf).st_mode & 0o777) == "0o600", "spark soul edit seeds a 0600 file", out)
+        t.ok(rc == 0 and os.path.isfile(soulf) and oct(os.stat(soulf).st_mode & 0o777) == "0o600", "sk soul edit seeds a 0600 file", out)
         rc, out, _ = spark("soul")
         t.ok(rc == 0 and out.startswith("soul  file"), "spark soul: now from the file", out)
         with open(soulf, "w") as f:
@@ -11426,7 +11439,7 @@ def main():
         tfiles = [f for _d, _s, fs in os.walk(home + "/.local/state/spark/users") for f in fs if f == "edit-t1.sealed"]
         t.ok(len(tfiles) == 1, "edit ? --thread: one sealed thread under the account, named by the client", str(tfiles))
         rc4, out4, _ = spark("history")
-        t.ok(rc4 == 0 and "edit-t1" in out4, "spark history lists the editor's thread", out4)
+        t.ok(rc4 == 0 and "edit-t1" in out4, "sk history lists the editor's thread", out4)
         rc5, _, _ = spark("edit", "?", "off", "--thread", "edit-t2", stdin="A.\n", extra={"SPARK_HISTORY": "off"})
         rc6, _, _ = spark("edit", "?", "off", "--thread", "edit-t2", stdin="A.\n", extra={"SPARK_HISTORY": "off"})
         t.ok(rc5 == 0 and rc6 == 0 and len(STATE["bodies"][-1]["messages"]) == 2
@@ -11527,7 +11540,7 @@ def main():
             f.write("name=bo\ntoken=tok-bo\n")
         os.chmod(_sd3 + "/account", 0o600)
         rc, out, err = spark("edit", "--decline", "--name", "x.md", stdin="n\n", extra=_xdg3)
-        t.ok(rc == 78 and "key is gone" in err and "spark user login bo" in err,
+        t.ok(rc == 78 and "key is gone" in err and "sk user login bo" in err,
              "local_store: a store without its key refuses with 78, naming the login", out + err)
         rc, out, _ = spark("edit", "--type", "python", "--about", "a poem", "tighten", stdin="x = 1\n")
         body = STATE["bodies"][-1]
@@ -11543,7 +11556,7 @@ def main():
         rc, out, err = spark("edit", "tighten")
         t.ok(rc == 0 and out.endswith("\n"), "edit: words with no text write from nothing (was a refusal before v1.11)", repr(out) + err)
         rc, out, err = spark("edit", stdin="text")
-        t.ok(rc == 2 and "spark edit --" in out, "edit: no words and no --at is the usage, exit 2", out[:60] + err)
+        t.ok(rc == 2 and "sk edit --" in out, "edit: no words and no --at is the usage, exit 2", out[:60] + err)
         rc, out, err = spark("edit", "--at", stdin="text")
         t.ok(rc == 2 and "needs a value" in out, "edit: a flag without its value", out + err)
         rc, out, err = spark("edit", "shorten", stdin="x" * 13000)
@@ -11552,7 +11565,7 @@ def main():
         umsg = STATE["bodies"][-1]["messages"][-1]["content"]
         t.ok(rc == 0 and "[... 24000 chars cut ...]" in umsg and len(umsg) < 17000, "edit: a 40 kB question sends head, cut mark, tail", str(len(umsg)))
         rc, out, _ = spark("edit", "-h")
-        t.ok(rc == 0 and out.startswith("spark edit -- "), "edit -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk edit -- "), "edit -h is signed", out[:40])
         threads_before = sum(len(fs) for _d, _s, fs in os.walk(home + "/.local/state/spark/users"))
         rc, out, _ = spark("edit", "fix", stdin="t\n")
         threads_after = sum(len(fs) for _d, _s, fs in os.walk(home + "/.local/state/spark/users"))
@@ -11564,7 +11577,7 @@ def main():
 
         # spark ask: the questioner's protocol (contract 12)
         rc, out, _ = spark("ask", "-h")
-        t.ok(rc == 0 and out.startswith("spark ask -- "), "ask -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk ask -- "), "ask -h is signed", out[:40])
         rc, out, err = spark("ask", stdin=ASK_TEXT)
         t.ok(rc == 0 and out == ('What happens if "the migration runs nightly" overruns its window?\n'
                                  'Who owns "Postgres" after March?\n'
@@ -11634,7 +11647,7 @@ def main():
              and not askmod.generic('Who owns "Postgres" after March?', ASK_TEXT),
              "ask: a stock question is generic; the same phrase about this text's own words is not")
         rc, out, err = spark("ask", stdin="")
-        t.ok(rc == 2 and out.startswith("spark ask -- ") and "spark <words>" in out,
+        t.ok(rc == 2 and out.startswith("sk ask -- ") and "sk <words>" in out,
              "ask: no text is the usage and where a question goes, exit 2", out[:80] + err)
         rc, out, err = spark("ask", stdin="x" * 13000)
         t.ok(rc == 1 and "at most 12000" in err and out == "", "ask: a 13 kB text is refused, nothing sent", err)
@@ -11665,7 +11678,7 @@ def main():
 
         # spark read: the reader's protocol (contract 11)
         rc, out, _ = spark("read", "-h")
-        t.ok(rc == 0 and out.startswith("spark read -- "), "read -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk read -- "), "read -h is signed", out[:40])
         # man's overstrikes (mandoc on Void, macOS's man keep them in a pipe):
         # the source the model sees has the letters once, so the quotes check
         _bold = "".join(c + "\b" + c if c.isalpha() else c for c in READ_TEXT)
@@ -12010,7 +12023,7 @@ def main():
         t.ok(rc == 0 and "dropped 1 question for page.txt" in out,
              "read --ledger clear --name drops one source's", out)
         rc, out, err = spark("read", stdin="")
-        t.ok(rc == 2 and out == "" and err.startswith("spark read -- the pipe brought no text") and err.count("\n") == 1,
+        t.ok(rc == 2 and out == "" and err.startswith("sk read -- the pipe brought no text") and err.count("\n") == 1,
              "read: an empty pipe with no words is the same one line on stderr, exit 2", repr(out[:80]) + err)
         # a name that arrived as a lone surrogate (a byte that was not UTF-8
         # in argv under surrogateescape: a w3m page title on the box) is
@@ -12064,7 +12077,7 @@ def main():
         # spark drill: the practice protocol (contract 13)
         from spark import drill as drillmod
         rc, out, _ = spark("drill", "-h")
-        t.ok(rc == 0 and out.startswith("spark drill -- "), "drill -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk drill -- "), "drill -h is signed", out[:40])
         kept = drillmod._ground([{"question": "Q1", "answer": "Mitochondria"},
                                  {"question": "Q2", "answer": "no such words in the source"},
                                  {"question": "Q3", "answer": "The cell wall"}], DRILL_TEXT)
@@ -12081,7 +12094,7 @@ def main():
         t.ok(d1 == drillmod.INTERVALS[0] and d2 is None and s2 == drillmod.RIGHT_TWICE,
              "drill: right once comes back soon, right twice in a row rests", "%s %s" % (d1, d2))
         rc, out, err = spark("drill", stdin="")
-        t.ok(rc == 2 and out.startswith("spark drill -- ") and "spark <words>" in out,
+        t.ok(rc == 2 and out.startswith("sk drill -- ") and "sk <words>" in out,
              "drill: no source is the usage and where a question goes, exit 2", out[:60] + err)
         STATE["drill_thin"] = True
         rc, out, err = spark("drill", stdin=DRILL_TEXT, extra={"SPARK_DRILL_TTY": os.devnull})
@@ -12101,13 +12114,13 @@ def main():
         t.ok(rc == 0 and "dropped 2 item" in out, "drill --ledger clear drops the schedule", out)
         # no terminal to answer at is the invocation's fault: signed, exit 2
         rc, out, err = spark("drill", stdin=DRILL_TEXT, extra={"SPARK_DRILL_TTY": home + "/no-such-tty"})
-        t.ok(rc == 2 and out.startswith("spark drill -- no terminal to answer at") and "Traceback" not in err,
+        t.ok(rc == 2 and out.startswith("sk drill -- no terminal to answer at") and "Traceback" not in err,
              "drill: no tty is a signed refusal, exit 2", out[:80] + err[:80])
         # the terminal is looked for before the model is asked: no tty and no
         # engine is the tty refusal (2), never the engine's error (1)
         rc, out, err = spark("drill", stdin=DRILL_TEXT, extra={"SPARK_DRILL_TTY": home + "/no-such-tty",
                                                               "SPARK_BASE_URL": "http://127.0.0.1:9"})
-        t.ok(rc == 2 and out.startswith("spark drill -- no terminal to answer at"),
+        t.ok(rc == 2 and out.startswith("sk drill -- no terminal to answer at"),
              "drill: no tty refuses before the model is asked", out[:80] + err[:80])
         # no brain is the world's fault: one line, exit 1, never a traceback
         rc, out, err = spark("drill", stdin=DRILL_TEXT, extra={"SPARK_BASE_URL": "http://127.0.0.1:9", "SPARK_DRILL_TTY": os.devnull})
@@ -12116,7 +12129,7 @@ def main():
 
         # spark watch: the operational-stream monitor (contract 14)
         rc, out, _ = spark("watch", "-h")
-        t.ok(rc == 0 and out.startswith("spark watch -- "), "watch -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk watch -- "), "watch -h is signed", out[:40])
         rc, out, err = spark("watch", "when a 500 appears", stdin="GET /a 200 ok\nGET /x 500\n")
         t.ok(rc == 0 and out == 'A 500 error appeared: "GET /x 500"\n',
              "watch: a matching line is reported once, quoting it, newline-terminated", repr(out) + err)
@@ -12256,12 +12269,12 @@ def main():
                       for i in range(watchmod.WATCH_MAX * watchmod.FILE_LOOKS_MAX // 40 + 400))
         n0 = len(STATE["bodies"])
         rc, out, err = watch_file(big, "anything that fails")
-        t.ok(rc == 2 and out == "" and err.startswith("spark watch -- ") and "grep" in err
+        t.ok(rc == 2 and out == "" and err.startswith("sk watch -- ") and "grep" in err
              and len(err.strip().splitlines()) == 1 and len(STATE["bodies"]) == n0,
              "watch: a file too big to read in looks is refused before the first, with what fits instead (#98)",
              "rc %d %r" % (rc, err[-240:]))
         rc, out, err = spark("watch", "anything that fails", stdin=big)
-        t.ok(rc == 2 and out == "" and err.startswith("spark watch -- ") and len(STATE["bodies"]) == n0,
+        t.ok(rc == 2 and out == "" and err.startswith("sk watch -- ") and len(STATE["bodies"]) == n0,
              "watch: a piped input that big, ended before the first look, is refused the same way (#98)",
              "rc %d %r" % (rc, err[-240:]))
         # a live stream that outran the model: the oldest lines past the
@@ -12315,10 +12328,10 @@ def main():
         STATE["auth_reject"] = True
         rc, out, err = spark("watch", "when a 500 appears", stdin="GET /x 500\n")
         STATE["auth_reject"] = False
-        t.ok(rc == 1 and out == "" and err.startswith("spark watch -- ") and "Traceback" not in err,
+        t.ok(rc == 1 and out == "" and err.startswith("sk watch -- ") and "Traceback" not in err,
              "watch: a 401 mid-run is one signed line, exit 1", repr(err[:120]))
         rc, out, _ = spark("watch")
-        t.ok(rc == 2 and out.startswith("spark watch -- ") and "spark <words>" in out,
+        t.ok(rc == 2 and out.startswith("sk watch -- ") and "sk <words>" in out,
              "watch: no words is the usage and where a question goes, exit 2", out[:60])
         from spark import watch as watchmod
         t.ok(not watchmod._due(0, None, 100.0) and not watchmod._due(3, 99.0, 100.0)
@@ -12373,7 +12386,7 @@ def main():
             p.kill()
             wout, werr = p.communicate()
         STATE["auth_reject"] = False
-        t.ok(p.returncode == 1 and "spark edit --watch -- " in werr and "Traceback" not in werr,
+        t.ok(p.returncode == 1 and "sk edit --watch -- " in werr and "Traceback" not in werr,
              "edit --watch: a 401 mid-run is one signed line, exit 1", repr(werr[-160:]))
 
         # session.once: a loop rides out a transient brain, dies on a real fault
@@ -12402,11 +12415,11 @@ def main():
 
         # spark share: one engine for the machine's other OS users (v1.22)
         rc, out, _ = spark("serve", "share", "-h")
-        t.ok(rc == 0 and out.startswith("spark serve share -- "), "serve share -h is signed", out[:40])
+        t.ok(rc == 0 and out.startswith("sk serve share -- "), "serve share -h is signed", out[:40])
         rc, out2, _ = spark("share", "-h")
         t.ok(rc == 0 and out2 == out, "share -h, the older spelling: the same help", out2[:40])
         rc, out, _ = spark("serve", "share")
-        t.ok(rc == 0 and out.startswith("spark serve share -- off"), "serve share: status shows not-shared by default", out[:80])
+        t.ok(rc == 0 and out.startswith("sk serve share -- off"), "serve share: status shows not-shared by default", out[:80])
         rc, out2, _ = spark("share")
         t.ok(rc == 0 and out2 == out, "share, the older spelling: the same status", out2[:80])
         from spark import site as sitemod, config as configmod
@@ -12586,9 +12599,9 @@ def main():
             t.ok(p.returncode == 0 and p.stdout == "sk 9.9.1+1\n",
                  "ver: one commit past a patch tag reads as sk 9.9.1+1", p.stdout + p.stderr)
         rc, out, _ = spark("memory", "add", "-h")
-        t.ok(rc == 0 and out.startswith("spark memory -- "), "remember -h is help, not a fact", out)
+        t.ok(rc == 0 and out.startswith("sk memory -- "), "remember -h is help, not a fact", out)
         rc, out, _ = spark("memory", "forget", "-h")
-        t.ok(rc == 0 and out.startswith("spark memory -- "), "forget -h is help", out)
+        t.ok(rc == 0 and out.startswith("sk memory -- "), "forget -h is help", out)
         # the repair guard: a ?? turn never re-serves the failed command
         rc, out, _ = spark("line", stdin="? sameagain-fix please")
         rc, out, _ = spark("line", stdin="?? it printed nothing")
@@ -13067,7 +13080,7 @@ def main():
         rc, out, err = spark("do", "rm-plain", "junk", stdin="yes\n", extra=hook, cwd=work)
         t.ok(rc == 0 and not os.path.exists(work + "/junk"), "spark do: `yes` runs it", out + err)
         rc, out, err = spark("do", "forever", stdin="\n" * 9, extra=hook, cwd=work)
-        t.ok(rc == 1 and "! stopped at 8 steps -- spark do again to go on" in out and out.count("again\n") == 8,
+        t.ok(rc == 1 and "! stopped at 8 steps -- sk do again to go on" in out and out.count("again\n") == 8,
              "spark do: stops after 8 steps", out + err)
         rc, out, err = spark("do", "forever", stdin="q\n", extra=hook, cwd=work)
         t.ok(rc == 0 and "stopped after 0 steps" in out and "again\n" not in out, "spark do: q quits before running", out + err)
@@ -13092,9 +13105,9 @@ def main():
         rc, out, err = spark("do", "say", "hello", stdin="\n", cwd=work)
         t.ok(rc == 1 and "terminal" in err, "spark do: without a terminal it refuses", err)
         rc, out, _ = spark("do", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark do -- a task, step by step", "spark do -h signs (contract 8)", out)
+        t.ok(rc == 0 and out.splitlines()[0] == "sk do -- a task, step by step", "spark do -h signs (contract 8)", out)
         rc, out, _ = spark("do")
-        t.ok(rc == 2 and out.startswith("spark do --"), "spark do alone: usage, exit 2", out)
+        t.ok(rc == 2 and out.startswith("sk do --"), "spark do alone: usage, exit 2", out)
         before = len(os.listdir(threads))
         rc, out, err = spark("do", "say", "hello", stdin="\n", extra=dict(hook, SPARK_HISTORY="off"), cwd=work)
         t.ok(rc == 0 and "done  all done" in out and len(os.listdir(threads)) <= before, "SPARK_HISTORY=off: spark do still reads its own steps, keeps no thread", out + err)
@@ -13365,7 +13378,7 @@ def main():
         rc, out, err = spark("do", "tokstep", stdin="\n", extra=dict(hook, SPARK_SHARE_TOKEN=home + "/share-token"),
                              cwd=work)
         sent = json.dumps(STATE["bodies"][-1])
-        t.ok(rc == 0 and _own not in sent and "answers to [held]" in sent and "(a spark token)" in err,
+        t.ok(rc == 0 and _own not in sent and "answers to [held]" in sent and "(an sk token)" in err,
              "do.hold: a step that prints one of spark's own tokens (a named file's exact contents) -- held",
              err + sent[-200:])
 
@@ -13430,10 +13443,10 @@ def main():
         t.ok(events(out) is not None and STATE["bodies"][-1]["messages"][1]["content"].endswith("]\n-la help"),
              "spark do --: the words after it are the goal, a leading - and help included", out + err)
         rc, out, err = spark("do", "--", "help", stdin="q\n", extra=hook, cwd=work)
-        t.ok(rc == 0 and out.startswith("* 1  ") and not out.startswith("spark do --"),
-             "spark do -- help: help after -- is a goal, not the usage", out)
+        t.ok(rc == 0 and out.startswith("* 1  ") and not out.startswith("sk do --"),
+             "sk do -- help: help after -- is a goal, not the usage", out)
         rc, out, _ = spark("do", "--sandbx", "fix", "it", cwd=work)
-        t.ok(rc == 2 and out.startswith("spark do -- no word --sandbx;"),
+        t.ok(rc == 2 and out.startswith("sk do -- no word --sandbx;"),
              "spark do: an option it does not take is refused, signed, exit 2", out)
         rc, out, _ = spark("do", "--detach", "x", cwd=work)
         rc2, out2, _ = spark("do", "--sandbox", "--detach", "--porcelain", "x", cwd=work)
@@ -13450,10 +13463,10 @@ def main():
                  and evs[0]["reason"] == "refused" and evs[0]["rc"] == 2 and _why in evs[0]["hint"],
                  "spark do --porcelain %s: one end event, reason refused, rc 2" % " ".join(_args)[:30], out + err)
         rc, out, err = spark("do", "x" * (_do.DO_GOAL_MAX + 1), stdin="q\n", extra=hook, cwd=work)
-        t.ok(rc == 2 and out == "spark do -- a goal is at most 8 kB -- this one is 9 kB\n",
+        t.ok(rc == 2 and out == "sk do -- a goal is at most 8 kB -- this one is 9 kB\n",
              "spark do: a goal over do.DO_GOAL_MAX is refused in one signed line", out + err)
         rc, out, err = spark("do", "-la", "x", cwd=work)
-        t.ok(rc == 2 and out.startswith("spark do -- no word -la;"),
+        t.ok(rc == 2 and out.startswith("sk do -- no word -la;"),
              "spark do: a goal that starts with - is refused unless it comes after --", out)
         # no `yes` word over a pipe: it is not an answer, and EOF then quits
         rc, out, err = spark("do", "--porcelain", "forever", stdin="yes\n", cwd=work)
@@ -13543,7 +13556,7 @@ def main():
              "spark do --porcelain: SIGTERM ends the run with an end event (quit, rc 143)", "".join(_first) + _rest + _err)
         rc, out, _ = spark("do", "-h")
         t.ok(all(w in out for w in ("--sandbox", "--detach", "--review [ID]", "--accept ID", "--discard ID",
-                                    "--porcelain", "spark do -- <words>"))
+                                    "--porcelain", "sk do -- <words>"))
              and "man page" not in out and not [l for l in out.splitlines() if len(l) > 80],
              "spark do -h names every option, not how it works, within 80 columns", out)
 
@@ -13606,7 +13619,7 @@ def main():
             reset_box()
             rc, out, err = spark("do", "--sandbox", "boxwork", "remove", stdin="no\n", extra=hook, cwd=box)
             ids = waiting()
-            t.ok(rc == 0 and len(ids) == 1 and ("spark do --review %s" % ids[0]) in out
+            t.ok(rc == 0 and len(ids) == 1 and ("sk do --review %s" % ids[0]) in out
                  and os.path.exists(box + "/old.txt") and not os.path.exists(box + "/notes.txt"),
                  "spark do --sandbox: anything but yes leaves the run waiting, the project untouched", out + err)
             rid = ids[0] if ids else "none"
@@ -13617,10 +13630,10 @@ def main():
             t.ok("boxwork" not in meta and '"thread"' in meta, "the run's record keeps no words of the goal", meta)
             rc, out, _ = spark("bar", cwd=box)
             rc2, out2, _ = spark("status", cwd=box)
-            t.ok("1 run waiting" in out and "runs     1 run waiting -- spark do --review" in out2,
+            t.ok("1 run waiting" in out and "runs     1 run waiting -- sk do --review" in out2,
                  "the bar line and spark status count the runs waiting", out + out2)
             rc, out, _ = spark("do", "--review", rid, cwd=box)
-            t.ok(rc == 2 and ("spark do --accept %s" % rid) in out,
+            t.ok(rc == 2 and ("sk do --accept %s" % rid) in out,
                  "spark do --review ID: not at a terminal it points at --accept", out)
             rc, out, err = spark("do", "--review", rid, stdin="yes\n", extra=hook, cwd=box)
             t.ok(rc == 0 and "+hello" in out and "applied 2 changes" in out and not waiting()
@@ -13649,7 +13662,7 @@ def main():
             ids = waiting()
             rc, out, err = spark("do", "--accept", ids[0] if ids else "none", cwd=box)
             t.ok(rc == 1 and "changed here since the run began" in err and "old.txt" in err
-                 and ("spark do --review %s" % (ids[0] if ids else "")) in err and waiting() == ids
+                 and ("sk do --review %s" % (ids[0] if ids else "")) in err and waiting() == ids
                  and not os.path.exists(box + "/notes.txt"),
                  "spark do --accept: a file changed here since the run began -- nothing applied, the run waits", err)
             spark("do", "--discard", ids[0] if ids else "none", cwd=box)
@@ -13742,20 +13755,20 @@ def main():
             rc, out, err = spark("do", "--sandbox", "--detach", "boxwork", "remove", stdin="", cwd=box)
             ids = waiting()
             t.ok(rc == 0 and len(ids) == 1 and ("sandbox %s" % ids[0]) in out
-                 and ("spark do --review %s" % ids[0]) in out and "type yes" not in out
+                 and ("sk do --review %s" % ids[0]) in out and "type yes" not in out
                  and not os.path.exists(box + "/notes.txt"),
-                 "spark do --sandbox --detach: no terminal needed, the run's id printed, its changes wait", out + err)
+                 "sk do --sandbox --detach: no terminal needed, the run's id printed, its changes wait", out + err)
             spark("do", "--discard", ids[0] if ids else "none", cwd=box)
             import fcntl
             _lfd = os.open(os.path.join(runs_dir, _sb.DETACH_LOCK), os.O_RDWR | os.O_CREAT, 0o600)
             fcntl.flock(_lfd, fcntl.LOCK_EX)
             rc, out, err = spark("do", "--sandbox", "--detach", "boxwork", "remove", stdin="", cwd=box)
             os.close(_lfd)
-            t.ok(rc == 2 and out.strip() == "spark do -- %s: one at a time" % _sb.DETACHED and not waiting(),
+            t.ok(rc == 2 and out.strip() == "sk do -- %s: one at a time" % _sb.DETACHED and not waiting(),
                  "spark do --detach: a second detached run while one holds the lock is refused", out + err)
             rc, out, err = spark("do", "--sandbox", "boxwork", "remove", stdin="yes\n", extra=hook, cwd=home)
-            t.ok(rc == 2 and out.strip() == "spark do -- " + _sb.NEEDS_PROJECT and not waiting(),
-                 "spark do --sandbox in ~ is refused: the sandbox needs a project directory", out + err)
+            t.ok(rc == 2 and out.strip() == "sk do -- " + _sb.NEEDS_PROJECT and not waiting(),
+                 "sk do --sandbox in ~ is refused: the sandbox needs a project directory", out + err)
             # porcelain, sandboxed: nothing waits per step; the review waits
             for word, want in (("accept", "done"), ("discard", "done"), ("", "quit")):
                 reset_box()
@@ -13830,7 +13843,7 @@ def main():
             _evs = events(_seen) or [{}]
             _rid = _evs[0].get("run") or "none"
             rc, out, _ = spark("do", "--review", _rid, cwd=box)
-            t.ok(rc == 2 and out.strip() == "spark do -- " + _sb.RUNNING % _rid,
+            t.ok(rc == 2 and out.strip() == "sk do -- " + _sb.RUNNING % _rid,
                  "spark do --review ID: a run its driver still holds is refused (sandbox.claim)", out)
             rc, out, _ = spark("bar", cwd=box)
             rc2, out2, _ = spark("do", "--review", cwd=box)
@@ -13895,12 +13908,12 @@ def main():
         rc, out2, _ = spark("ember", extra=mem)
         t.ok(rc == 0 and out2 == out, "spark ember, the older spelling: the same lines", out2)
         rc, out, _ = spark("model", "--chat", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark model --chat -- the chat model",
+        t.ok(rc == 0 and out.splitlines()[0] == "sk model --chat -- the chat model",
              "spark model --chat -h signs (contract 8)", out)
         rc, out2, _ = spark("ember", "-h")
         t.ok(rc == 0 and out2 == out, "spark ember -h, the older spelling: the same help", out2)
         rc, out, _ = spark("model", "--chat", "nosuch", extra=mem)
-        t.ok(rc == 2 and "spark model --chat list" in out, "an unknown chat model name is refused, naming the list", out)
+        t.ok(rc == 2 and "sk model --chat list" in out, "an unknown chat model name is refused, naming the list", out)
         rc, out, _ = spark("ember", "none", extra=mem)
         t.ok(rc == 0 and "SITE_EMBER_MODEL=none" in out, "spark ember none (the older spelling) writes the key", out)
         rc, out, _ = spark("model", "--chat", "none", extra=mem)
@@ -13911,7 +13924,7 @@ def main():
              "SPARK_NO_APPLY: the key only -- no restart or download narration", out)
         t.ok("SITE_EMBER_MODEL=none" in open(home + "/.config/spark/site.env").read(), "site.env carries the choice")
         rc, out, _ = spark("model", "--chat", extra=mem)
-        t.ok(rc == 0 and "spark answers everything" in out, "chat model none: spark answers everything", out)
+        t.ok(rc == 0 and "sk answers everything" in out, "chat model none: sk answers everything", out)
         # since v1.67 the list holds no row under a licence auto would not
         # take: two of yours stand in, under names the list once had, so
         # the licence column and the by-name rules meet the same strings
@@ -13963,7 +13976,7 @@ def main():
              "spark model list: every fitting row ends in an estimated ~N tok/s", out4)
         t.ok(too_big and all("tok/s" not in ln for ln in too_big), "a too-big row has no speed", out4)
         t.ok(all(len(ln) <= 80 for ln in out4.splitlines()[1:]), "every table row fits 80 columns", out4)
-        t.ok(re.search(r"^spark model -- \d+ GB for models, budget \d+ GB \(\d+%\)$", out4.splitlines()[0]),
+        t.ok(re.search(r"^sk model -- \d+ GB for models, budget \d+ GB \(\d+%\)$", out4.splitlines()[0]),
              "the header: the memory and the budget, no backend name", out4)
         # the speed cap and the auto build, the python twin under the pins
         # tests/install_test.sh section 8 puts on bootstrap.sh: 18 GB -> a
@@ -14057,7 +14070,7 @@ def main():
         # table header carries the new percent; SPARK_NO_APPLY leaves out
         # the download/restart narration, same as spark model NAME
         rc, outb, _ = spark("model", "budget", extra=speed_env)
-        t.ok(rc == 0 and re.search(r"^spark model -- \d+ GB for models, budget \d+ GB \(\d+%\)", outb.splitlines()[0]),
+        t.ok(rc == 0 and re.search(r"^sk model -- \d+ GB for models, budget \d+ GB \(\d+%\)", outb.splitlines()[0]),
              "spark model budget: the percent, the GB it buys", outb)
         t.ok("GB for models" in outb, "spark model budget also prints the table", outb)
         rc, outb2, _ = spark("model", "budget", "5", extra=speed_env)
@@ -14127,8 +14140,8 @@ def main():
         t.ok('MODEL_TINY_MODEL_LICENSE="MIT https://x"' in user_env,
              "spark model add: the license lands too", user_env)
         t.ok("SITE_AI_MODEL=tiny-model" not in open(home + "/.config/spark/site.env").read()
-             and "spark model tiny-model" in outb,
-             "spark model add only adds the row (#169): site.env keeps its choice, the line names spark model NAME",
+             and "sk model tiny-model" in outb,
+             "spark model add only adds the row (#169): site.env keeps its choice, the line names sk model NAME",
              outb)
         rc, outc, errc = spark("model", "add", add_url, "--sha256", content_sha, "--license", "MIT https://x",
                                 extra={"SPARK_NO_APPLY": "1"})
@@ -14150,7 +14163,7 @@ def main():
             f.write(b"X" * len(content))
         rc, outv2, _ = spark("model", "verify")
         t.ok(rc == 1 and "bad" in outv2 and "damaged" in outv2
-             and "spark model rm tiny-model; spark model tiny-model" in outv2,
+             and "sk model rm tiny-model; sk model tiny-model" in outv2,
              "spark model verify: a corrupted file is bad, with the remedy, exit 1", outv2)
 
         # model rm of a file that is not here: the invocation is wrong, exit 2
@@ -14175,16 +14188,16 @@ def main():
         _need = [l.split("\t") for l in outp2.splitlines() if l.split("\t")[1:2] in (["warn"], ["fail"])]
         _drows = [l for l in outd.splitlines() if re.match(r"^  \S \S", l)]
         t.ok([r.split()[1] for r in _drows] == [n[2] for n in _need] and "models" in outd and "damaged" in outd
-             and "CAPABILITY" not in outd and "SOFTWARE" not in outd and not outd.startswith("spark check")
+             and "CAPABILITY" not in outd and "SOFTWARE" not in outd and not outd.startswith("sk check")
              and re.match(r"^\S \d+  \S \d+  ! \d+  \S \d+$", outd.splitlines()[-1]),
              "spark check: only the rows that need you, each with its remedy, then the totals", outd)
         _arows = [l for l in outa.splitlines() if re.match(r"^  \S \S", l)]
-        t.ok(outa.startswith("spark check ") and "CAPABILITY" in outa and "NONFUNCTIONAL" in outa
+        t.ok(outa.startswith("sk check ") and "CAPABILITY" in outa and "NONFUNCTIONAL" in outa
              and len(_arows) == len(outp2.splitlines()) and outa.splitlines()[-1] == outd.splitlines()[-1],
              "spark check --all: the header, every row by category, the same totals", outa[:300])
         rc, outn, _ = spark("check", "users")
         t.ok(len([l for l in outn.splitlines() if re.match(r"^  \S \S", l)]) == 1
-             and re.search(r"(?m)^  \S users ", outn) is not None and not outn.startswith("spark check"),
+             and re.search(r"(?m)^  \S users ", outn) is not None and not outn.startswith("sk check"),
              "spark check NAME: the row asked for shows, ok or not", outn)
         os.remove(model_path)
         os.remove(user_models_file)
@@ -14255,14 +14268,14 @@ def main():
         os.write(_fd, b"t\n")
         os.close(_fd)
         rc, outf, _ = spark("check", "--porcelain")
-        t.ok(re.search(r"^CAPABILITY\twarn\tforge\tthe page runs 0\.0, spark is [^\t]+\trestart the page with its original command$", outf, re.M) is not None,
+        t.ok(re.search(r"^CAPABILITY\twarn\tforge\tthe page runs 0\.0, sk is [^\t]+\trestart the page with its original command$", outf, re.M) is not None,
              "check: the forge row warns when the FORGE runs an older version than the tree",
              "\n".join(l for l in outf.splitlines() if "\tforge\t" in l))
         # with a unit, the remedy restarts the page alone by its init's own
         # line -- never serve off; on (the engine bounced, spark.env rewritten)
         rc, outf, _ = spark("check", "--porcelain", "--fresh", extra={"SPARK_SERVICE_STATE": "loaded"})
         _frow = "\n".join(l for l in outf.splitlines() if "\tforge\t" in l)
-        t.ok("the page runs 0.0" in _frow and "spark serve off" not in _frow
+        t.ok("the page runs 0.0" in _frow and "sk serve off" not in _frow
              and re.search(r"restart spark-forge|kickstart -k \S*spark\.forge|sv restart \S*spark-forge", _frow) is not None,
              "check: a page unit's stale server -- the remedy restarts the page's unit alone", _frow)
         os.remove(_stdir + "/forge-url")
@@ -14424,7 +14437,7 @@ def main():
                 return _kstate["s"]
             _intake.refresh = _krefresh
             r = _chk.row_knowledge(_KCtx())
-            t.ok((r.status, r.value, r.remedy) == ("warn", "not built yet", "spark update") and _kcalls == [],
+            t.ok((r.status, r.value, r.remedy) == ("warn", "not built yet", "sk update") and _kcalls == [],
                  "knowledge row: no index is a warn naming bootstrap, and the row builds nothing", str((r.status, r.value, _kcalls)))
             _kstate["s"] = ({"program": 412, "manual": 380, "app": 12, "spark": 45}, _now - 180, False, 0)
             r = _chk.row_knowledge(_KCtx())
@@ -14436,7 +14449,7 @@ def main():
                  "knowledge row: one of each is singular; the skipped programs are not the user's to read", r.value)
             _kstate["s"] = ({"program": 9}, _now - 2 * 3600 - 59, True, 7)
             r = _chk.row_knowledge(_KCtx())
-            t.ok((r.status, r.value, r.remedy) == ("warn", "read 2 hours ago, this machine changed since", "spark update"),
+            t.ok((r.status, r.value, r.remedy) == ("warn", "read 2 hours ago, this machine changed since", "sk update"),
                  "knowledge row: a stale index warns, in whole hours, says the machine changed and names the update",
                  str((r.status, r.value)))
             # v1.81: programs waiting their turn are ok, in words -- the
@@ -14549,10 +14562,10 @@ def main():
                                        {"know_ms": 20, "evidence_chars": 600, "reasked": True},
                                        {"know_ms": 14, "evidence_chars": 480, "reasked": 0}])
         t.ok(_kf == {"know_ms": 14, "evidence": 480, "reasked": 1, "reask_of": 3}
-             and _bench.knowledge_words(_kf) == ["spark searched the index in 14 ms and sent 480 characters of evidence (medians)",
-                                                 "spark asked the model again on 1 of 3 questions"],
+             and _bench.knowledge_words(_kf) == ["sk searched the index in 14 ms and sent 480 characters of evidence (medians)",
+                                                 "sk asked the model again on 1 of 3 questions"],
              "bench --line: the medians of retrieval and evidence, and the re-asks counted", repr(_kf))
-        t.ok(_bench.knowledge_words({"know_ms": 9}) == ["spark searched the index in 9 ms (the median)"],
+        t.ok(_bench.knowledge_words({"know_ms": 9}) == ["sk searched the index in 9 ms (the median)"],
              "bench --line: one field alone is one median", repr(_bench.knowledge_words({"know_ms": 9})))
 
         # spark check --report: statuses only, and the privacy word lists
@@ -14562,7 +14575,7 @@ def main():
             f.write("fixtureuser\nfixturehost\nbackend\n")
         rc, out, _ = spark("check", "--report",
                            extra={"SITE_NAME": "fixturehost", "SITE_USER": "fixtureuser"})
-        t.ok(rc in (0, 1) and out.startswith("spark ") and "fixturehost" not in out
+        t.ok(rc in (0, 1) and out.startswith("sk ") and "fixturehost" not in out
              and "fixtureuser" not in out and "backend" not in out and "******" in out
              and re.search(r"(?m)^SOFTWARE +\w+ +\w", out),
              "check --report: statuses only, the word lists blank their own hits", out[:200])
@@ -14593,7 +14606,7 @@ def main():
         t.ok(not os.path.exists(_pend), "the pending failure is consumed", "")
         rc, out, _ = spark("history")
         t.ok("fixes remembered" in out and "touch xfile" in out,
-             "spark history lists the remembered fix", out)
+             "sk history lists the remembered fix", out)
         rc, _, _ = spark("explain", stdin="zap: fatal error\n",
                          extra={"SPARK_EXPLAIN_CMD": "zap --all", "SPARK_EXPLAIN_RC": "3"})
         spark("history", "--fix-worked", "gonecmd12345", "--repair")
@@ -14614,7 +14627,7 @@ def main():
         def _strs(node):
             return [n.value for n in _ast.walk(node)
                     if isinstance(n, _ast.Constant) and isinstance(n.value, str)]
-        _CMD = re.compile(r"\bspark ([a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?")
+        _CMD = re.compile(r"\bsk ([a-z][a-z-]*)(?:\s+([a-z][a-z-]*))?")
         for _node in _ast.walk(_ast.parse(_csrc)):
             if not (isinstance(_node, _ast.Call) and isinstance(_node.func, _ast.Name)
                     and _node.func.id in ("ok", "warn", "na", "fail") and _node.args):
@@ -14646,15 +14659,15 @@ def main():
         # the interface is the bar line; `shell`, `theme`, `font` and
         # `quiet` are no verbs of spark's -- unknown words like any other
         rc, out, _ = spark("shell", extra=off)
-        t.ok(rc == 2 and out.startswith("spark -- no command named shell"),
+        t.ok(rc == 2 and out.startswith("sk -- no command named shell"),
              "spark shell: an unknown verb -- the no-command line, exit 2", out)
         rc, out, _ = spark("help", extra=off)
-        gated = [l for l in out.splitlines() if l.startswith(" spark shell")]
-        t.ok(rc == 0 and " spark bar [line]" in out and " spark look [on|off|auto]" in out and not gated
-             and not re.search(r"^ spark (theme|font|quiet)\b", out, re.M) and "SUB" not in out,
+        gated = [l for l in out.splitlines() if l.startswith(" sk shell")]
+        t.ok(rc == 0 and " sk bar [line]" in out and " sk look [on|off|auto]" in out and not gated
+             and not re.search(r"^ sk (theme|font|quiet)\b", out, re.M) and "SUB" not in out,
              "spark help: bar and look on|off|auto are there, no theme, font, quiet or shell line", gated or out)
         t.ok("spark-shell" not in out and "SHELL.md" not in out and "shell layer" not in out.lower(),
-             "spark help names no shell layer", out)
+             "sk help names no shell layer", out)
         t.ok("Esc s" in out and "empty line" in out,
              "the failure moment is in help", out)
         wide = [l for l in out.splitlines() if len(l) > 80]
@@ -14664,7 +14677,7 @@ def main():
         # never brain, FORGE, the ember, a smart app -- and fit 80 columns.
         # The verbs help lists, plus the less often used ones it names.
         _old = re.compile(r"\b(?:the|a) brain\b|\bthe ember\b|\ban ember\b|\bsmart (?:app|apps|os)\b|\bstranger", re.I)
-        _verbs = sorted(set(re.findall(r"^ spark ([a-z]+)", out, re.M))
+        _verbs = sorted(set(re.findall(r"^ sk ([a-z]+)", out, re.M))
                         | {"last", "history", "stats", "bench", "status", "line", "explain", "recall", "off", "on"})
         _bad = []
         for _v in [""] + _verbs:
@@ -14672,62 +14685,62 @@ def main():
             for _l in _txt.splitlines():
                 if _old.search(_l) or re.search(r"\bFORGE\b", _l) or len(_l) > 80:
                     _bad.append("%s: %s" % (_v or "help", _l))
-        t.ok(not _bad, "spark help and every usage text: one voice, every line within 80 columns", "\n".join(_bad[:8]))
+        t.ok(not _bad, "sk help and every usage text: one voice, every line within 80 columns", "\n".join(_bad[:8]))
         # v1.64, one server verb: the help's group is the plan's lines,
         # verbatim; the older spellings are named nowhere in it, and every
         # one of them still answers as an alias
         _grp = re.search(r"(?m)^the model and the server\n(.*?)(?:\n\n|\Z)", out, re.S)
         t.ok(_grp is not None and _grp.group(1).splitlines() == [
-            " spark serve [on|off]         start or stop the engine and the page",
-            " spark serve boot [on|off]    start spark at every boot: always on, headless",
-            " spark serve share [on|off]   one model for every user here (Linux)",
-            " spark serve --login          admin login, phone setup",
-            " spark serve --login --new    a new admin token; old logins end",
-            " spark serve --audit [N]      what the admin did",
-            " spark serve https [own|off]  secure the page (-h)",
-            " spark model [NAME|auto|none] list models, or select NAME, auto or none (-h)",
-            " spark model --chat NAME      choose a second model for chat",
-            " spark client [URL|off]       show server. URL connects, off uses your own again",
-            " spark user [add NAME]        page logins (not system users)",
-            " spark user invite NAME       invite a phone"],
-             "spark help: the group 'the model and the server', line for line", _grp.group(1) if _grp else out)
+            " sk serve [on|off]            start or stop the engine and the page",
+            " sk serve boot [on|off]       start sk at every boot: always on, headless",
+            " sk serve share [on|off]      one model for every user here (Linux)",
+            " sk serve --login             admin login, phone setup",
+            " sk serve --login --new       a new admin token; old logins end",
+            " sk serve --audit [N]         what the admin did",
+            " sk serve https [own|off]     secure the page (-h)",
+            " sk model [NAME|auto|none]    list models, or select NAME, auto or none (-h)",
+            " sk model --chat NAME         choose a second model for chat",
+            " sk client [URL|off]          show server. URL connects, off uses your own again",
+            " sk user [add NAME]           page logins (not system users)",
+            " sk user invite NAME          invite a phone"],
+             "sk help: the group 'the model and the server', line for line", _grp.group(1) if _grp else out)
         # v1.87: the help's rows are what the prompt line knows of spark
         # (grounding.shell_map), so each says what its command is for in
         # the words people ask with -- in 50 characters, the left column
         # 30 wide -- and each of these has a row of its own
         _rows = {l[1:30].strip(): l[30:] for l in out.splitlines() if l.startswith(" ")}
         _long = [l for l in out.splitlines() if l.startswith(" ") and len(l[30:]) > 50]
-        _cut = [l for l in out.splitlines() if l.startswith(" spark ") and l[29:30] != " "]
-        t.ok(not _long and not _cut, "spark help: every description within 50 characters, after a left column of 30",
+        _cut = [l for l in out.splitlines() if l.startswith(" sk ") and l[29:30] != " "]
+        t.ok(not _long and not _cut, "sk help: every description within 50 characters, after a left column of 30",
              "\n".join(_long + _cut))
-        t.ok(_rows.get("spark") == "what answers now"
-             and _rows.get("spark status") == "the full report, and what needs you"
-             and _rows.get("spark off | on") == "turn the prompt line (? words) off or on"
-             and _rows.get("spark memory [add <words>]") == "list saved facts. add remembers a fact"
-             and _rows.get("spark ver --sbom") == "the software inside spark: what it depends on"
-             and _rows.get("spark check") == "is spark ok: every check runs. --all shows all"
-             and _rows.get("spark uninstall [--purge]") == "remove spark from this machine (asks first)"
-             and _rows.get("spark keys [off|on]") == "the keys spark adds to your shell (-h)"
-             and _rows.get("spark keys NAME KEY") == "move a key, such as ask to Esc a"
-             and _rows.get("spark last") == "the last answer again"
-             and _rows.get("spark history") == "past threads (conversations)"
-             and _rows.get("spark stats [--week]") == "how fast the model answers"
-             and _rows.get("spark stats --sends") == "recorded bytes for acknowledged model requests",
-             "spark help: status, ver --sbom, stats --sends and keys NAME KEY have rows of their own; check, last, "
+        t.ok(_rows.get("sk") == "what answers now"
+             and _rows.get("sk status") == "the full report, and what needs you"
+             and _rows.get("sk off | on") == "turn the prompt line (? words) off or on"
+             and _rows.get("sk memory [add <words>]") == "list saved facts. add remembers a fact"
+             and _rows.get("sk ver --sbom") == "the software inside sk: what it depends on"
+             and _rows.get("sk check") == "is sk ok: every check runs. --all shows all"
+             and _rows.get("sk uninstall [--purge]") == "remove sk from this machine (asks first)"
+             and _rows.get("sk keys [off|on]") == "the keys sk adds to your shell (-h)"
+             and _rows.get("sk keys NAME KEY") == "move a key, such as ask to Esc a"
+             and _rows.get("sk last") == "the last answer again"
+             and _rows.get("sk history") == "past threads (conversations)"
+             and _rows.get("sk stats [--week]") == "how fast the model answers"
+             and _rows.get("sk stats --sends") == "recorded bytes for acknowledged model requests",
+             "sk help: status, ver --sbom, stats --sends and keys NAME KEY have rows of their own; check, last, "
              "off, memory and uninstall say what they are for", out)
         t.ok(not re.search(r"\bspark (?:forge|ember|headless|share|brain)\b|\bbrain,", out),
-             "spark help names no older spelling (forge, ember, headless, share, brain)", out)
-        for _args, _want in ((("forge", "-h"), "spark forge -- "), (("forge", "audit", "x"), "spark serve -- --audit takes a count"),
-                             (("forge", "token"), "spark forge -- "), (("ember", "-h"), "spark model --chat -- "),
-                             (("headless", "-h"), "spark serve boot -- "), (("share", "-h"), "spark serve share -- "),
-                             (("brain", "-h"), "spark status -- "), (("forge", "--print-url"), "http")):
+             "sk help names no older spelling (forge, ember, headless, share, brain)", out)
+        for _args, _want in ((("forge", "-h"), "sk forge -- "), (("forge", "audit", "x"), "sk serve -- --audit takes a count"),
+                             (("forge", "token"), "sk forge -- "), (("ember", "-h"), "sk model --chat -- "),
+                             (("headless", "-h"), "sk serve boot -- "), (("share", "-h"), "sk serve share -- "),
+                             (("brain", "-h"), "sk status -- "), (("forge", "--print-url"), "http")):
             _rc, _txt, _ = spark(*_args, extra=off)
             t.ok(_txt.startswith(_want), "spark %s: the older spelling still answers" % " ".join(_args), _txt[:120])
         _printed = []
         for _verb in ("forge", "serve"):
             _rc, _txt, _ = spark(_verb, "--print-client", extra=off)
             _printed.append(_txt)
-            t.ok(_rc == 0 and "local only" in _txt and "spark serve https" in _txt
+            t.ok(_rc == 0 and "local only" in _txt and "sk serve https" in _txt
                  and not any(marker in _txt for marker in ("SITE_PEER_AI_URL=", "http://", "spark client ")),
                  "spark %s --print-client: local-only advice, no plaintext join instructions" % _verb, _txt[:160])
         t.ok(_printed[0] == _printed[1], "forge and serve --print-client print the same pairing advice")
@@ -14736,7 +14749,7 @@ def main():
         _here = dict(off, SPARK_BASE_URL="")          # this machine's own view, not a client's
         _rc, _v1, _ = spark("serve", extra=_here)
         _rc2, _v2, _ = spark("forge", extra=_here)
-        t.ok(_rc == 0 and _rc2 == 0 and _v1 == _v2 and _v1.startswith("spark serve -- ") and "\n  page     " in _v1
+        t.ok(_rc == 0 and _rc2 == 0 and _v1 == _v2 and _v1.startswith("sk serve -- ") and "\n  page     " in _v1
              and "\n  engine   " in _v1 and "\n  boot     " in _v1 and "\n  share    " in _v1 and "\n  answers  " in _v1,
              "bare spark serve (and bare spark forge): one view -- answers, engine, page, boot, share", _v1)
         _rc, _v2, _ = spark("forge", "off", extra=off)
@@ -14760,30 +14773,30 @@ def main():
         _rc, _txt, _ = spark("force", extra=off)
         t.ok(_rc == 2 and "no command named force" in _txt and "forge" not in _txt, "spark force: a slip, never pointed at forge", _txt)
         _rc, _txt, _ = spark("server", "on", extra=off)
-        t.ok(_rc == 2 and "try: spark serve" in _txt, "spark server on: a near-miss of serve", _txt)
+        t.ok(_rc == 2 and "try: sk serve" in _txt, "spark server on: a near-miss of serve", _txt)
 
         # the pager: piped output never touches $PAGER -- a pager that would
         # fail (/bin/false) proves page() never ran it off a tty
         rc, out, _ = spark("help", extra={"PAGER": "/bin/false"})
         t.ok(rc == 0 and "local model by default" in out,
-             "spark help piped with PAGER=/bin/false: rc 0, the usage prints", out)
+             "sk help piped with PAGER=/bin/false: rc 0, the usage prints", out)
         rc, out, _ = spark("check", "--all", extra={"PAGER": "/bin/false"})
-        t.ok(rc in (0, 1) and out.startswith("spark check ") and "memory" in out,
+        t.ok(rc in (0, 1) and out.startswith("sk check ") and "memory" in out,
              "spark check piped with PAGER=/bin/false: the report prints", out)
         rc, out, _ = spark("bar", "line", extra=off)
         t.ok(rc == 0 and out.strip() and "#[fg=#" not in out,
              "spark bar line answers (the line is core), never a hex accent (a slot or default)", out)
         rc, out, _ = spark("bar", "on", extra=off)
-        t.ok(rc == 2 and out.startswith("spark bar -- ") and "spark bar line" in out,
+        t.ok(rc == 2 and out.startswith("sk bar -- ") and "sk bar line" in out,
              "spark bar on: an unknown word -- the usage, exit 2", out)
         rc, out, _ = spark("bootconfig", extra=off)
-        t.ok(rc == 2 and out.startswith("spark -- no command named bootconfig"),
+        t.ok(rc == 2 and out.startswith("sk -- no command named bootconfig"),
              "spark bootconfig is no command any more (v1.3's stub is gone): a slip, exit 2", out)
 
         # spark quiet left in v1.69, as theme and font left in v1.62
         for _verb in ("theme", "font", "quiet"):
             rc, out, _ = spark(_verb, extra=off)
-            t.ok(rc == 2 and out.startswith("spark -- no command named %s" % _verb),
+            t.ok(rc == 2 and out.startswith("sk -- no command named %s" % _verb),
                  "spark %s: an unknown word (v1.62 and v1.69 took them out of core)" % _verb, out)
 
 
@@ -14793,7 +14806,7 @@ def main():
         rc, out, _ = spark("client", extra=off)
         t.ok(rc == 0 and "off: this machine runs its own model" in out, "spark client: not a client", out)
         rc, out, _ = spark("client", "192.0.2.10:8081", extra=off)
-        t.ok(rc == 2 and out.startswith("spark client -- URL is http://"), "spark client without a scheme is refused", out)
+        t.ok(rc == 2 and out.startswith("sk client -- URL is http://"), "spark client without a scheme is refused", out)
         rc, out, _ = spark("client", "http://192.0.2.10:8081/", extra=off)
         site_env = open(home + "/.config/spark/site.env").read()
         t.ok(rc == 0 and "SITE_PEER_AI_URL=http://192.0.2.10:8081\n" in site_env and "SITE_AI_MODEL=none\n" in site_env
@@ -14809,7 +14822,7 @@ def main():
         # a choice made here is refused (it would make a server of a client)
         cl = dict(off, SPARK_MEM_TOTAL_GB="24")
         rc, out, _ = spark("model", extra=cl)
-        t.ok(rc == 0 and out.splitlines()[0].startswith("spark model") and "a client of http://192.0.2.10:8081" in out.splitlines()[0]
+        t.ok(rc == 0 and out.splitlines()[0].startswith("sk model") and "a client of http://192.0.2.10:8081" in out.splitlines()[0]
              and "24 GB" not in out and "budget" not in out.splitlines()[0],
              "spark model on a client (peer down): no local RAM, no budget, the peer named", out)
         crow = [ln for ln in out.splitlines() if re.match(r"^  [ *+][ u] \S+ +\d+\.\d GB ", ln)]
@@ -14819,8 +14832,8 @@ def main():
         for verb in (("model", "budget", "40"), ("model", "qwen3-5-2b"), ("model", "auto"), ("model", "rm", "qwen3-5-2b"),
                      ("model", "--chat", "qwen3-5-2b"), ("ember", "auto")):
             rc, outv, _ = spark(*verb, extra=cl)
-            t.ok(rc == 2 and "serves nothing" in outv and "spark client off" in outv
-                 and outv.startswith("spark model" if verb[0] in ("model", "ember") else "spark " + verb[0]),
+            t.ok(rc == 2 and "serves nothing" in outv and "sk client off" in outv
+                 and outv.startswith("sk model" if verb[0] in ("model", "ember") else "spark " + verb[0]),
                  "spark %s on a client is refused with the one line" % " ".join(verb), outv)
         site_env = open(home + "/.config/spark/site.env").read()
         t.ok("SITE_AI_MODEL=none\n" in site_env and "SITE_AI_BUDGET=40" not in site_env and "SITE_EMBER_MODEL=qwen3" not in site_env,
@@ -14854,13 +14867,13 @@ def main():
         rc, cands, _ = spark(extra=dict(off, SPARK_BASE_URL="http://192.0.2.11:8081"), exe=_cand)
         t.ok(rc == 0 and cands.strip() == "http://192.0.2.11:8081", "SPARK_BASE_URL keeps its meaning: it alone", cands)
         rc, out, _ = spark("client", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark client -- use another machine's model",
+        t.ok(rc == 0 and out.splitlines()[0] == "sk client -- use another machine's model",
              "spark client -h signs (contract 8)", out)
 
         # spark setup: the guided first run, non-interactive, nothing applied
         os.remove(home + "/.config/spark/site.env")
         rc, out, _ = spark("setup", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark setup -- set up the name, user, model and voice",
+        t.ok(rc == 0 and out.splitlines()[0] == "sk setup -- set up the name, user, model and voice",
              "spark setup -h signs (contract 8)", out)
         rc, out, _ = spark(extra=off)
         t.ok(rc == 0 and out.startswith(("* ", "! ")) and len(out.splitlines()) == 1,
@@ -14974,7 +14987,7 @@ def main():
         rc, out, _ = spark("user", "add", "ana", "--show-token", "--no-qr", extra=_xdg5)
         t.ok(rc == 0 and "ok     user         ana" in out, "spark user add ana in a fresh state dir", out)
         rc, out, _ = spark("user", "login", "bo", stdin="not-anas-token\n", extra=_xdg5)
-        t.ok(rc == 1 and "this machine is ana's" in out and "spark user remove ana frees it" in out,
+        t.ok(rc == 1 and "this machine is ana's" in out and "sk user remove ana frees it" in out,
              "user login with a foreign token names the remedy (spark user remove NAME)", out)
         rc, out, _ = spark("user", "remove", "ana", extra=_xdg5)
         t.ok(rc == 0 and "* nothing changed" in out and os.path.isdir(home + "/.local/state-users/spark/users/ana"),
@@ -15084,11 +15097,11 @@ def main():
         os.chmod(kh + "/dotfiles/zshrc", 0o640)
         os.symlink(kh + "/dotfiles/zshrc", kh + "/.zshrc")
         rc, out, _ = spark("keys", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark keys -- the keys spark adds to your shell"
+        t.ok(rc == 0 and out.splitlines()[0] == "sk keys -- the keys sk adds to your shell"
              and all(len(l) <= 80 for l in out.splitlines()), "spark keys -h signs (contract 8), 80 columns", out)
         rc, out, _ = spark("keys", extra=kx)
         rows = out.splitlines()
-        t.ok(rc == 0 and rows[0] == "spark keys -- on, in zsh"
+        t.ok(rc == 0 and rows[0] == "sk keys -- on, in zsh"
              and re.search(r"^ask +Esc s +ask about the line you are on +was spell-word$", out, re.M)
              and re.search(r"^stop +Esc x .* was execute-named-cmd$", out, re.M)
              and re.search(r"^recall +Esc r +find a past command by what it did$", out, re.M)
@@ -15100,11 +15113,11 @@ def main():
         rc, out, _ = spark("keys", "status", extra=dict(kx, SHELL="/bin/bash"))
         t.ok(rc == 0 and re.search(r"^recall +Esc r .* was revert-line$", out, re.M) and "Ctrl-L" not in out
              and not re.search(r"^ask .* was ", out, re.M)
-             and out.splitlines()[0] == "spark keys -- off: ~/.bashrc lacks spark's line -- spark update adds it",
+             and out.splitlines()[0] == "sk keys -- off: ~/.bashrc lacks sk's line -- sk update adds it",
              "spark keys in bash: Esc r replaced revert-line, Esc s nothing, no Ctrl-L row; no line in ~/.bashrc is off, "
              "naming the file", out)
         rc, out, _ = spark("keys", extra=dict(kx, SHELL="/bin/fish"))
-        t.ok(rc == 0 and out.splitlines()[0] == "spark keys -- off: fish has no prompt line (bash 4+ or zsh do)",
+        t.ok(rc == 0 and out.splitlines()[0] == "sk keys -- off: fish has no prompt line (bash 4+ or zsh do)",
              "spark keys in a shell with no prompt line: off, naming the shell", out)
         os.makedirs(kh + "/.local/state/spark")
         with open(kh + "/.local/state/spark/replaced.zsh", "w") as f:
@@ -15139,12 +15152,12 @@ def main():
                             (("ask", "Ctrl-U"), "Ctrl-U stays as it is -- pick another key"),
                             (("ask", "Ctrl-l"), "Ctrl-L stays as it is -- pick another key"),
                             (("ask", "paste"), "paste stays as it is -- pick another key"),
-                            (("enter", "Esc", "b"), "Enter stays as it is -- spark keys -h lists the names"),
-                            (("paste", "none"), "paste stays as it is -- spark keys -h lists the names"),
-                            (("bogus", "Esc", "b"), "no word bogus; spark keys -h lists them"),
-                            (("ask",), "ask needs a key: spark keys ask Esc a")):
+                            (("enter", "Esc", "b"), "Enter stays as it is -- sk keys -h lists the names"),
+                            (("paste", "none"), "paste stays as it is -- sk keys -h lists the names"),
+                            (("bogus", "Esc", "b"), "no word bogus; sk keys -h lists them"),
+                            (("ask",), "ask needs a key: sk keys ask Esc a")):
             rc, out, _ = spark("keys", *words, extra=kx)
-            t.ok(rc == 2 and out.startswith("spark keys -- " + want) and len(out.splitlines()) == 1 and len(out) <= 81
+            t.ok(rc == 2 and out.startswith("sk keys -- " + want) and len(out.splitlines()) == 1 and len(out) <= 81
                  and kread(kenv) == before, "spark keys %s: refused in one line, exit 2, nothing written" % " ".join(words), out)
         # the Esc wait is said only while a key in use starts with Esc
         with open(kenv, "w") as f:
@@ -15166,7 +15179,7 @@ def main():
         with open(kenv, "w") as f:
             f.write("KEYS_ASK=Esc a\n")
         rc, out, _ = spark("keys", "off", extra=kx)
-        t.ok(rc == 0 and out == "* the next shell has no spark key -- ? words and the row stay\n"
+        t.ok(rc == 0 and out == "* the next shell has no sk key -- ? words and the row stay\n"
              and kread(kenv) == "KEYS_ASK=Esc a\nKEYS=off\n"
              and open(kh + "/dotfiles/zshrc", "rb").read() == rcfile and os.path.islink(kh + "/.zshrc")
              and "KEYS" not in kread(ksite),
@@ -15175,23 +15188,23 @@ def main():
         rc, out, _ = spark("keys", "off", extra=kx)
         rc2, shown, _ = spark("keys", extra=kx)
         rows = shown.splitlines()
-        t.ok(rc == 0 and out == "* nothing changed\n" and rows[0] == "spark keys -- off, in zsh"
+        t.ok(rc == 0 and out == "* nothing changed\n" and rows[0] == "sk keys -- off, in zsh"
              and re.search(r"^ask +Esc a +ask about the line you are on$", shown, re.M)
              and re.search(r"^stop +Esc x +stop the speaking, with the voice on$", shown, re.M)
              and " was " not in shown and "waits up to 1 s" not in shown
              and re.search(r"^ +Enter ", shown, re.M) and re.search(r"^ +Ctrl-L ", shown, re.M)
-             and rows[-1] == "off: none of the five is bound -- spark keys on binds them"
+             and rows[-1] == "off: none of the five is bound -- sk keys on binds them"
              and all(len(l) <= 80 for l in rows),
              "spark keys off again: nothing changed; the list says off, shows each key it would have, the wrapped rows, "
              "no Esc wait, and that none is bound", out + shown)
         rc, out, _ = spark("keys", "ask", "Esc", "b", extra=kx)
         rc2, out2, _ = spark("keys", "stop", "none", extra=kx)
-        t.ok(rc == 0 and out == "* ask is Esc b now -- it applies when the keys are on: spark keys on\n"
-             and rc2 == 0 and out2 == "* stop has no key now -- it applies when the keys are on: spark keys on\n"
+        t.ok(rc == 0 and out == "* ask is Esc b now -- it applies when the keys are on: sk keys on\n"
+             and rc2 == 0 and out2 == "* stop has no key now -- it applies when the keys are on: sk keys on\n"
              and "KEYS_ASK=Esc b\n" in kread(kenv) and "KEYS=off\n" in kread(kenv),
-             "spark keys NAME KEY with the keys off: kept, and said to apply with spark keys on", out + out2)
+             "spark keys NAME KEY with the keys off: kept, and said to apply with sk keys on", out + out2)
         rc, out, _ = spark("keys", "reset", extra=kx)
-        t.ok(rc == 0 and out == "* the keys are the defaults again -- they apply when the keys are on: spark keys on\n"
+        t.ok(rc == 0 and out == "* the keys are the defaults again -- they apply when the keys are on: sk keys on\n"
              and kread(kenv) == "KEYS=off\n", "spark keys reset with the keys off: the defaults, and off stays off", out + kread(kenv))
         rc, out, _ = spark("status", extra=kx)
         t.ok(rc == 0 and "  prompt   on, no shell loaded yet\n" in out,
@@ -15223,8 +15236,8 @@ def main():
         rc, out, _ = spark("keys", "on", extra=kx)
         rc2, out2, _ = spark("keys", "on", extra=kx)
         rc3, shown, _ = spark("keys", extra=kx)
-        t.ok(rc == 0 and out == "* the next shell has the keys -- spark keys lists them\n" and kread(kenv) == "KEYS=on\n"
-             and rc2 == 0 and out2 == "* nothing changed\n" and shown.splitlines()[0] == "spark keys -- on, in zsh"
+        t.ok(rc == 0 and out == "* the next shell has the keys -- sk keys lists them\n" and kread(kenv) == "KEYS=on\n"
+             and rc2 == 0 and out2 == "* nothing changed\n" and shown.splitlines()[0] == "sk keys -- on, in zsh"
              and open(kh + "/dotfiles/zshrc", "rb").read() == rcfile,
              "spark keys on: KEYS=on, one line; again, nothing changed; the rc file byte for byte", out + out2 + shown)
         # an rc file that lacks the line: on never promises the keys,
@@ -15236,17 +15249,17 @@ def main():
         rc, out, _ = spark("keys", "on", extra=kx)
         rc2, shown, _ = spark("keys", extra=kx)
         rc3, out3, _ = spark("keys", "ask", "Esc", "b", extra=kx)
-        t.ok(rc == 0 and out == "! the keys are on, but ~/.zshrc lacks spark's line -- spark update adds it\n"
-             and shown.splitlines()[0] == "spark keys -- off: ~/.zshrc lacks spark's line -- spark update adds it"
+        t.ok(rc == 0 and out == "! the keys are on, but ~/.zshrc lacks sk's line -- sk update adds it\n"
+             and shown.splitlines()[0] == "sk keys -- off: ~/.zshrc lacks sk's line -- sk update adds it"
              and kread(kh + "/.zshrc") == "# a plain file\n"
-             and out3 == "* ask is Esc b now -- kept for when your rc file has spark's line: spark update\n",
+             and out3 == "* ask is Esc b now -- kept for when your rc file has sk's line: sk update\n",
              "spark keys on where the rc file lacks the line: no promise of keys, the list says off naming the file "
              "and spark update, the file untouched", out + shown + out3)
         rc, out, _ = spark("keys", "on", extra=dict(kx, SHELL="/bin/fish"))
         t.ok(rc == 0 and out == "* nothing changed\n", "spark keys on, already on: nothing changed in any shell", out)
         os.remove(kenv)
         rc, out, _ = spark("keys", "what", "are", "these?", extra=kx)
-        t.ok(rc == 2 and out.startswith("spark keys -- no word what"), "spark keys with other words: refused, exit 2", out)
+        t.ok(rc == 2 and out.startswith("sk keys -- no word what"), "spark keys with other words: refused, exit 2", out)
 
         # setup asks about the keys, at a terminal only: a no is KEYS=off
         # in keys.env and one line; --yes, or no terminal, asks nothing.
@@ -15335,14 +15348,14 @@ def main():
         sh1 = os.path.join(home, "setup-no")
         rc, out = setup_tty("n\n", sh1)
         senv, skeys = kread(sh1 + "/.config/spark/site.env"), kread(sh1 + "/.config/spark/keys.env")
-        t.ok(rc == 0 and "* spark adds one line to ~/.zshrc: PATH, TAB completion, ? words\n"
+        t.ok(rc == 0 and "* sk adds one line to ~/.zshrc: PATH, TAB completion, ? words\n"
              "   and the row above the prompt. It can also add these keys to zsh:\n" in out
              and re.search(r"^   Esc s +ask about the line you are on +replaces fix a word's spelling$", out, re.M)
              and " was " not in out.split("add the keys?")[0]
              and "   Enter, Ctrl-U, Ctrl-L and paste stay as they are\n" in out
              and "   with the keys, after Esc, your shell waits up to 1 s for the next key\n" in out
-             and "   spark keys moves one, or turns them all off\n" in out
-             and "* no key added -- spark keys on adds them\n" in out
+             and "   sk keys moves one, or turns them all off\n" in out
+             and "* no key added -- sk keys on adds them\n" in out
              and skeys == "KEYS=off\n" and oct(os.stat(sh1 + "/.config/spark/keys.env").st_mode & 0o777) == "0o600"
              and "KEYS=o" not in senv and "SITE_NAME=box\n" in senv
              and all(len(l) <= 80 for l in out.splitlines() if l.startswith(("*", "  "))),
@@ -15362,8 +15375,8 @@ def main():
              sorted(_stock - set(_keys.PLAIN)))
         # the closing block is the same after a no: the rc line gives the
         # next shell its PATH and the ? line whatever the keys are
-        t.ok("* open a new shell (exec $SHELL), then try:\n  spark check                 what needs attention\n"
-             "  spark chat                  ask a harmless question, such as What is 2 + 2?\n"
+        t.ok("* open a new shell (exec $SHELL), then try:\n  sk check                 what needs attention\n"
+             "  sk chat                  ask a harmless question, such as What is 2 + 2?\n"
              "  ? how many files are here   a command lands in your line; Enter runs it\n" in out
              and ".local/bin/spark" not in out and "* try:" not in out,
              "setup, the keys declined: the closing block is the one with the keys on, the ? row included", out[-500:])
@@ -15396,7 +15409,7 @@ def main():
             f.write(hookline + "\n")
         rc, out = setup_tty("n\n", sh6)
         t.ok(rc == 0 and "add the keys?" not in out and not os.path.exists(sh6 + "/.config/spark/keys.env"),
-             "setup where the rc file has spark's line: no question, no keys.env", out)
+             "setup where the rc file has sk's line: no question, no keys.env", out)
         # the screens (wizard.py): the language, a part taken off with a
         # space, then a line a step; q leaves everything as it was
         import fcntl
@@ -15484,17 +15497,17 @@ def main():
         # spark uninstall: signed, shows and never mutates without the word;
         # SPARK_NO_APPLY = the plan only (the real run is tests/uninstall_test.sh)
         rc, out, _ = spark("uninstall", "-h")
-        t.ok(rc == 0 and out.splitlines()[0] == "spark uninstall -- remove spark: shows the plan, then asks",
-             "spark uninstall -h signs (contract 8)", out)
+        t.ok(rc == 0 and out.splitlines()[0] == "sk uninstall -- remove sk: shows the plan, then asks",
+             "sk uninstall -h signs (contract 8)", out)
         snap = sorted(os.listdir(home + "/.config/spark"))
         rc, out, _ = spark("uninstall", extra={"SPARK_NO_APPLY": "1"})
         t.ok(rc == 0 and "the plan" in out and not any(l.startswith("ok ") for l in out.splitlines())
              and sorted(os.listdir(home + "/.config/spark")) == snap,
              "spark uninstall under SPARK_NO_APPLY prints the plan and changes nothing", out[:300])
         rc, out, _ = spark("uninstall", "--nope")
-        t.ok(rc == 2 and out.startswith("spark uninstall -- "), "spark uninstall --nope: usage, exit 2", out)
+        t.ok(rc == 2 and out.startswith("sk uninstall -- "), "spark uninstall --nope: usage, exit 2", out)
         rc, out, _ = spark("uninstall")
-        t.ok(rc == 2 and "not a terminal: spark uninstall --yes runs it" in out,
+        t.ok(rc == 2 and "not a terminal: sk uninstall --yes runs it" in out,
              "spark uninstall at a non-terminal without --yes: the plan, then refused, exit 2", out[-200:])
 
         # WSL 2: the OS fact from the kernel line, pinned by SPARK_PROC_VERSION
@@ -15852,7 +15865,7 @@ site.cmd_headless([])
         # runit runs the services from boot, headless or not: the row and
         # `spark serve boot` never say "under your login" there
         t.ok(len(lines) > 3 and lines[2] == "na | runs from boot (runit)"
-             and lines[3] == "spark serve boot -- off, but runit runs it from boot",
+             and lines[3] == "sk serve boot -- off, but runit runs it from boot",
              "runit, not headless: the headless row and spark serve boot say the services run from boot anyway", got)
         if sys.platform != "darwin":
             wsl = dict(SPARK_PROC_VERSION=home + "/version-wsl", SPARK_NO_APPLY="1")
@@ -15874,7 +15887,7 @@ site.cmd_headless([])
             # on the whole output would read sleep in it)
             t.ok(rc == 0 and "supervisor from boot" in out and "runit is not running here (a container)" in out
                  and not any(label in out for label in ("  linger ", " sleep masked ", " lid ignored ")),
-                 "Void: spark serve boot status reads the supervisor fact; no linger, sleep or lid fact on runit", out)
+                 "Void: sk serve boot status reads the supervisor fact; no linger, sleep or lid fact on runit", out)
             rc, out, _ = spark("headless", "off", extra=void)
             t.ok(rc == 0 and "SITE_HEADLESS=no" in open(home + "/.config/spark/site.env").read(),
                  "Void: spark headless off (the older spelling) sets the key back", "%d %s" % (rc, out))
@@ -16063,7 +16076,7 @@ site.cmd_headless([])
         t.ok(b"HP" in data and b"@" in data and b"zone 1/8 the river" in data and b"\x1b[9A" in data and b"v the vulture" in data,
              "lua on a pty: the status, the hero, the zone and the hint in a nine-line band redrawn in place", repr(data[:600]))
         t.ok(sent == 2 and len(data) > mark_len + 400, "lua on a pty: the arrow keys run the hero (the forest scrolls)", str(len(data) - mark_len))
-        t.ok(b"\x1b[38;5" not in data and b"spark lua -- left in zone" in data, "lua on a pty: eight colours only, and q leaves with one line", repr(data[-200:]))
+        t.ok(b"\x1b[38;5" not in data and b"sk lua -- left in zone" in data, "lua on a pty: eight colours only, and q leaves with one line", repr(data[-200:]))
         t.ok(b"....." in data and b"Fixture opening" not in data, "lua on a pty: progress is on screen from the start", repr(data[:900]))
 
         # ---- v1.41: colour and the pulse at the prompt ----------------------
@@ -16288,7 +16301,7 @@ site.cmd_headless([])
              and [x.get("bench") for x in _turns[-3:]] == [1, 1, 1],
              "bench --line: the questions leave no thread; their turns are marked bench", repr(_turns[-3:])[:300])
         table = [ln for ln in out.splitlines() if not ln.startswith("  saved in ")]
-        t.ok(rc == 0 and out.startswith("spark bench --line") and len(re.findall(r"^\s+\d  .* warm$", out, re.M)) == 3
+        t.ok(rc == 0 and out.startswith("sk bench --line") and len(re.findall(r"^\s+\d  .* warm$", out, re.M)) == 3
              and re.search(r"^      median\s+\d+\.\d\d s\s+\d+\.\d\d s\s+40\s+12$", out, re.M)
              and "the line pace: command ready " in out and "3 warm of 3" in out
              and all(len(ln) <= 80 for ln in table),
@@ -16310,7 +16323,7 @@ site.cmd_headless([])
         rc2, out2, _ = spark("bench", "--line", "x")
         t.ok(rc == 2 and rc2 == 2 and "1 to 20" in out and "1 to 20" in out2, "bench --line 0 | x: refused, the range named", repr(out + out2))
         rc, out, err = spark("stats")
-        t.ok(rc == 0 and "  pace        line: command ready " in out and "2 warm of 2 (spark bench --line, " in out,
+        t.ok(rc == 0 and "  pace        line: command ready " in out and "2 warm of 2 (sk bench --line, " in out,
              "spark stats: the line pace beside the others", repr(out))
         rc, out, err = spark("stats", "--porcelain")
         t.ok(rc == 0 and "line_warm\t2/2" in out and re.search(r"^line_ready_ms\t\d+$", out, re.M)
@@ -16326,7 +16339,7 @@ site.cmd_headless([])
         p = subprocess.run([sys.executable, SPARK, "line"], input="? files bigger than 1G", capture_output=True, text=True,
                            env=dict(env, SPARK_HINT_ROW="1", **_col), timeout=30, start_new_session=True)
         t.ok(p.returncode == 0 and p.stdout == _plain and p.stderr == "",
-             "spark line with SPARK_HINT_ROW=1 and no terminal: the same two lines, nothing drawn", repr(p.stdout + p.stderr))
+             "sk line with SPARK_HINT_ROW=1 and no terminal: the same two lines, nothing drawn", repr(p.stdout + p.stderr))
 
     def part_tree():
         import pty

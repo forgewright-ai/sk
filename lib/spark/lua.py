@@ -1280,15 +1280,15 @@ def finish(g, st, tl):
 
 USAGE = """%s lua -- the forest, a bow, eight stars, a moon
 
-  spark lua                 d / Right runs, a / Left runs back, s / Down stops,
+  sk lua                    d / Right runs, a / Left runs back, s / Down stops,
                             w / Up jumps, Space fires an arrow, v calls the
                             king vulture down on the bats, m mutes, p pauses,
                             q leaves (SPARK_LUA_MUTE=1 starts muted)
-  spark lua --night N       play night N (1-6): faster, more points; the next
+  sk lua --night N          play night N (1-6): faster, more points; the next
                             night opens with each win
-  spark lua --scores        the top five runs
-  spark lua --moon [DATE]   tonight's moon, or a date's (YYYY-MM-DD)
-  spark lua --reset         forget the best run and the scores
+  sk lua --scores           the top five runs
+  sk lua --moon [DATE]      tonight's moon, or a date's (YYYY-MM-DD)
+  sk lua --reset            forget the best run and the scores
 """ % MARK
 
 

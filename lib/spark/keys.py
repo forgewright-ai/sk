@@ -11,34 +11,34 @@
 import os
 import re
 
-from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, say
+from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, hinted, say
 
 KEYS_ENV = os.path.join(CONFIG_DIR, "keys.env")
-SIGN = "%s keys -- the keys spark adds to your shell" % MARK
-USAGE = SIGN + """
+SIGN = "%s keys -- the keys sk adds to your shell" % MARK
+USAGE = SIGN + hinted("""
 
-  spark keys              each key, what it does and what it replaced
-  spark keys NAME KEY     move a key: spark keys ask Esc a (Alt-a, Ctrl-g)
-  spark keys NAME none    leave that key to your shell
-  spark keys reset        the keys as spark ships them
-  spark keys off          bind none of spark's keys; ? words and the row stay
-  spark keys on           bind them again
+  sk keys                 each key, what it does and what it replaced
+  sk keys NAME KEY        move a key: sk keys ask Esc a (Alt-a, Ctrl-g)
+  sk keys NAME none       leave that key to your shell
+  sk keys reset           the keys as sk ships them
+  sk keys off             bind none of sk's keys; ? words and the row stay
+  sk keys on              bind them again
 
   the names: ask recall height listen stop
   Enter, Ctrl-U, Ctrl-L and paste stay as they are
   SPARK_OFF=1 in the environment starts one shell without the prompt line
-"""
+""")
 
 # The keys that move: (name, the key spark ships, what it does). The two
 # widgets carry the same names (KEYS_<NAME> in keys.env) and defaults.
 NAMES = (("ask", "Esc s", "ask about the line you are on"),
          ("recall", "Esc r", "find a past command by what it did"),
-         ("height", "Esc k", "move the row spark writes in"),
+         ("height", "Esc k", "move the row sk writes in"),
          ("listen", "Esc v", "listen, with the voice on"),
          ("stop", "Esc x", "stop the speaking, with the voice on"))
 # The keys spark wraps: each keeps the function it had, so none moves.
-WRAPPED = (("Enter", "a ? line asks spark; any other runs as before"),
-           ("Ctrl-U", "empties the line as before, and spark's row"),
+WRAPPED = (("Enter", "a ? line asks sk; any other runs as before"),
+           ("Ctrl-U", "empties the line as before, and sk's row"),
            ("Ctrl-L", "clears the screen as before (zsh)"),
            ("paste", "lands as before; 2 lines or more are named"))
 # Ctrl- letters a key may take. The rest belong to the terminal (c d q s
@@ -218,7 +218,7 @@ def no_line():
     if not path:
         return "%s has no prompt line (bash 4+ or zsh do)" % shell
     if state != "hook":
-        return "%s lacks spark's line -- spark update adds it" % _tilde(path)
+        return hinted("%s lacks sk's line -- sk update adds it") % _tilde(path)
     return ""
 
 
@@ -240,7 +240,7 @@ def _show():
     if esc_wait(shell):
         say(esc_wait(shell))
     if not on:
-        say("off: none of the five is bound -- spark keys on binds them")
+        say(hinted("off: none of the five is bound -- sk keys on binds them"))
     return 0
 
 
@@ -253,13 +253,13 @@ def _move(name, words):
     from . import site
     names = [n for n, _, _ in NAMES]
     if name.lower() in _WRAPPED_WORDS:
-        say("%s keys -- %s stays as it is -- spark keys -h lists the names" % (MARK, _WRAPPED_WORDS[name.lower()]))
+        say(hinted("%s keys -- %s stays as it is -- sk keys -h lists the names") % (MARK, _WRAPPED_WORDS[name.lower()]))
         return 2
     if name not in names:
-        say("%s keys -- no word %s; spark keys -h lists them" % (MARK, name))
+        say(hinted("%s keys -- no word %s; sk keys -h lists them") % (MARK, name))
         return 2
     if not words:
-        say("%s keys -- %s needs a key: spark keys %s Esc a" % (MARK, name, name))
+        say(hinted("%s keys -- %s needs a key: sk keys %s Esc a") % (MARK, name, name))
         return 2
     key, why = spell(words)
     if why:
@@ -278,8 +278,8 @@ def _move(name, words):
     # off, or no line in the rc file: no shell reads the choice yet, so
     # say it is kept and what brings it in
     shell = site.login_shell()
-    later = ("it applies when the keys are on: spark keys on" if not is_on()
-             else "" if not no_line() else "kept for when your rc file has spark's line: spark update")
+    later = (hinted("it applies when the keys are on: sk keys on") if not is_on()
+             else "" if not no_line() else hinted("kept for when your rc file has sk's line: sk update"))
     if key == "none":
         say("* %s has no key now -- %s" % (name, later or "the next shell leaves it alone"))
         return 0
@@ -303,7 +303,7 @@ def _reset():
         say("* nothing changed")
         return 0
     say("* the keys are the defaults again -- %s"
-        % ("the next shell has them" if on else "they apply when the keys are on: spark keys on"))
+        % ("the next shell has them" if on else hinted("they apply when the keys are on: sk keys on")))
     return 0
 
 
@@ -315,7 +315,7 @@ def _off():
         say("* nothing changed")
         return 0
     _write({"KEYS": "off"})
-    say("* the next shell has no spark key -- ? words and the row stay")
+    say("* the next shell has no sk key -- ? words and the row stay")
     return 0
 
 
@@ -329,7 +329,7 @@ def _on():
         # no shell loads the widget: never promise the keys
         say("! the keys are on, but %s" % why)
     else:
-        say("* the next shell has the keys -- spark keys lists them")
+        say(hinted("* the next shell has the keys -- sk keys lists them"))
     return 0
 
 

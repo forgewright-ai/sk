@@ -28,31 +28,31 @@ import shutil
 import time
 
 from . import (ACCOUNT_FILE, ACCOUNT_KEY_FILE, MARK, THREADS_DIR, USERS_DIR,
-               confirm, say, state_dir, vault)
+               confirm, hinted, say, state_dir, vault)
 
 NAME_RE = re.compile(r"^[a-z][a-z0-9-]{0,31}$")
 # the key file's second line: `verifier <sha256 hex of the token>`
 VERIFIER = "verifier"
 HEX64 = re.compile(r"^[0-9a-f]{64}$")
 
-USAGE = """%s user -- the users of this machine
+USAGE = hinted("""%s user -- the users of this machine
 
-  spark user                  who you are, and the users here
-  spark user list             the users: threads, last seen
-  spark user add NAME         add a user; shows the token once
+  sk user                     who you are, and the users here
+  sk user list                the users: threads, last seen
+  sk user add NAME            add a user; shows the token once
                               (--no-qr still accepted; --show-token when piped)
-  spark user invite NAME      invite a phone over HTTPS
-  spark user remove NAME      delete a user and all they kept (asks;
+  sk user invite NAME         invite a phone over HTTPS
+  sk user remove NAME         delete a user and all they kept (asks;
                               SPARK_YES=1 for a script)
-  spark user login [NAME]     log in with a token
+  sk user login [NAME]        log in with a token
        NAME --peer            bind an existing login to the selected peer
-  spark user logout           log out (your data stays)
-  spark user token --new      a new token; other logins end
-  spark user claim            move older chats into your account
+  sk user logout              log out (your data stays)
+  sk user token --new         a new token; other logins end
+  sk user claim               move older chats into your account
 
   A name is a-z, 0-9 and -, starting with a letter, at most 32 characters.
   Keep your personal login. The owner cannot reset access to old chats.
-""" % MARK
+""") % MARK
 
 
 def legacy_threads():
@@ -339,10 +339,10 @@ def _show():
     if me:
         say("account  this machine is %s" % me)
     else:
-        say("account  no login -- spark user login NAME")
+        say(hinted("account  no login -- sk user login NAME"))
     names = list_users()
     if not names:
-        say("users    none yet -- spark user add NAME")
+        say(hinted("users    none yet -- sk user add NAME"))
         return 0
     say("users    %d" % len(names))
     dk = account_key(identity) if me else None
@@ -379,14 +379,14 @@ def cmd_add(args):
     show = "--show-token" in args
     names = [a for a in args if not a.startswith("-")]
     if len(names) != 1:
-        say("spark user -- say one name: spark user add NAME")
+        say(hinted("sk user -- say one name: sk user add NAME"))
         return 2
     name = names[0]
     if not valid_name(name):
-        say("spark user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters")
+        say(hinted("sk user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters"))
         return 2
     if exists(name):
-        say("spark user -- %s already exists" % name)
+        say(hinted("sk user -- %s already exists") % name)
         return 2
     token = add(name)
     say("ok     user         %s" % name)
@@ -410,7 +410,7 @@ def cmd_add(args):
     if n and account()[0] == name:
         # minting is minting: the older plaintext chats move only on the
         # explicit verb, never on a question asked in the middle of it
-        say("* %d older plaintext thread%s here -- spark user claim moves them" % (n, "" if n == 1 else "s"))
+        say(hinted("* %d older plaintext thread%s here -- sk user claim moves them") % (n, "" if n == 1 else "s"))
     return 0
 
 
@@ -461,7 +461,7 @@ def _claim_files(name, dk):
 def cmd_claim():
     name, token = account()
     if not name:
-        say("spark user -- no login here; spark user login NAME first")
+        say(hinted("sk user -- no login here; sk user login NAME first"))
         return 2
     if not exists(name):
         # a logged-in client with no store yet: the login's token seals a
@@ -476,7 +476,7 @@ def cmd_claim():
         try:
             dk = unlock(name, token)
         except vault.SealError:
-            say("! the stored token no longer opens %s's data -- spark user login again" % name)
+            say(hinted("! the stored token no longer opens %s's data -- sk user login again") % name)
             return 1
     from . import forge
     moved = forge.claim_legacy(name, dk)
@@ -494,14 +494,14 @@ def cmd_claim():
 
 def cmd_remove(args):
     if len(args) != 1:
-        say("spark user -- say one name: spark user remove NAME")
+        say(hinted("sk user -- say one name: sk user remove NAME"))
         return 2
     name = args[0]
     if not valid_name(name):
-        say("spark user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters")
+        say(hinted("sk user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters"))
         return 2
     if not exists(name):
-        say("spark user -- no user named %s" % name)
+        say(hinted("sk user -- no user named %s") % name)
         return 2
     if not confirm("remove user %s and every sealed thread -- unrecoverable" % name):
         say("* nothing changed")
@@ -537,7 +537,7 @@ def _accepted(peer, name, token):
     """Identify the Forge before offering a typed token to its account route."""
     from . import wire
     if not wire.private_forge_transport(peer):
-        say("spark user -- " + wire.FORGE_TLS_HINT)
+        say(hinted("sk user -- ") + wire.FORGE_TLS_HINT)
         return False
     if isinstance(wire.forge_health(peer), dict) and _box_user(peer, token) == name:
         return True
@@ -569,11 +569,11 @@ def cmd_login(args):
     explicit = "--peer" in args
     names = [a for a in args if a != "--peer"]
     if len(names) > 1 or (explicit and (not names or args.count("--peer") != 1)):
-        say("spark user -- spark user login NAME [--peer]")
+        say(hinted("sk user -- sk user login NAME [--peer]"))
         return 2
     name = names[0] if names else ""
     if name and not valid_name(name):
-        say("spark user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters")
+        say(hinted("sk user -- a name is a-z, 0-9 and -, starting with a letter, at most 32 characters"))
         return 2
     from . import config, wire
     cfg = config.load()
@@ -582,22 +582,22 @@ def cmd_login(args):
     peer = cfg.peer_ai_url.rstrip("/") if cfg.client else ""
     origin_url = wire.origin_url(peer)
     if (cfg.client and (not origin_url or "?" in peer or "#" in peer)) or (explicit and not peer):
-        say("spark user -- set a valid peer with spark client URL first")
+        say(hinted("sk user -- set a valid peer with sk client URL first"))
         return 2
     local = list_users()
     if peer:
         if not wire.private_forge_transport(peer) and (explicit or not local):
-            say("spark user -- " + wire.FORGE_TLS_HINT)
+            say(hinted("sk user -- ") + wire.FORGE_TLS_HINT)
             return 2
         say("peer     %s" % origin_url)
     token = _ask_token()
     if not token:
-        say("spark user -- no token given")
+        say(hinted("sk user -- no token given"))
         return 2
     if not local:
         # With no local store, a named, verified login belongs to this peer.
         if not name:
-            say("spark user -- say who you are: spark user login NAME")
+            say(hinted("sk user -- say who you are: sk user login NAME"))
             return 2
         if peer and not _accepted(peer, name, token):
             return 1
@@ -619,7 +619,7 @@ def cmd_login(args):
         found, origin = name, origin_url
     name = name or found
     if not name or not exists(name):
-        say("! no user here has that token -- this machine is %s's (spark user remove %s frees it)"
+        say(hinted("! no user here has that token -- this machine is %s's (sk user remove %s frees it)")
             % (", ".join(local), local[0]))
         return 1
     try:
@@ -629,7 +629,7 @@ def cmd_login(args):
         return 1
     write_login(name, token, dk, origin=origin or "local")
     if peer and not wire.same_origin(origin, peer):
-        say("* local login only; spark user login %s --peer selects %s" % (name, origin_url))
+        say(hinted("* local login only; sk user login %s --peer selects %s") % (name, origin_url))
     say("ok     account      this machine is %s" % name)
     return 0
 
@@ -644,19 +644,19 @@ def cmd_logout():
 
 def cmd_token(args):
     if args != ["--new"]:
-        say("spark user -- spark user token --new makes a new token")
+        say(hinted("sk user -- sk user token --new makes a new token"))
         return 2
     name, token = account()
     if not name:
-        say("spark user -- no login here; spark user login NAME first")
+        say(hinted("sk user -- no login here; sk user login NAME first"))
         return 2
     if not exists(name):
-        say("spark user -- %s's data is not on this machine; make the new token there" % name)
+        say(hinted("sk user -- %s's data is not on this machine; make the new token there") % name)
         return 2
     try:
         new = rotate(name, token)
     except vault.SealError:
-        say("! the stored token no longer opens %s's data -- spark user login again" % name)
+        say(hinted("! the stored token no longer opens %s's data -- sk user login again") % name)
         return 1
     write_login(name, new, unlock(name, new))
     _audit("user token", name)
@@ -691,5 +691,5 @@ def main(args):
         return cmd_token(rest)
     if sub == "claim":
         return cmd_claim()
-    say("spark user -- no word %s; spark user -h lists them" % sub)
+    say(hinted("sk user -- no word %s; sk user -h lists them") % sub)
     return 2

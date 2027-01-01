@@ -85,7 +85,7 @@ git -C "$T/lost" remote set-url origin "$T/nowhere.git"
 rc=0; out=$("$T/lost/bin/spark" update 2>&1) || rc=$?
 [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q 'could not reach origin (git fetch failed)' \
     && printf '%s\n' "$out" | grep -q '^  fatal: ' \
-    && ok "origin unreachable: refused, git's own line under spark's" || bad "origin unreachable: rc $rc: $out"
+    && ok "origin unreachable: refused, git's own line under sk's" || bad "origin unreachable: rc $rc: $out"
 
 # 2. --dry-run with a new commit on origin: says so, changes nothing
 tip=$(git -C "$T/origin.git" rev-parse "refs/heads/$branch")
@@ -191,7 +191,7 @@ printf '0.0-old\n' > "$T/page-version"
 rm -rf "$HOME/.config/spark/sv/spark-forge" "$T/sv.log"
 out=$(urun) && ok "not moved, a stale page by hand: exits 0" || bad "stale hand page: rc $? $out"
 printf '%s\n' "$out" | grep -q "restart the page with its original command" \
-    && ! printf '%s\n' "$out" | grep -qE "spark serve (on|off)" \
+    && ! printf '%s\n' "$out" | grep -qE "(sk|spark) serve (on|off)" \
     && ! grep -q "spark-forge" "$T/sv.log" 2>/dev/null && kill -0 "$page" 2>/dev/null \
     && ok "not moved, a stale page by hand: said in one line, the hand process left alone" \
     || bad "stale hand page: $out $(tr '\n' ' ' < "$T/sv.log" 2>/dev/null)"

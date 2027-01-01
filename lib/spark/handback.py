@@ -208,13 +208,13 @@ def palette(ctx, tmp):
                             "spark-console.service is disabled and removed",
                             "sudo systemctl disable spark-console.service; sudo rm -f %s" % CONSOLE_UNIT) and held
         if any(PALETTE_ROWS in l for l in _lines(_read(RC_LOCAL) or "")):
-            ctx.row("todo", WHAT, "%s still paints spark's old palette: delete its setvtrgb line" % RC_LOCAL)
+            ctx.row("todo", WHAT, "%s still paints sk's old palette: delete its setvtrgb line" % RC_LOCAL)
     if ctx.dry:
-        ctx.row("would", WHAT, "spark's palette files leave ~/.config/spark (console-colors)")
+        ctx.row("would", WHAT, "sk's palette files leave ~/.config/spark (console-colors)")
     elif held:
         for p in files:
             os.remove(p)
-        ctx.row("ok", WHAT, "spark's palette files left ~/.config/spark (console-colors)")
+        ctx.row("ok", WHAT, "sk's palette files left ~/.config/spark (console-colors)")
     return True
 
 
@@ -270,7 +270,7 @@ def login(ctx, tmp):
         steps.append("chmod +x %s" % q(UNAME_MOTD))
         manual.append("sudo chmod +x %s" % UNAME_MOTD)
     done = ("the login screen is back as it was (%s)" % ", ".join(back) if back else
-            "spark's stale copies of the login screen are gone; yours stays as it is")
+            "sk's stale copies of the login screen are gone; yours stays as it is")
     ctx.root(WHAT, ["sh", "-c", " && ".join(steps)], done, "; ".join(manual))
     return True
 
@@ -310,7 +310,7 @@ def boot(ctx, tmp):
     q = shlex.quote
     steps = []          # (kind, argv, done, manual): spark's traces out
     if os.path.exists(GRUB_DROPIN):
-        steps.append(("grub", ["rm", "-f", GRUB_DROPIN], "spark's GRUB drop-in is removed (%s)" % GRUB_DROPIN,
+        steps.append(("grub", ["rm", "-f", GRUB_DROPIN], "sk's GRUB drop-in is removed (%s)" % GRUB_DROPIN,
                       "sudo rm -f %s" % GRUB_DROPIN))
     presets = [p for p in sorted(glob.glob(os.path.join(MKINITCPIO_D, "*.preset")))
                if any(l.startswith(SPLASH_MARK) for l in _lines(_read(p) or ""))]
@@ -320,14 +320,14 @@ def boot(ctx, tmp):
             text = "".join(l[len(SPLASH_MARK):] if l.startswith(SPLASH_MARK) else l for l in _lines(_read(p)))
             cmd.append(_cp(_stage(ctx, tmp, p, text), p))
         steps.append(("uki", ["sh", "-c", " && ".join(cmd)],
-                      "spark's cmdline.d drop-in is removed and the splash is unmarked",
+                      "sk's cmdline.d drop-in is removed and the splash is unmarked",
                       "sudo rm -f %s; delete '%s' from the preset's options line" % (CMDLINE_DROPIN, SPLASH_MARK.strip())))
     marked = [p for p in (DEFAULT_GRUB, RCCONF, GETTY_CONF)
               if any(l.rstrip("\r\n").endswith(LINE_MARK) for l in _lines(_read(p) or ""))]
     if marked:
         steps.append(("grub" if DEFAULT_GRUB in marked else None,
                       ["sh", "-c", " && ".join(_cp(_stage(ctx, tmp, p, unmarked(_read(p))), p) for p in marked)],
-                      "Void's boot lines are as it ships them (spark's marked lines removed from %s)"
+                      "Void's boot lines are as it ships them (sk's marked lines removed from %s)"
                       % ", ".join(marked),
                       "sudo sed -i '/%s$/d' %s" % (LINE_MARK, " ".join(marked))))
     pending = _pending()

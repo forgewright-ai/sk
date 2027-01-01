@@ -13,7 +13,7 @@ import threading
 import time
 import unicodedata
 
-from . import glyph, paint
+from . import glyph, hinted, paint
 
 SGR_RE = re.compile(r"\x1b\[[0-9;]*m")
 # a list line (living only): up to 3 spaces, then `-`, `*` or a number
@@ -699,7 +699,7 @@ class Estimate(Busy):
             return head + bar + (tail if used + len(tail) <= room else "")
         # past the estimate the sentence matters more than the bar: a row
         # too narrow for both keeps the words
-        tail = "longer than last time (%d s) -- spark check says why" % round(self.expected)
+        tail = hinted("longer than last time (%d s) -- sk check says why") % round(self.expected)
         if used + 1 + len(tail) <= room:
             return head + bar + " " + tail
         if used - self.WIDTH - 2 + len(tail) <= room:

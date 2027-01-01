@@ -77,7 +77,7 @@ newest_tag=$(git -C "$T/origin.git" tag -l 'v[0-9]*' --sort=-v:refname | head -1
 #    against that file -- yet without the seam get checks the release key
 #    it embeds, so the fresh clone is refused and removed
 rc=0; out=$(unset SPARK_SIGNERS; SPARK_HOME="$T/embedded" sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q 'spark get: no tag signed by a known key: refused -- nothing installed' \
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -q 'sk get: no tag signed by a known key: refused -- nothing installed' \
     && ok "get verifies a fresh clone with its own embedded key, not the clone's file" || bad "embedded key: rc $rc: $out"
 printf '%s\n' "$out" | grep -qx '!      clone        skipped v1.0 (not signed by a known key)' \
     && ok "the embedded key: the refused tag is named with why" || bad "embedded key skip line: $out"
@@ -145,7 +145,7 @@ git -C "$T/historical" add LICENSE
 git -C "$T/historical" commit -qm "earlier terms"
 git -C "$T/historical" -c gpg.format=ssh -c user.signingkey="$T/key" tag -s -m v1.1 v1.1
 out=$(SPARK_URL="file://$T/historical" SPARK_HOME="$T/old" sh "$REPO/get" --clone-only 2>&1) || bad "historical clone"
-printf '%s\n' "$out" | grep -q 'spark code is MIT ' && ! printf '%s\n' "$out" | grep -q 'spark code is AGPL' \
+printf '%s\n' "$out" | grep -q 'sk code is MIT ' && ! printf '%s\n' "$out" | grep -q 'sk code is AGPL' \
     && ok "the program notice follows the historical checkout" || bad "historical terms: $out"
 
 # 0b. A usable default branch but no release tag. Neither the default
@@ -247,13 +247,13 @@ set -- "$T"/.spark-get.*
 
 # 1. --clone-only, no ref: a full clone at ~/.spark, detached at the newest tag
 out=$(sh "$REPO/get" --clone-only 2>&1) || bad "get --clone-only failed: $out"; note "$out"
-printf '%s\n' "$out" | head -1 | grep -q '^spark get -- installs spark in ~/.spark (no sudo)$' \
+printf '%s\n' "$out" | head -1 | grep -q '^sk get -- installs sk in ~/.spark (no sudo)$' \
     && ok "the first line says what it does" || bad "first line: $(printf '%s\n' "$out" | head -1)"
 # The installer notice precedes the clone. The program terms follow it.
 [ "$(printf '%s\n' "$out" | sed -n '2,3p')" = "* installer is AGPL-3.0-only with no warranty
 * a model can be wrong -- read a command before you run it" ] \
     && [ "$(printf '%s\n' "$out" | grep -n '^ok     clone' | head -1 | cut -d: -f1)" -gt 3 ] \
-    && printf '%s\n' "$out" | grep -qx '\* spark code is AGPL-3\.0-only with no warranty -- see LICENSE' \
+    && printf '%s\n' "$out" | grep -qx '\* sk code is AGPL-3\.0-only with no warranty -- see LICENSE' \
     && ok "the notice comes next, before the clone" || bad "notice: $(printf '%s\n' "$out" | sed -n '2,6p')"
 [ -x "$HOME/.spark/bin/spark" ] && ok "cloned to ~/.spark, bin/spark present" || bad "no bin/spark in the clone"
 # a full clone: get passes no --depth; a CI checkout is itself shallow, so the
@@ -282,7 +282,7 @@ otree=$(git -C "$T/origin.git" rev-parse "$tip^{tree}")
 newc=$(git -C "$T/origin.git" commit-tree "$otree" -p "$tip" -m "get_test: one more commit on main")
 git -C "$T/origin.git" update-ref refs/heads/main "$newc"
 out=$(SPARK_HOME="$T/main-clone" sh "$REPO/get" --clone-only 2>&1) && ok "second run exits 0" || bad "second run: $out"; note "$out"
-printf '%s\n' "$out" | grep -q 'is spark already: pulled' && ok "second run pulls" || bad "second run did not pull: $out"
+printf '%s\n' "$out" | grep -q 'is sk already: pulled' && ok "second run pulls" || bad "second run did not pull: $out"
 printf '%s\n' "$out" | grep -qF 'the existing branch checkout is not release-verified' \
     && ok "existing branch stays explicitly unverified" || bad "existing branch: no developer notice"
 [ "$(git -C "$T/main-clone" rev-parse HEAD)" = "$newc" ] && ok "second run landed on the new commit" || bad "second run: HEAD is $(git -C "$T/main-clone" rev-parse HEAD)"
@@ -307,7 +307,7 @@ if [ -n "$newest_tag" ]; then
     rc=0; out=$(sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
     [ "$rc" -eq 0 ] && ok "unsigned tag: the re-run skips it, exit 0 (no freeze)" || bad "unsigned tag re-run: rc $rc: $out"
     printf '%s\n' "$out" | grep -qx "!      clone        skipped $unsigned (not signed by a known key)" && ok "unsigned tag: one line names it and why" || bad "unsigned tag: $out"
-    printf '%s\n' "$out" | grep -q "is spark already: at $newer_tag" && [ "$(git -C "$HOME/.spark" describe --tags --exact-match 2>/dev/null)" = "$newer_tag" ] \
+    printf '%s\n' "$out" | grep -q "is sk already: at $newer_tag" && [ "$(git -C "$HOME/.spark" describe --tags --exact-match 2>/dev/null)" = "$newer_tag" ] \
         && ok "unsigned tag: still at $newer_tag" || bad "unsigned tag: $out"
     rc=0; out=$(SPARK_HOME="$T/fresh-unsigned" sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
     [ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -qx "!      clone        skipped $unsigned (not signed by a known key)" \
@@ -355,7 +355,7 @@ mkdir -p "$T/other"; echo keep > "$T/other/file"
 if out=$(SPARK_HOME="$T/other" sh "$REPO/get" --clone-only 2>&1); then bad "a foreign directory was not refused"; else ok "a foreign directory is refused"; fi
 note "$out"
 printf '%s\n' "$out" | grep -qx '\* a model can be wrong -- read a command before you run it' && ok "the notice shows before a refusal too" || bad "no notice before the refusal: $out"
-printf '%s\n' "$out" | grep -q 'exists and is not spark -- move it or set SPARK_HOME' && ok "the refusal names the remedy" || bad "refusal text: $out"
+printf '%s\n' "$out" | grep -q 'exists and is not sk -- move it or set SPARK_HOME' && ok "the refusal names the remedy" || bad "refusal text: $out"
 [ "$(cat "$T/other/file")" = keep ] && [ ! -e "$T/other/.git" ] && ok "the directory is untouched" || bad "the directory was touched"
 
 # 6. the pipe form: the script on stdin, arguments after -s --
@@ -365,7 +365,7 @@ out=$(SPARK_HOME="$T/piped" sh -s -- --clone-only < "$REPO/get" 2>&1) && ok "pip
 rc=0; out=$(cd "$T" && SPARK_HOME="new parent/relative/" sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
 [ "$rc" -eq 0 ] && [ -x "$T/new parent/relative/bin/spark" ] || bad "relative clone: rc $rc: $out"
 rc=0; out=$(cd "$T" && SPARK_HOME="new parent/relative/" sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q 'is spark already: at ' \
+[ "$rc" -eq 0 ] && printf '%s\n' "$out" | grep -q 'is sk already: at ' \
     && ok "a relative destination under a new parent works on install and retry" || bad "relative retry: rc $rc: $out"
 
 # 7. no git on PATH: a PATH of only the other tools get needs
@@ -395,7 +395,7 @@ tools() {   # tools DIR -- what get runs after the probe, and a uname that says 
 tools "$T/nopm"
 rc=0; out=$(PATH="$T/nopm" SPARK_HOME="$T/nopm-home" /bin/sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
 [ "$rc" -eq 1 ] && ok "no apt-get, pacman, xbps-install, dnf or zypper: refused, exit 1" || bad "no package manager: rc $rc: $out"
-printf '%s\n' "$out" | grep -qF 'spark get: no apt-get, pacman, xbps-install, dnf or zypper -- a Debian-family, Arch, Void, Fedora or openSUSE Linux in this version' \
+printf '%s\n' "$out" | grep -qF 'sk get: no apt-get, pacman, xbps-install, dnf or zypper -- a Debian-family, Arch, Void, Fedora or openSUSE Linux in this version' \
     && ok "the refusal names the five managers and the five families" || bad "no package manager: $out"
 [ ! -e "$T/nopm-home" ] && ok "no package manager: nothing cloned" || bad "no package manager: a clone appeared"
 tools "$T/xbps"; printf '#!/bin/sh\nexit 0\n' > "$T/xbps/xbps-install"; chmod +x "$T/xbps/xbps-install"
@@ -404,7 +404,7 @@ out=$(PATH="$T/xbps" SPARK_LD_MUSL="$T/no-ld-musl-*.so.1" SPARK_HOME="$T/xbps-ho
 [ -x "$T/xbps-home/bin/spark" ] && ok "xbps-install alone: the clone landed" || bad "xbps-install alone: no clone"
 : > "$T/ld-musl-x86_64.so.1"
 rc=0; out=$(PATH="$T/xbps" SPARK_LD_MUSL="$T/ld-musl-x86_64.so.1" SPARK_HOME="$T/musl-home" /bin/sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "spark get: musl libc: the pinned engine is a glibc build -- Void's glibc flavour runs spark" \
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "sk get: musl libc: the pinned engine is a glibc build -- Void's glibc flavour runs sk" \
     && ok "a musl loader: refused in one line, exit 1" || bad "musl: rc $rc: $out"
 [ ! -e "$T/musl-home" ] && ok "a musl loader: nothing cloned" || bad "musl: a clone appeared"
 # dnf alone (Fedora), zypper alone (openSUSE): the probe passes and the
@@ -416,17 +416,17 @@ for pm in dnf zypper; do
     [ -x "$T/$pm-home/bin/spark" ] && ok "$pm alone: the clone landed" || bad "$pm alone: no clone"
     rm -f "$T/$pm/git"
     rc=0; out=$(PATH="$T/$pm" SPARK_LD_MUSL="$T/no-ld-musl-*.so.1" SPARK_OSTREE_BOOTED="$T/no-ostree-booted" SPARK_HOME="$T/$pm-nogit" /bin/sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-    [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "spark get: missing: git -- sudo $pm install -y git openssh-clients python3 curl, then run this again" \
+    [ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF "sk get: missing: git -- sudo $pm install -y git openssh-clients python3 curl, then run this again" \
         && ok "$pm, no git: the fix line is $pm's own" || bad "$pm fix line: rc $rc: $out"
 done
 : > "$T/ostree-booted"
 rc=0; out=$(PATH="$T/dnf" SPARK_LD_MUSL="$T/no-ld-musl-*.so.1" SPARK_OSTREE_BOOTED="$T/ostree-booted" SPARK_HOME="$T/ostree-home" /bin/sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF 'spark get: an atomic system (rpm-ostree): no package manager to install with -- Fedora Workstation or Server runs spark' \
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF 'sk get: an atomic system (rpm-ostree): no package manager to install with -- Fedora Workstation or Server runs sk' \
     && ok "rpm-ostree's boot mark: refused in one line, exit 1" || bad "ostree: rc $rc: $out"
 [ ! -e "$T/ostree-home" ] && ok "rpm-ostree's boot mark: nothing cloned" || bad "ostree: a clone appeared"
 printf '#!/bin/sh\nexit 0\n' > "$T/zypper/transactional-update"; chmod +x "$T/zypper/transactional-update"
 rc=0; out=$(PATH="$T/zypper" SPARK_LD_MUSL="$T/no-ld-musl-*.so.1" SPARK_OSTREE_BOOTED="$T/no-ostree-booted" SPARK_HOME="$T/microos-home" /bin/sh "$REPO/get" --clone-only 2>&1) || rc=$?; note "$out"
-[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF 'spark get: an atomic system (transactional-update): no package manager to install with -- openSUSE Tumbleweed runs spark' \
+[ "$rc" -eq 1 ] && printf '%s\n' "$out" | grep -qF 'sk get: an atomic system (transactional-update): no package manager to install with -- openSUSE Tumbleweed runs sk' \
     && ok "transactional-update on PATH: refused in one line, exit 1" || bad "transactional-update: rc $rc: $out"
 [ ! -e "$T/microos-home" ] && ok "transactional-update on PATH: nothing cloned" || bad "transactional-update: a clone appeared"
 

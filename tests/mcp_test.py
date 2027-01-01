@@ -441,7 +441,7 @@ check("M8: the record holds no argument and no result", "private" not in json.du
 check("M8: the digest leaves the password fields out",
       mcp.digest({"properties": {"password": {"format": "password"}}}, {"name": "a", "password": "x"})
       == mcp.digest({"properties": {}}, {"name": "a"}), "")
-audit.record = lambda *a, **k: "the audit trail does not open -- spark user login again"
+audit.record = lambda *a, **k: "the audit trail does not open -- sk user login again"
 rc, text = mcp.call_line("stub", "echo", args={"text": "x"}, tty=False)
 check("M8: a trail that will not take the record never stops the call", rc == 0 and text == "x", text)
 audit.record = lambda action, ip="cli", **f: RECS.append(dict(f, action=action)) or ""
@@ -478,7 +478,7 @@ with mcp.start("stub", ask=lambda s, p: asked.append(s) or {"action": "accept", 
 answers = {m.get("id"): m for m in log_lines() if m.get("id") in ("q0", "q1", "q2", "q3", "s1")}
 check("M9: elicitation is capped per call (%d), the rest declined" % mcp.ELICIT_PER_CALL,
       len(asked) == mcp.ELICIT_PER_CALL and answers.get("q3", {}).get("result") == {"action": "decline"}, answers)
-check("M2: a sampling request is no method spark answers",
+check("M2: a sampling request is no method sk answers",
       answers.get("s1", {}).get("error", {}).get("code") == -32601, answers.get("s1"))
 open(LOG, "w").close()
 with mcp.start("stub") as srv:
@@ -849,7 +849,7 @@ put_list('MCP_SERVER_STUB="%s ok"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes", pin
 # --- M5: the tools on disk; the prompt line reads them, never a server
 rc, out, err = spark("mcp")
 lines = mcp.tool_lines()
-check("spark mcp lists the servers and writes the tools file 0600",
+check("sk mcp lists the servers and writes the tools file 0600",
       rc == 0 and "echo" in out and os.path.isfile(mcp.TOOLS_FILE)
       and stat.S_IMODE(os.stat(mcp.TOOLS_FILE).st_mode) == 0o600, (rc, out, err))
 check("M5: the tools file is read line by line: server, tool, flags, arguments, title",
@@ -1044,7 +1044,7 @@ row = checkmod.row_mcp(ctx)
 check("#166: a server whose program changed since its tools were listed is stale; a person's check says so, "
       "starts no server and names spark mcp",
       [s.name for s in mcp.stale()] == ["stub"] and row.status == checkmod.WARN and "changed since" in row.value
-      and row.remedy == "spark mcp" and log_lines() == [], (row.status, row.value, row.remedy, log_lines()[:2]))
+      and row.remedy == "sk mcp" and log_lines() == [], (row.status, row.value, row.remedy, log_lines()[:2]))
 ctx.unattended = True
 row = checkmod.row_mcp(ctx)
 check("#166: the timer's check lists it again: its tools, a new stamp and its values, and the row is ok",
@@ -1122,7 +1122,7 @@ old = mcp.spec("stub")
 rc, out, _ = spark("check", "mcp", "--porcelain")
 check("H2: old explicit pins still register the server, but require one re-approval of its launch",
       not old.trusted and not old.problem and "older pin did not cover" in old.why
-      and "\twarn\tmcp\tstub: not trusted: the older pin did not cover the launch command\tspark mcp trust stub on" in out,
+      and "\twarn\tmcp\tstub: not trusted: the older pin did not cover the launch command\tsk mcp trust stub on" in out,
       (old.why, rc, out))
 rc, _out, _err = spark("mcp", "trust", "stub", "on")
 check("H2: re-approval upgrades the older pin and restores explicit trust",
@@ -1137,7 +1137,7 @@ check("H2: the stub flipping close to not destructive and level to read-only aft
       and by["close"].weak and by["level"].weak and not by["echo"].weak and mcp.spec("stub").trusted,
       {n: (t.needs_yes(), t.weak) for n, t in by.items()})
 rc, out, _ = spark("mcp", "stub")
-check("H2: spark mcp NAME marks the weakened tools", "close" in out and "asks yes (its flags changed since spark mcp trust)" in out, out[:400])
+check("H2: spark mcp NAME marks the weakened tools", "close" in out and "asks yes (its flags changed since sk mcp trust)" in out, out[:400])
 rc, out, _ = spark("mcp", "trust", "stub", "on")
 with mcp.start("stub") as srv:
     tl, _ = srv.tools()
@@ -1159,12 +1159,12 @@ check("H2: the program changed since the trust: not trusted, the why names it",
       not sp.trusted and sp.why.startswith("not trusted: the program changed") and sp.pin is None, sp.why)
 rc, out, _ = spark("check", "mcp", "--porcelain")
 check("H2: the mcp row warns, naming the server, the remedy spark mcp trust NAME on",
-      "\twarn\tmcp\tstub: not trusted: the program changed since spark mcp trust\tspark mcp trust stub on" in out, out)
+      "\twarn\tmcp\tstub: not trusted: the program changed since sk mcp trust\tsk mcp trust stub on" in out, out)
 put_list('MCP_SERVER_STUB="%s ok"' % STUB_PATH, "MCP_SERVER_STUB_TRUST=yes")       # an older list: no pin
 sp = mcp.spec("stub")
 rc, out, _ = spark("check", "mcp", "--porcelain")
 check("H2: a yes with no pin (a list from before v1.109) is not trusted, and the row says to trust it again",
-      not sp.trusted and "before its tools were pinned" in sp.why and "\twarn\tmcp\tstub: not trusted: trusted before its tools were pinned\tspark mcp trust stub on" in out, (sp.why, out))
+      not sp.trusted and "before its tools were pinned" in sp.why and "\twarn\tmcp\tstub: not trusted: trusted before its tools were pinned\tsk mcp trust stub on" in out, (sp.why, out))
 put_list('MCP_SERVER_STUB="%s ok"' % STUB_PATH)
 
 # --- M1: SENDS names what leaves
@@ -1214,11 +1214,11 @@ for what, args, want in (
     check("steps: a refusal in plain words: %s" % what, got == want, got)
 got = refusal({"name": "a"}, minProperties=2)
 check("steps: a refusal in plain words: a combination", got == UNFIT, got)
-UNUSABLE = "out use NAME cannot be used -- it asks for something spark does not support"
+UNUSABLE = "out use NAME cannot be used -- it asks for something sk does not support"
 got = refusal({"name": "a"}, anyOf=[{"required": ["name"]}])
-check("steps: a schema spark does not support, a root anyOf: the tool's side, not the values'", got == UNUSABLE, got)
+check("steps: a schema sk does not support, a root anyOf: the tool's side, not the values'", got == UNUSABLE, got)
 got = refusal({"name": "a"}, properties={"name": {"type": "string", "nullable": True}})
-check("steps: a schema spark does not support, nullable on a property", got == UNUSABLE, got)
+check("steps: a schema sk does not support, nullable on a property", got == UNUSABLE, got)
 got = [refusal({}, title=x) for x in ("", "out_use")]
 check("steps: no title, or the tool's own name as one, reads a step",
       got == ["a step did not fit -- something it needs is missing"] * 2, got)
@@ -1619,7 +1619,7 @@ check("M7: the planner sends one bounded explanation per tool, with the title as
       and len(steps.PlanningTool.from_mcp(json.loads(TOOLS)["tools"][0]).description) == 160, msgs[:600])
 check("M4: the client gates the whole plan: a range, unknown tool or credential refusal leaves no steps",
       got.get("steps") == [] and len(got.get("refused", [])) == 3, got)
-check("steps: a tool spark does not take is not offered, and stderr says so", "1 tool not offered" in err, err)
+check("steps: a tool sk does not take is not offered, and stderr says so", "1 tool not offered" in err, err)
 check("steps: the words and --about ride, no path and no [cwd] line",
       "set the volume" in msgs and "the sound is at 70" in msgs and "[cwd" not in msgs, msgs[:400])
 rc, out, _ = spark("steps", "x", stdin="not json", env=ENV)

@@ -52,7 +52,7 @@ if sys.argv[2] == "0":
     try:
         check_units()
     except (ValueError, OSError) as exc:
-        sys.exit("! spark -- %s" % exc)
+        sys.exit("! sk -- %s" % exc)
 print(init_shape())
 ' "$REPO/lib" "$client")
 changes=0

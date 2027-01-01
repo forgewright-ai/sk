@@ -12,7 +12,7 @@ import platform
 import re
 import shutil
 
-from . import os_pretty, own_name, package_manager
+from . import hinted, os_pretty, own_name, package_manager
 
 PREFERRED = ("fd", "fdfind", "rg", "eza", "bat", "batcat", "dust", "ncdu", "zoxide", "fzf",
              "jq", "btop", "micro", "tmux", "git")
@@ -31,7 +31,7 @@ SENDS = (
     ("line", "the programs and apps installed here that match the question, with their "
              "matching manual or help lines, 600 characters at most -- on a client, from the "
              "client's own index, sent to the other machine"),
-    ("line", "after a command spark found wrong, the lines of that command's manual about it, "
+    ("line", "after a command sk found wrong, the lines of that command's manual about it, "
              "600 characters at most, sent with the question and the first request's lines again"),
     # v1.113 (#166): the line's machine picture, read from this machine
     # with nothing run -- names, never a file's text or a state
@@ -41,16 +41,16 @@ SENDS = (
              "kind"),
     # v1.113 (#166): every tool `spark mcp` last listed rides the line --
     # never a schema, a credential, a state or the rest of a description
-    ("line", "the MCP tools spark mcp last listed, every one with its required arguments, and from a "
-             "trusted server the first words of its description and the values its arguments take, as "
-             "its rows name them"),
+    ("line", hinted("the MCP tools sk mcp last listed, every one with its required arguments, and from a "
+                   "trusted server the first words of its description and the values its arguments take, as "
+                   "its rows name them")),
     # v1.113.1 (#167): read with nothing started, a secret's shape held back
-    ("line", "what a program of this machine writes in spark's machine folder (the desktop's screens, "
+    ("line", "what a program of this machine writes in sk's machine folder (the desktop's screens, "
              "keys and commands; what is in use now), 4.5 kB and 1.5 kB at most"),
     # v1.90, contract 16: what `spark mcp` last listed rides the other
     # shell modes' prefix as spark mcp call lines
-    ("do", "the names, required arguments and titles of the MCP tools spark mcp last listed, "
-           "1.5 kB at most"),
+    ("do", hinted("the names, required arguments and titles of the MCP tools sk mcp last listed, "
+                 "1.5 kB at most")),
     ("chat", "the conversation: soul, remembered facts, earlier turns -- with a /read's turn, the part "
              "of the file that answered, a span that looks like a secret held back"),
     ("do", "each step's output, last 4 kB -- a span that looks like a secret is held back"),
@@ -76,8 +76,8 @@ SENDS = (
     ("recall", "the last 400 lines of this shell's history"),
     ("paste", "a multi-line paste at the prompt, 8 kB at most -- and nothing at all when it "
               "looks like a secret (a private key, a token, a credential line)"),
-    ("awaken", "at spark awaken only: the temperament and its brief, once, without the soul or facts -- "
-               "then one hello turn with the soul and remembered facts, as chat sends them"),
+    ("awaken", hinted("at sk awaken only: the temperament and its brief, once, without the soul or facts -- "
+                     "then one hello turn with the soul and remembered facts, as chat sends them")),
 )
 
 # "as the command": the line's start, or after ; & | ( -- a path before
@@ -320,7 +320,7 @@ DELETES = (
 )
 _DELETES = [(what, re.compile(p)) for what, p in DELETES]
 _SHELLS = frozenset(("sh", "bash", "zsh", "dash", "ksh"))
-DELETES_DEEP = "code nested past what spark reads"    # a shell's code inside a shell's, past MAX_REREAD
+DELETES_DEEP = "code nested past what sk reads"    # a shell's code inside a shell's, past MAX_REREAD
 
 
 def _bare(word):

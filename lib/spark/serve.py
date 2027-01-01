@@ -10,30 +10,30 @@ import subprocess
 import sys
 import time
 
-from . import (IS_MAC, MARK, REPO, SPARK_ENV, bind_check, config, forge_url, lan_ip, own_hostnames, say)
+from . import (IS_MAC, MARK, REPO, SPARK_ENV, bind_check, config, forge_url, lan_ip, hinted, own_hostnames, say)
 from . import engine, wire
 
-USAGE = """%s serve -- serve the model and the page locally by default
+USAGE = hinted("""%s serve -- serve the model and the page locally by default
 
-  spark serve                 what answers, the models, the page
-  spark serve on              start the engine and the page, keep them up
-  spark serve off             stop both, keep them down
-  spark serve off --force     also stop an engine spark did not start
-  spark serve boot [on|off]   up from boot, nobody logged in, never asleep
-  spark serve boot --confirm    review the request from page settings here
-  spark serve share [on|off]  one model for every user here (Linux)
-  spark serve https           the page's certificate, who must trust it
-  spark serve https CERT KEY  serve the page over https with your pair
+  sk serve                    what answers, the models, the page
+  sk serve on                 start the engine and the page, keep them up
+  sk serve off                stop both, keep them down
+  sk serve off --force        also stop an engine sk did not start
+  sk serve boot [on|off]      up from boot, nobody logged in, never asleep
+  sk serve boot --confirm       review the request from page settings here
+  sk serve share [on|off]     one model for every user here (Linux)
+  sk serve https              the page's certificate, who must trust it
+  sk serve https CERT KEY     serve the page over https with your pair
                               (--name HOST: the name in its links)
-  spark serve https own       a certificate of this machine's own, for home
-  spark serve https --wifi   approve Wi-Fi locally (add, pause or status)
-  spark serve https off       plain http on this machine only
-  spark serve --login         the page's address and the admin login
+  sk serve https own          a certificate of this machine's own, for home
+  sk serve https --wifi      approve Wi-Fi locally (add, pause or status)
+  sk serve https off          plain http on this machine only
+  sk serve --login            the page's address and the admin login
                               (--no-qr; --show-token when piped)
-  spark serve --login --new   a new admin token; old logins end
-  spark serve --audit [N]     the last N admin actions (50; --porcelain)
-  spark serve --foreground    be the engine (what its unit runs; --host ADDR)
-""" % MARK
+  sk serve --login --new      a new admin token; old logins end
+  sk serve --audit [N]        the last N admin actions (50; --porcelain)
+  sk serve --foreground       be the engine (what its unit runs; --host ADDR)
+""") % MARK
 # the bootstrap rows `spark serve on|off` shows: the two units, per init
 UNIT_ROWS = ["spark-serve", "spark-forge", r"spark\.(serve|forge)", "daemons", "supervisor", "runit", "systemd", "launchd"]
 
@@ -276,7 +276,7 @@ def _serve(args, by_hand, wait_unit, start_disabled):
     others = engine.server_pids(cfg.port)
     mine = engine.pidfile_pid()
     if others and mine not in others:
-        return _die("port %d: an engine spark did not start (pid %s) -- spark serve off --force"
+        return _die(hinted("port %d: an engine sk did not start (pid %s) -- sk serve off --force")
                     % (cfg.port, ",".join(str(p) for p in others)))
     unit = "" if fg or by_hand else engine.service_state(cfg)
 
@@ -377,7 +377,7 @@ def cmd_stop(args):
             mine, pids = 0, engine.server_pids(cfg.port)
     if st == "loaded":
         if IS_MAC and engine.service_domain(cfg) == "system":
-            return _die("it runs from boot -- sudo launchctl bootout %s, or spark serve boot off"
+            return _die(hinted("it runs from boot -- sudo launchctl bootout %s, or sk serve boot off")
                         % engine.service_target(cfg))
         # spark's own engine alone is waited for and, at 20 s, killed: a
         # llama-server spark did not start on this port is never signalled
@@ -396,13 +396,13 @@ def cmd_stop(args):
             engine.terminate(left, force=True)
             left = engine.wait_gone(left, 5)
         if left:
-            return _die("pid %d did not stop -- spark serve off --force" % mine)
+            return _die(hinted("pid %d did not stop -- sk serve off --force") % mine)
         engine.forget()
         say("%s serve -- stopped pid %d" % (MARK, mine))
         return 0
     if pids:
         if not force:
-            return _die("the engine on port %d (pid %s) was not started by spark -- spark serve off --force"
+            return _die(hinted("the engine on port %d (pid %s) was not started by sk -- sk serve off --force")
                         % (cfg.port, ",".join(str(p) for p in pids)))
         engine.terminate(pids)
         left = engine.wait_gone(pids, 10)
@@ -466,7 +466,7 @@ def cmd_show():
         if kept == "on" and st not in ("ok", "loading") and not isinstance(fh, dict) and units == ("absent", "absent"):
             # the defaults read "on", but nothing runs and no unit exists:
             # a fresh machine, not one kept up
-            kept = "not set: spark serve on runs the engine and the page"
+            kept = hinted("not set: sk serve on runs the engine and the page")
         say("%s serve -- %s" % (MARK, {"on": "on: the engine and the page, kept up",
                                        "off": "off: the engine and the page, kept down"}.get(kept, kept)))
     for label, value in rows:
@@ -485,7 +485,7 @@ def cmd_show():
     tok = cfg.forge_token_file
     if os.path.exists(tok):
         mode = os.stat(tok).st_mode & 0o777
-        login = "admin token ready (spark serve --login)" if mode == 0o600 else "admin token %04o -- chmod 600 %s" % (mode, _short(tok))
+        login = hinted("admin token ready (sk serve --login)") if mode == 0o600 else "admin token %04o -- chmod 600 %s" % (mode, _short(tok))
     else:
         login = "no admin token yet"
     from . import users
@@ -493,10 +493,10 @@ def cmd_show():
     say("  %-8s %s; %s" % ("login", login, "%d user%s" % (n, "" if n == 1 else "s") if n else "no users yet"))
     say("  %-8s %s" % ("boot", "on: up from boot, never asleep" if cfg.headless
                        else "from boot (runit)" if not IS_MAC and _runit()
-                       else "off (spark serve boot on)"))
+                       else hinted("off (sk serve boot on)")))
     why = site.no_share()
     say("  %-8s %s" % ("share", why if why else "on: the other users here use it" if cfg.share
-                       else "off (spark serve share on)"))
+                       else hinted("off (sk serve share on)")))
     return 0
 
 
@@ -614,5 +614,5 @@ def main(sub, args):
         return audit.cmd_audit(rest)
     if word in ("--foreground", "--warm-when-up"):
         return cmd_serve(args)
-    say("%s serve -- no word %s; spark serve -h lists them" % (MARK, word))
+    say(hinted("%s serve -- no word %s; sk serve -h lists them") % (MARK, word))
     return 2

@@ -32,7 +32,7 @@ import sys
 import time
 from contextlib import contextmanager
 
-from . import THREADS_DIR, bounded, log_exc, paint, state_dir, vault
+from . import THREADS_DIR, bounded, log_exc, hinted, paint, state_dir, vault
 from . import look, memory, persona, soul
 from . import text as textmod
 
@@ -786,7 +786,7 @@ class _NullStore:
         return 0
 
     def keep(self, tid=None):
-        raise KeepError("store", "no store here: log in first (spark user login NAME)")
+        raise KeepError("store", hinted("no store here: log in first (sk user login NAME)"))
 
     def unkeep(self, tid):
         return False
@@ -850,7 +850,7 @@ def local_store(provision=False, cfg=None):
                     # here could read those files, and a stale
                     # account-key must never seal against a fresh key
                     from . import die
-                    die("the account's key is gone -- spark user login %s again" % name, 78)
+                    die(hinted("the account's key is gone -- sk user login %s again") % name, 78)
                 users.drop_cached_key()             # do not replace the login or its origin
                 users.make_dirs(name)
                 ndk = vault.new_key()
@@ -1517,7 +1517,7 @@ def _save_recall(readline):
             try:
                 vault.read_sealed(path, st.dk, "chathist", st.name)
             except (OSError, vault.SealError):
-                print("! this chat cannot be opened -- spark user login",
+                print(hinted("! this chat cannot be opened -- sk user login"),
                       file=sys.stderr, flush=True)
                 return
         vault.write_sealed(path, st.dk, "chathist", st.name, blob)
@@ -1530,13 +1530,13 @@ def _save_recall(readline):
 
 
 # ------------------------------------------------------------------- chat
-CHAT_USAGE = """%s chat -- talk with the model
+CHAT_USAGE = hinted("""%s chat -- talk with the model
 
-  spark chat                     go on with the newest thread
-  spark chat <words>             one more turn on the newest thread
-  spark chat --thread N [words]  an older thread: N from spark history
+  sk chat                        go on with the newest thread
+  sk chat <words>                one more turn on the newest thread
+  sk chat --thread N [words]     an older thread: N from sk history
                                  (1 is the newest), or its id
-  spark chat --reveal [N|auto|off]
+  sk chat --reveal [N|auto|off]
                                  the reply pace: N characters a second,
                                  auto, or off (as it comes)
 
@@ -1544,7 +1544,7 @@ CHAT_USAGE = """%s chat -- talk with the model
   Ctrl-D or /q ends it. Ctrl-C stops a reply. With the voice on, Esc v
   listens and Esc x stops the speaking. A chat is kept for SPARK_HISTORY
   days; /keep keeps it longer.
-"""
+""")
 
 # Any of these alone ends the conversation. Generous on purpose: a quit
 # word the REPL does not know goes to the model, which role-plays an
@@ -1877,7 +1877,7 @@ def _hear():
     what to say when there are none, or '')."""
     from . import voice
     if VOICE["reader"] is None:
-        return "", "! the voice is off -- spark voice on, then Esc v"
+        return "", hinted("! the voice is off -- sk voice on, then Esc v")
     VOICE["reader"].hush()          # spark does not hear itself
     try:
         text, _lang = voice.listen(VOICE["reader"].cfg)
@@ -2045,7 +2045,7 @@ def _slash_aloud(cfg, thread, args):
         from . import voice
         now = voice.for_now(cfg)
         if now is None:
-            _refuse("no voice here yet -- spark voice on downloads it")
+            _refuse(hinted("no voice here yet -- sk voice on downloads it"))
             return thread
         VOICE.update(reader=voice.Reader(now), mode=voice.mode(now))
         VOICE["reader"].warm()
@@ -2725,7 +2725,7 @@ def cmd_chat(args):
             return 2
         thread = resolve_thread(picked)
         if thread is None:
-            say("%s chat -- no thread %s: spark history lists them" % (MARK, picked))
+            say(hinted("%s chat -- no thread %s: sk history lists them") % (MARK, picked))
             return 2
     else:
         thread = last_thread() if cfg.history > 0 else None

@@ -23,7 +23,7 @@ import sys
 import tempfile
 import time
 
-from . import IS_MAC, MARK, REPO, SPARK_ENV, STATE_DIR, config, glyph, say, state_dir
+from . import IS_MAC, MARK, REPO, SPARK_ENV, STATE_DIR, config, glyph, hinted, say, state_dir
 from . import vault
 from . import engine, wire
 
@@ -166,17 +166,17 @@ def pause_server(cfg):
 # ------------------------------------------------------------------- bench
 ROLE_WORD = {"spark": "prompt line", "ember": "chat"}
 
-USAGE = """%s bench -- how fast this machine runs a model
+USAGE = hinted("""%s bench -- how fast this machine runs a model
 
-  spark bench              measure the model in use, saved as the baseline
-  spark bench --spark      measure the prompt line's model
-  spark bench --chat       measure the chat model
-  spark bench --quick      a shorter run
-  spark bench --line [N]   time N prompt-line questions (5 by default)
-  spark bench tune         try settings to find the fastest
-  spark bench tune show    the last tune against what runs now
-  spark bench tune apply   use the fastest and restart the engine
-""" % MARK
+  sk bench                 measure the model in use, saved as the baseline
+  sk bench --spark         measure the prompt line's model
+  sk bench --chat          measure the chat model
+  sk bench --quick         a shorter run
+  sk bench --line [N]      time N prompt-line questions (5 by default)
+  sk bench tune            try settings to find the fastest
+  sk bench tune show       the last tune against what runs now
+  sk bench tune apply      use the fastest and restart the engine
+""") % MARK
 
 
 def _matrix(cfg):
@@ -204,7 +204,7 @@ def cmd_bench(args):
     known = ("--line", "--tune", "--porcelain", "--quick", "--chat", "--ember", "--spark")
     for i, a in enumerate(args):
         if a not in known and not (i and args[i - 1] == "--line" and not a.startswith("-")):
-            say("spark bench -- no word %s; spark bench -h lists them" % a)
+            say(hinted("sk bench -- no word %s; sk bench -h lists them") % a)
             return 2
     cfg = config.load()
     if "--line" in args:
@@ -212,17 +212,17 @@ def cmd_bench(args):
     tune, porcelain = "--tune" in args, "--porcelain" in args
     size = "quick" if ("--quick" in args or tune) else "full"
     if not engine.bench_bin(cfg):
-        say("! no engine here -- spark update")
+        say(hinted("! no engine here -- sk update"))
         return engine.EX_CONFIG
     files = engine.roles(cfg)
     want = "ember" if ("--chat" in args or "--ember" in args) else ("spark" if "--spark" in args else "")
     if want == "ember" and not files["ember"]:
-        say("! no chat model to measure -- spark model --chat NAME")
+        say(hinted("! no chat model to measure -- sk model --chat NAME"))
         return engine.EX_CONFIG
     role = want or ("ember" if files["ember"] else "spark")
     model = files[role]
     if not model:
-        say("! no model downloaded -- spark model NAME")
+        say(hinted("! no model downloaded -- sk model NAME"))
         return engine.EX_CONFIG
     resume = pause_server(cfg)
     if resume and not porcelain:
@@ -283,7 +283,7 @@ def cmd_bench(args):
         else:
             say("  winner: %s  (tg %.1f, pp %.1f tok/s)%s" % (key_of(best), tg, pp, "" if best != cur else " -- what you have"))
             if best != cur:
-                say("  spark bench tune apply uses it")
+                say(hinted("  sk bench tune apply uses it"))
         return 0
     except engine.EngineError as e:
         say("! %s" % e)
@@ -420,9 +420,9 @@ def knowledge_words(d):
         parts.append("sent %d characters of evidence" % d["evidence"])
     out = []
     if parts:
-        out.append("spark %s (%s)" % (" and ".join(parts), "medians" if len(parts) > 1 else "the median"))
+        out.append("sk %s (%s)" % (" and ".join(parts), "medians" if len(parts) > 1 else "the median"))
     if "reasked" in d:
-        out.append("spark asked the model again on %d of %d questions" % (d["reasked"], d["reask_of"]))
+        out.append("sk asked the model again on %d of %d questions" % (d["reasked"], d["reask_of"]))
     return out
 
 
@@ -452,12 +452,12 @@ def cmd_line_bench(cfg, args):
     porcelain = "--porcelain" in args
     n = _line_count(args)
     if n is None:
-        say("spark bench -- --line takes a count, 1 to %d" % LINE_MAX)
+        say(hinted("sk bench -- --line takes a count, 1 to %d") % LINE_MAX)
         return 2
     try:
         _url, model, _forge = wire.resolve_brain(cfg)
     except wire.BrainError as e:
-        say("spark bench -- nothing answers the prompt line: %s" % e.hint)
+        say(hinted("sk bench -- nothing answers the prompt line: %s") % e.hint)
         return 1
     shell = os.path.basename(os.environ.get("SHELL") or "sh")
     fmt = "  %2s  %-30s %7s %7s %6s %6s  %s"
@@ -486,7 +486,7 @@ def cmd_line_bench(cfg, args):
                            "-" if pp is None else pp, "-" if tg is None else tg, slot))
     good = [r for r in rows if r["ok"]]
     if not good:
-        say("spark bench -- no question got an answer: echo '? which kernel' | spark line shows why")
+        say(hinted("sk bench -- no question got an answer: echo '? which kernel' | sk line shows why"))
         return 1
     known = [r for r in good if r["slot"]]
 
@@ -520,12 +520,12 @@ def cmd_line_bench(cfg, args):
                 rec.get("read", "-"), rec.get("wrote", "-"), "")).rstrip())
     say("  the line pace: " + line_words(rec))
     if "cmd_ms" in rec:
-        say("  the command was ready at %.2f s inside spark line" % (rec["cmd_ms"] / 1000.0))
+        say("  the command was ready at %.2f s inside sk line" % (rec["cmd_ms"] / 1000.0))
     for words in knowledge_words(rec):
         say("  " + words)
     if len(good) < len(rows):
         say("  %d of %d questions got an error; the medians are of the rest" % (len(rows) - len(good), len(rows)))
-    say("  saved -- spark stats shows it")
+    say(hinted("  saved -- sk stats shows it"))
     return 0
 
 
@@ -558,7 +558,7 @@ def cmd_tune(args):
         return 0
     t = load_tune()
     if not t:
-        say("%s bench tune -- nothing measured yet: spark bench tune" % MARK)
+        say(hinted("%s bench tune -- nothing measured yet: sk bench tune") % MARK)
         return 1
     cfg = config.load()
     cur = settings_of(cfg)
@@ -569,7 +569,7 @@ def cmd_tune(args):
         for row in t["table"][:6]:
             say("    %-34s pp %6.1f  tg %6.1f" % (key_of(row["settings"]), row["pp"], row["tg"]))
         if dict(cur, **_apply_settings(t)) != cur:
-            say("  spark bench tune apply uses the winner")
+            say(hinted("  sk bench tune apply uses the winner"))
         return 0
     if sub == "apply":
         from . import model, site
@@ -578,7 +578,7 @@ def cmd_tune(args):
         site.set_keys(_file=SPARK_ENV, SPARK_FLASH_ATTN=w["fa"], SPARK_KV=w["kv"], SPARK_THREADS=w.get("t", ""), **changes)
         model._restart_server(cfg)     # narrates: restarting ... ready
         return 0
-    say("spark bench -- no word %s; spark bench -h lists them" % sub)
+    say(hinted("sk bench -- no word %s; sk bench -h lists them") % sub)
     return 2
 
 

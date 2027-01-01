@@ -15,6 +15,8 @@ import os
 import sys
 import time
 
+from . import hinted
+
 CPS_DEFAULT = 30        # ~350 words a minute at six characters a word
 CPS_MIN, CPS_MAX = 5, 200
 READ_CPS = 40           # the ceiling of `auto`: a reader's pace, ~450 words a minute
@@ -102,16 +104,16 @@ def auto_cps(cfg, turns=None):
     cps = int(min(READ_CPS, tps * cpt * MODEL_SHARE))
     return max(CPS_MIN, min(CPS_MAX, cps))
 
-USAGE = """spark reveal -- the pace replies appear at
+USAGE = hinted("""sk reveal -- the pace replies appear at
 
-  spark reveal                show the model's speed and the pace
-  spark reveal N|auto|off     set the pace: N characters a second (%d to
+  sk reveal                   show the model's speed and the pace
+  sk reveal N|auto|off        set the pace: N characters a second (%d to
                               %d), auto (just under the model's speed),
                               or off (as the reply comes)
-  ... | spark reveal [N]      show piped text at N a second (default %d)
+  ... | sk reveal [N]         show piped text at N a second (default %d)
 
   Piped on to a file or a program, the text passes unchanged.
-""" % (CPS_MIN, CPS_MAX, CPS_DEFAULT)
+""") % (CPS_MIN, CPS_MAX, CPS_DEFAULT)
 
 
 def _standing(args):
@@ -131,7 +133,7 @@ def _standing(args):
         except ValueError:
             n = -1
         if not CPS_MIN <= n <= CPS_MAX:
-            say("spark reveal -- the pace is a number, %d to %d, auto or off" % (CPS_MIN, CPS_MAX))
+            say(hinted("sk reveal -- the pace is a number, %d to %d, auto or off") % (CPS_MIN, CPS_MAX))
             return 2
         word = str(n)
     if word == (cfg.own("SPARK_REVEAL", "") if hasattr(cfg, "own") else ""):
@@ -148,7 +150,7 @@ def cmd_reveal(args):
         page(USAGE.rstrip())
         return 0
     if len(args) > 1:
-        say("spark reveal -- one pace: a number, auto or off")
+        say(hinted("sk reveal -- one pace: a number, auto or off"))
         return 2
     if sys.stdin.isatty():
         return _standing(args)
@@ -161,12 +163,12 @@ def cmd_reveal(args):
         except ValueError:
             cps = -1
         if not CPS_MIN <= cps <= CPS_MAX:
-            say("spark reveal -- the pace is a number, %d to %d" % (CPS_MIN, CPS_MAX))
+            say(hinted("sk reveal -- the pace is a number, %d to %d") % (CPS_MIN, CPS_MAX))
             return 2
     else:
         cps = CPS_DEFAULT
     if len(args) > 1:
-        say("spark reveal -- one number; the text comes on stdin")
+        say(hinted("sk reveal -- one number; the text comes on stdin"))
         return 2
     src = getattr(sys.stdin, "buffer", sys.stdin)
     out = getattr(sys.stdout, "buffer", sys.stdout)

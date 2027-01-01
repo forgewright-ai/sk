@@ -1,4 +1,4 @@
-# spark
+# sk
 
 <img src="assets/banner.svg" alt="sk" width="160">
 
@@ -18,7 +18,7 @@ marked `!`.
 
 ## Install
 
-spark installs on a computer you already use. It does not reinstall the
+sk installs on a computer you already use. It does not reinstall the
 OS or erase a disk. You need zsh, or bash 4 or newer. [Where it
 runs](#where-it-runs) lists the systems.
 
@@ -47,7 +47,7 @@ than the model file. It works without a GPU.
    Windows: run `wsl --install -d Ubuntu-24.04` in PowerShell, then the
    Debian line inside Ubuntu.
 
-2. Install spark:
+2. Install sk:
 
    ```sh
    curl -fsSL https://github.com/forgewright-ai/sk/releases/latest/download/get | sh
@@ -65,14 +65,14 @@ than the model file. It works without a GPU.
 
    ```sh
    exec $SHELL
-   spark check
+   sk check
    ```
 
-`sk` and `fsk` are the same command as `spark`. Where another program,
-such as skim, already has `sk`, spark leaves it alone and `fsk` works.
+`spark` and `fsk` are the same command as `sk`. Where another program,
+such as skim, already has `sk`, sk leaves it alone and `fsk` works.
 
-spark adds one line to your rc file. Setup asks before it adds its
-keys. `spark keys` lists them, moves one, or turns them all off. With
+sk adds one line to your rc file. Setup asks before it adds its
+keys. `sk keys` lists them, moves one, or turns them all off. With
 the keys off, `? words` still works.
 
 ## Use it
@@ -80,26 +80,26 @@ the keys off, `? words` still works.
 ```
 ? how many files are here       a command for your line
 cmd 2>&1 | explain              what went wrong, and the fix
-spark chat                      talk with the model
+sk chat                         talk with the model
 ```
 
-- `spark do WORDS`: a task, one confirmed command at a time.
+- `sk do WORDS`: a task, one confirmed command at a time.
   Check the final result.
-- `spark ask`, `spark read`, `spark drill`, `spark watch`: work with a
+- `sk ask`, `sk read`, `sk drill`, `sk watch`: work with a
   text.
-- `spark model` lists models and licenses. `spark model NAME` selects
+- `sk model` lists models and licenses. `sk model NAME` selects
   one. Three models have unverified file terms, and the list marks them.
-- `spark client` shows the server. `spark client URL` changes it.
-- `spark mcp`: the tools of the MCP servers you put on its list. A tool
+- `sk client` shows the server. `sk client URL` changes it.
+- `sk mcp`: the tools of the MCP servers you put on its list. A tool
   that can destroy asks you first.
-- `spark steps`: tool calls as JSON, from a list of tools and a request.
-- `spark serve on`: use this machine's model from a browser or another
+- `sk steps`: tool calls as JSON, from a list of tools and a request.
+- `sk serve on`: use this machine's model from a browser or another
   machine. [Read about network access](#where-it-runs) before sharing.
-- `spark voice on` reads aloud. It downloads the voice first.
-- `spark awaken` gives spark a personality and a look.
-- `spark check`: is spark ok, and what to fix.
-- `spark update` moves to the newest signed release.
-- `spark uninstall` removes spark from this machine.
+- `sk voice on` reads aloud. It downloads the voice first.
+- `sk awaken` gives sk a personality and a look.
+- `sk check`: is sk ok, and what to fix.
+- `sk update` moves to the newest signed release.
+- `sk uninstall` removes sk from this machine.
 
 `docs/CHEATSHEET.txt` lists every command. `docs/INSTALL.md`, section 3,
 explains each one.
@@ -108,9 +108,9 @@ explains each one.
 
 No editor app, other service account or second device is needed:
 
-1. `spark check` shows rows that need attention. A healthy check
+1. `sk check` shows rows that need attention. A healthy check
    prints its totals line alone and exits 0.
-2. `spark chat` and ask a harmless question, such as `What is 2 + 2?`.
+2. `sk chat` and ask a harmless question, such as `What is 2 + 2?`.
    Type `/q`, `Esc` or `Ctrl-D` to leave chat; `Ctrl-C` stops a reply.
 3. At the shell prompt, type `? how many files are here` and press
    `Enter`. Read the proposed command in your line. Press `Ctrl-C` to
@@ -120,7 +120,7 @@ No editor app, other service account or second device is needed:
 
 ## Apps
 
-An app is an editor or a tool that calls spark. Each one has its own
+An app is an editor or a tool that calls sk. Each one has its own
 repository, and its `README.md` says how to install it. In most apps,
 `Alt-s` opens a `spark>` prompt.
 
@@ -133,7 +133,7 @@ Editors:
 - [spark-nano](https://github.com/forgewright-ai/spark-nano): nano.
 
 Any editor that can filter text works without one. In vim:
-`:'<,'>!spark edit fix the spelling`.
+`:'<,'>!sk edit fix the spelling`.
 
 Readers:
 
@@ -159,13 +159,13 @@ Tasks:
 The machine is x86-64 or ARM64, with a supported engine. You need `git`,
 `curl`, Python 3.9 or newer and `ssh-keygen`. You also need `sudo`,
 unless the machine is a client of another machine's model. On Linux,
-spark can use Intel graphics with shared memory.
+sk can use Intel graphics with shared memory.
 
 Setup starts the model engine, the page server and a health check. The
 engine and the page answer on this machine only by default. Other
 devices need HTTPS for the page. [Configure
 HTTPS](docs/INSTALL.md#https-for-the-page) before sharing a personal
-login. `spark serve https` only reports certificate status.
+login. `sk serve https` only reports certificate status.
 [Family phone setup](docs/INSTALL.md#invite-a-phone) also needs an
 approved Wi-Fi network and a model on this computer.
 
@@ -184,8 +184,8 @@ approved Wi-Fi network and a model on this computer.
 ## What leaves this machine
 
 Your words go to the model's server. It runs on this machine, or on
-another machine of yours (`spark client URL`). The same command uses
-a `llama-server` you already run, and `spark setup --engine URL` does
+another machine of yours (`sk client URL`). The same command uses
+a `llama-server` you already run, and `sk setup --engine URL` does
 it on a new install. What each command sends:
 
 - `line`: the line you typed, your shell, your OS and the folder's
@@ -197,12 +197,12 @@ it on a new install. What each command sends:
   start at boot and the network interfaces. With MCP servers on the
   list, every tool and its arguments. From a trusted server, the first
   words of each tool's description and the values its arguments take.
-  What a program of this machine writes in spark's machine folder: a
+  What a program of this machine writes in sk's machine folder: a
   desktop's screens, keys and commands, and what is in use now.
   A follow-up (`??`) leaves out grounded file exchanges.
 - `mcp call` and a tool step of `do`: the arguments you typed or
   confirmed go to that server. It is a program on this machine, and
-  may be a network client of its own: `spark stats --sends` does not
+  may be a network client of its own: `sk stats --sends` does not
   count what it sends on. A credential it asks for goes to it alone,
   never to the model.
 - `chat`: your soul, your remembered facts and the conversation, with
@@ -210,7 +210,7 @@ it on a new install. What each command sends:
   and answers derived from it or an `@FILE` attachment can travel
   again to the same model address, even after the file is gone.
   At another address, supply the file again.
-  spark holds back recognized secrets in chat, line, explain, read
+  sk holds back recognized secrets in chat, line, explain, read
   and task messages. It can miss secrets. Check what you supply.
 - `do`: each step's output (the last 4 kB) and the folder's path, and
   the names of the files the step changed: in `--sandbox`, every file
@@ -232,7 +232,7 @@ it on a new install. What each command sends:
   like a secret is not sent.
 - `awaken`: the temperament you chose, once.
 
-`spark stats --sends` reports acknowledged model request body bytes from
+`sk stats --sends` reports acknowledged model request body bytes from
 recorded turns, by destination and day. It is not a network traffic
 meter. On the page, only the admin sees these numbers, under activity.
 
@@ -246,7 +246,7 @@ link token. The checks can miss secrets. Ordinary editor authoring and
 rewriting send your supplied text as written. Approving a local command
 lets it run as approved. Its feedback goes through the checks.
 
-spark downloads itself, the llama.cpp engine and the voice from
+sk downloads itself, the llama.cpp engine and the voice from
 github.com, and your model from huggingface.co. The engine, the voice
 and the model are checked by sha256. Your package manager installs the
 basics and checks for updates. There is no telemetry.
@@ -271,10 +271,10 @@ and file hashes [offline](docs/INSTALL.md#check-a-release-offline).
 
 ## Bugs
 
-Something does not match what spark promises? Open an issue with the
+Something does not match what sk promises? Open an issue with the
 steps to reproduce: https://github.com/forgewright-ai/sk/issues.
 GitHub issues are public. Share your version, OS and steps with made-up
-names and paths. Prefer `spark check --report` for status. Review any
+names and paths. Prefer `sk check --report` for status. Review any
 other output and remove private prompts, names, paths, addresses and
 tokens. Never share a login QR screenshot.
 We follow your steps and answer there. Questions and
@@ -282,7 +282,7 @@ ideas go to https://github.com/forgewright-ai/sk/discussions.
 
 ## License
 
-spark's code is free and open source under the [GNU Affero General
+sk's code is free and open source under the [GNU Affero General
 Public License version 3 only](LICENSE) (AGPL-3.0-only). You can use
 it commercially under those terms. Earlier MIT grants remain in force.
 
@@ -291,6 +291,6 @@ server, set `SPARK_SOURCE_URL` to the matching public source.
 
 New project prose in this guide uses CC BY-SA 4.0.
 See [NOTICE](NOTICE) for earlier text, examples, artwork and fonts. See
-[Credits](CREDITS.md) for the software and models spark downloads.
-spark comes with no warranty. A model can be wrong, so check what
+[Credits](CREDITS.md) for the software and models sk downloads.
+sk comes with no warranty. A model can be wrong, so check what
 you run or accept. Built with Claude.

@@ -14,7 +14,7 @@ from urllib.error import HTTPError, URLError
 from urllib.parse import urlsplit
 from urllib.request import HTTPRedirectHandler, Request, build_opener, urlopen
 
-from . import CONFIG_DIR, HOME, IS_MAC, MARK, REPO, config, confirm, mem_total_gb, paged, say
+from . import CONFIG_DIR, HOME, IS_MAC, MARK, REPO, config, confirm, mem_total_gb, hinted, paged, say
 from .site import apply, set_keys
 from .text import pulse as _pulse   # each file's hash in spark model verify
 
@@ -58,23 +58,23 @@ def _choose(cfg, key, name, match, rows):
 
 
 # ------------------------------------------------------------------ model
-MODEL_USAGE = """%s model -- which model this machine serves
+MODEL_USAGE = hinted("""%s model -- which model this machine serves
 
-  spark model                   the list (* the prompt line, + the chat,
+  sk model                      the list (* the prompt line, + the chat,
                                 u = yours)
-  spark model list --porcelain  the same, tab separated, for a program
-  spark model NAME              download and serve it (asks first when its
+  sk model list --porcelain     the same, tab separated, for a program
+  sk model NAME                 download and serve it (asks first when its
                                 licence is not open)
-  spark model auto | none       the first tested model that fits, or none
-  spark model budget [N]        the share of memory models may use (10-95)
-  spark model rm NAME           remove an unselected model with engines stopped
-  spark model add URL           add your own: --license "NAME URL", and
+  sk model auto | none          the first tested model that fits, or none
+  sk model budget [N]           the share of memory models may use (10-95)
+  sk model rm NAME              remove an unselected model with engines stopped
+  sk model add URL              add your own: --license "NAME URL", and
                                 --sha256 HEX unless it is on Hugging Face
-  spark model verify            check every downloaded model is intact
-  spark model --chat [NAME]     a second model for chat (-h)
+  sk model verify               check every downloaded model is intact
+  sk model --chat [NAME]        a second model for chat (-h)
 
   On a client, the list is the other machine's: choose there.
-""" % MARK
+""") % MARK
 
 
 def _client_no(cfg, what):
@@ -83,9 +83,9 @@ def _client_no(cfg, what):
     make this machine a server (that is spark client off, by name)."""
     from . import wire
     if wire.plain(cfg, probe=True):
-        say("%s %s -- the model is your engine's: change it there, or spark client off" % (MARK, what))
+        say(hinted("%s %s -- the model is your engine's: change it there, or sk client off") % (MARK, what))
         return 2
-    say("%s %s -- a client of %s serves nothing: choose there, or spark client off"
+    say(hinted("%s %s -- a client of %s serves nothing: choose there, or sk client off")
         % (MARK, what, cfg.peer_ai_url))
     return 2
 
@@ -122,7 +122,7 @@ def _restart_server(cfg):
         # answered the wait below with "ready"
         left = engine.clear_port(cfg, 30)
         if left:
-            say("todo   server       another server holds port %d -- spark serve off --force, then spark serve on"
+            say(hinted("todo   server       another server holds port %d -- sk serve off --force, then sk serve on")
                 % cfg.port)
             return
         if not engine.kickstart(cfg):
@@ -136,7 +136,7 @@ def _restart_server(cfg):
         if engine.wait_load(cfg, "", _up, 180, 2):
             say("ok     server       ready")
         else:
-            say("todo   server       not ready yet -- spark check --watch 5")
+            say(hinted("todo   server       not ready yet -- sk check --watch 5"))
         from . import check
         check.refresh()
     elif engine.pidfile_pid():
@@ -144,7 +144,7 @@ def _restart_server(cfg):
         serve.cmd_stop([])
         serve.cmd_serve([], by_hand=True)
     else:
-        say("ok     server       not running -- spark serve on starts it")
+        say(hinted("ok     server       not running -- sk serve on starts it"))
 
 
 SOURCE_MARKS = {"repo": " ", "user": "u"}
@@ -299,7 +299,7 @@ def print_model_table(cfg):
             say("%s model -- your engine at %s does not answer" % (MARK, cfg.peer_ai_url))
             return
         say("%s model -- your engine at %s serves %s" % (MARK, cfg.peer_ai_url, config.model_name(stem)))
-        say("  spark downloads and serves no model here")
+        say("  sk downloads and serves no model here")
         return
     if cfg.client:
         # a client: never this machine's RAM. The peer's table when its
@@ -314,7 +314,7 @@ def print_model_table(cfg):
                 say("  " + peer["cap_note"])
             rows = peer["models"]
         else:
-            say("%s model -- a client of %s: run spark model there to see what fits" % (MARK, cfg.peer_ai_url))
+            say(hinted("%s model -- a client of %s: run sk model there to see what fits") % (MARK, cfg.peer_ai_url))
             rows = model_rows(cfg)
     else:
         budget = mem_total_gb() * cfg.ai_budget / 100.0
@@ -455,36 +455,36 @@ def _model_add(args):
         say(MODEL_USAGE.rstrip())
         return 2
     if not license_:
-        say('spark model add -- add --license "NAME URL"')
+        say(hinted('sk model add -- add --license "NAME URL"'))
         return 2
     bad = re.search(r"[;`$()|&<>]", license_)
     if bad:
         # contract 3 refuses the whole file over one such character, and
         # then every verb dies with exit 2 -- refuse it before it lands
-        say("spark model add -- a licence cannot hold %s; use - or , instead" % bad.group(0))
+        say(hinted("sk model add -- a licence cannot hold %s; use - or , instead") % bad.group(0))
         return 2
     nbytes, sha256, err = _probe_model_url(url, sha)
     if err:
-        say("spark model add -- %s" % err)
+        say(hinted("sk model add -- %s") % err)
         return 2
     fname = os.path.basename(urlsplit(url).path)
     if not fname:
-        say("spark model add -- %s has no file name" % url)
+        say(hinted("sk model add -- %s has no file name") % url)
         return 2
     name = _model_name(fname)
     if not name:
-        say("spark model add -- %s gives no name" % fname)
+        say(hinted("sk model add -- %s gives no name") % fname)
         return 2
     existing = {r[0]: r[6] for r in config.model_tables()}
     if name in existing:
-        say("spark model add -- %s is already in %s" % (name, _short(_source_file(existing[name]))))
+        say(hinted("sk model add -- %s is already in %s") % (name, _short(_source_file(existing[name]))))
         return 2
     ram_gb = math.ceil(nbytes / 2**30 * 1.1 + 1.5)
     stem = name.upper().replace("-", "_")
     set_keys(_file=USER_MODELS_FILE, _quiet=True, **{
         "MODEL_" + stem: '"%s %s %d %s %d"' % (fname, url, nbytes, sha256, ram_gb),
         "MODEL_" + stem + "_LICENSE": '"%s"' % license_})
-    say("ok     model        added %s (%.1f GB, needs %d GB) -- spark model %s serves it"
+    say(hinted("ok     model        added %s (%.1f GB, needs %d GB) -- sk model %s serves it")
         % (name, nbytes / 2**30, ram_gb, name))
     return 0
 
@@ -541,7 +541,7 @@ def _remove_stopped_weight(cfg, dfd, fname, name, rows):
     from . import engine
     target = os.stat(fname, dir_fd=dfd, follow_symlinks=False)
     if not stat.S_ISREG(target.st_mode):
-        say("spark model -- %s is not a regular model file" % fname)
+        say(hinted("sk model -- %s is not a regular model file") % fname)
         return 2
     # A disabled primary can suspend an explicitly selected ember. Keep
     # named choices as well as effective automatic, override and fallback
@@ -557,16 +557,16 @@ def _remove_stopped_weight(cfg, dfd, fname, name, rows):
         except FileNotFoundError:
             continue
         if os.path.samestat(target, active):
-            say("spark model -- %s is selected: choose another first" % name)
+            say(hinted("sk model -- %s is selected: choose another first") % name)
             return 1
     live = _removal_engine_live()
     if live is not False:
-        say("spark model -- stop local engines before removing weights" if live else
-            "spark model -- cannot verify engine state; check process visibility before removing weights")
+        say(hinted("sk model -- stop local engines before removing weights") if live else
+            hinted("sk model -- cannot verify engine state; check process visibility before removing weights"))
         return 1
     current = os.stat(fname, dir_fd=dfd, follow_symlinks=False)
     if not os.path.samestat(target, current):
-        say("spark model -- %s changed; list the models again" % fname)
+        say(hinted("sk model -- %s changed; list the models again") % fname)
         return 1
     os.unlink(fname, dir_fd=dfd)
     say("ok     removed      %s" % name)
@@ -579,7 +579,7 @@ def _remove_weight(cfg, name, rows):
     fname = next((row[1] for row in rows if row[0] == name), name)
     if (os.path.basename(fname) != fname or not fname.endswith(".gguf")
             or any(ord(c) < 32 or ord(c) == 127 for c in fname)):
-        say("spark model -- choose a downloaded model name or a .gguf filename from spark model list")
+        say(hinted("sk model -- choose a downloaded model name or a .gguf filename from sk model list"))
         return 2
     try:
         with engine.launch_lock():
@@ -589,13 +589,13 @@ def _remove_weight(cfg, name, rows):
             finally:
                 os.close(dfd)
     except engine.EngineError as e:
-        say("spark model -- %s" % e)
+        say(hinted("sk model -- %s") % e)
         return 1
     except FileNotFoundError:
-        say("spark model -- %s is not downloaded" % name)
+        say(hinted("sk model -- %s is not downloaded") % name)
         return 2
     except OSError as e:
-        say("spark model -- could not remove %s: %s" % (fname, e.strerror))
+        say(hinted("sk model -- could not remove %s: %s") % (fname, e.strerror))
         return 1
 
 
@@ -614,7 +614,7 @@ def cmd_model(args):
         with _pulse():
             rows = verify.verify_all(cfg, force=True)
         if not rows:
-            say("spark model verify -- no model downloaded")
+            say(hinted("sk model verify -- no model downloaded"))
             return 0
         bad = False
         width = max(12, max(len(r["name"]) for r in rows))
@@ -626,7 +626,7 @@ def cmd_model(args):
                 say("%-7s%-*s intact (%.1f GB)" % ("ok", width, r["name"], r["bytes"] / 2**30))
             else:
                 bad = True
-                say("%-7s%-*s damaged -- spark model rm %s; spark model %s" % (
+                say(hinted("%-7s%-*s damaged -- sk model rm %s; sk model %s") % (
                     "bad", width, r["name"], r["name"], r["name"]))
         return 1 if bad else 0
     rows = config.model_tables()
@@ -668,7 +668,7 @@ def cmd_model(args):
     name = args[0]
     match = [r for r in rows if r[0] == name]
     if name not in ("auto", "none") and not match:
-        say("spark model -- no model named %s; spark model lists them" % name)
+        say(hinted("sk model -- no model named %s; sk model lists them") % name)
         return 2
     if cfg.client:
         return _client_no(cfg, "model")
@@ -687,14 +687,14 @@ def cmd_model(args):
 
 
 # ------------------------------------------------------------------ ember
-EMBER_USAGE = """%s model --chat -- the chat model
+EMBER_USAGE = hinted("""%s model --chat -- the chat model
 
-  spark model --chat            the two models, and whether they are loaded
-  spark model --chat NAME       download and use NAME for chat
-  spark model --chat auto       the first model that fits beside the other
-  spark model --chat none       no chat model: one model answers everything
-  spark model --chat list       the list of models
-""" % MARK
+  sk model --chat               the two models, and whether they are loaded
+  sk model --chat NAME          download and use NAME for chat
+  sk model --chat auto          the first model that fits beside the other
+  sk model --chat none          no chat model: one model answers everything
+  sk model --chat list          the list of models
+""") % MARK
 
 
 # the two roles as a person reads them: the prompt line's model, the chat's
@@ -719,19 +719,19 @@ def cmd_ember(args):
             f, r = files[role], pair.get(role)
             label = ROLE_WORDS.get(role, role)
             if not f and not r:
-                say("  %-5s  none -- %s" % (label, "spark answers everything (spark model --chat NAME adds one)"
-                                             if role == "ember" else "spark model NAME picks one"))
+                say("  %-5s  none -- %s" % (label, hinted("sk answers everything (sk model --chat NAME adds one)")
+                                             if role == "ember" else hinted("sk model NAME picks one")))
             elif f:
                 say(("  %-5s  %-14s %5.1f GB  %s" % (label, config.model_name(f),
                                                      os.path.getsize(f) / 2**30, status.get(role, ""))).rstrip())
             else:
-                say("  %-5s  %-14s not downloaded -- spark update fetches it" % (label, r[0]))
+                say(hinted("  %-5s  %-14s not downloaded -- sk update fetches it") % (label, r[0]))
         return 0
     name = args[0]
     rows = config.model_tables()
     match = [r for r in rows if r[0] == name]
     if name not in ("auto", "none") and not match:
-        say("spark model --chat -- no model named %s; spark model --chat list shows them" % name)
+        say(hinted("sk model --chat -- no model named %s; sk model --chat list shows them") % name)
         return 2
     if cfg.client:
         return _client_no(cfg, "model --chat")

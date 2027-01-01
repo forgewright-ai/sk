@@ -42,7 +42,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 from . import (CHECK_JSON, FORGE_LOCK, FORGE_LOG, FORGE_PID,
                FORGE_URL_FILE, HOME, IS_MAC, MARK, OFF_FLAG, REPO, SERVE_URL_FILE, SPARK_ENV,
-               bind_check, config, confirm, forge_url, lan_ip, log_exc, own_hostnames, say, state_dir, wait_lan_ip,
+               bind_check, config, confirm, forge_url, lan_ip, log_exc, hinted, own_hostnames, say, state_dir, wait_lan_ip,
                wait_ready)
 from . import engine, mem_total_gb, phone_network, phones, qr, tls, vault, wire
 from . import version as _version
@@ -190,15 +190,15 @@ def route_role(method, path):
     return None
 
 
-USAGE = """%s forge -- run the page's server
+USAGE = hinted("""%s forge -- run the page's server
 
-  spark forge --foreground    run it here (--host ADDR, --port N)
-  spark serve                 show what answers and the page
-  spark serve on | off        start or stop the engine and the page
-  spark serve --login         the page's address; at a terminal, the token
-  spark serve --login --new   make a new admin token (logs every admin out)
-  spark serve --audit [N]     the last N admin actions (default 50)
-""" % MARK
+  sk forge --foreground       run it here (--host ADDR, --port N)
+  sk serve                    show what answers and the page
+  sk serve on | off           start or stop the engine and the page
+  sk serve --login            the page's address; at a terminal, the token
+  sk serve --login --new      make a new admin token (logs every admin out)
+  sk serve --audit [N]        the last N admin actions (default 50)
+""") % MARK
 
 
 # ------------------------------------------------------------------ token
@@ -1195,7 +1195,7 @@ class Handler(BaseHTTPRequestHandler):
             return self._error(400, "bad", "Host is not this machine")
         if srv.scheme != "https" and not wire.loopback_host(self._ip()) and path != "/api/health":
             # The socket peer decides, never Host, forwarded headers, or a LAN prefix.
-            return self._error(403, "boundary", "other machines need https -- spark serve https own, or CERT KEY")
+            return self._error(403, "boundary", hinted("other machines need https -- sk serve https own, or CERT KEY"))
         if role == "none":
             if path == "/api/health":
                 return self.api_health()
@@ -1220,7 +1220,7 @@ class Handler(BaseHTTPRequestHandler):
             return None
         self.role, self.user, self.dk = who
         if not self.role:
-            return self._error(401, "auth", "log in with your token (spark user add NAME on %s)" % srv.cfg.name)
+            return self._error(401, "auth", hinted("log in with your token (sk user add NAME on %s)") % srv.cfg.name)
         if self.login_id and isinstance(self.login_marker, tuple) and path != "/api/logout":
             if not self._phone_allowed():
                 srv.drop_session(self.login_id)
@@ -1941,7 +1941,7 @@ class Handler(BaseHTTPRequestHandler):
         if not users.exists(name):
             return self._error(404, "missing", "no user named %s" % name)
         if users.account()[0] == name:
-            return self._error(409, "self", "the box account is removed at the terminal: spark user remove %s" % name)
+            return self._error(409, "self", hinted("the box account is removed at the terminal: sk user remove %s") % name)
         users.remove(name)
         log("%s user remove %s" % (self._ip(), name))
         self._audit("user remove", name=name)
@@ -1953,7 +1953,7 @@ class Handler(BaseHTTPRequestHandler):
         once. New links never carry credentials."""
         from . import users
         if self.role != "user":
-            return self._error(403, "role", "the admin rotates with spark serve --login --new")
+            return self._error(403, "role", hinted("the admin rotates with sk serve --login --new"))
         if self.login_id and (isinstance(self.login_marker, tuple) or not _still_signed_in(self)):
             return self._error(403, "role", "use your original personal login")
         new = users.rewrap(self.user, self.dk)
@@ -2149,7 +2149,7 @@ class Handler(BaseHTTPRequestHandler):
     def api_memory_delete(self, rest):
         from . import memory
         if not rest.isdigit():
-            return self._error(400, "bad", "DELETE /api/memory/N, N as spark memory lists it")
+            return self._error(400, "bad", hinted("DELETE /api/memory/N, N as sk memory lists it"))
         try:
             fact = memory.forget_n(int(rest), self._mstore())
         except memory.Refused as e:          # a store that does not open is never written over
@@ -2337,7 +2337,7 @@ class Handler(BaseHTTPRequestHandler):
         if not isinstance(args, list) or not all(isinstance(a, str) and RUN_ARG.match(a) for a in args):
             return self._error(400, "bad", "args must be a list of plain words (letters, digits, ._/:@+=- and space)")
         if rule and not rule(args):
-            return self._error(400, "bad", "spark %s takes no such arguments from the page" % verb)
+            return self._error(400, "bad", "sk %s takes no such arguments from the page" % verb)
         log("%s run %s" % (self._ip(), verb))
         env = dict(os.environ, TERM="dumb", SPARK_ASCII="1")
         env.pop("TMUX", None)
@@ -2455,7 +2455,7 @@ def _bind_refused(host, scheme):
     if verdict == "refuse":
         return why + " -- choose one address, or use 127.0.0.1"
     if scheme != "https" and not wire.loopback_host(host):
-        return "plain http serves loopback only -- use 127.0.0.1, or configure spark serve https own or CERT KEY"
+        return hinted("plain http serves loopback only -- use 127.0.0.1, or configure sk serve https own or CERT KEY")
     if verdict:
         say("%s forge -- warning: %s" % (MARK, why))
         log("warning: %s" % why)
@@ -2583,7 +2583,7 @@ def _serve_page(args):
     # an explicit address and port, including the on-demand page.
     if not args and (cfg.own("SPARK_FORGE") == "off" or cfg.forge == "off" or
                      (cfg.own("SPARK_FORGE", "auto") == "auto" and cfg.own("SPARK_SERVICE") == "none")):
-        return _die("managed page is off -- spark serve on to enable it", EX_CONFIG)
+        return _die(hinted("managed page is off -- sk serve on to enable it"), EX_CONFIG)
     host, port = _host_port(cfg, args, True)
     if not host:
         return _die("no LAN address to bind -- set SPARK_FORGE_HOST", EX_CONFIG)
@@ -2594,14 +2594,14 @@ def _serve_page(args):
         return _die("the port must be 1 to 65535", EX_CONFIG)
     why = _misconfigured(cfg)
     if why:
-        return _die(why + " -- ./bootstrap.sh, then spark serve on", EX_CONFIG)
+        return _die(why + hinted(" -- ./bootstrap.sh, then sk serve on"), EX_CONFIG)
     ensure_token(cfg)
     served = None
     if cfg.forge_scheme == "https":
         try:
             served = tls.Served(cfg.forge_cert, cfg.forge_key)
         except tls.TlsError as e:
-            return _die("%s -- spark serve https CERT KEY, or spark serve https off" % e, EX_CONFIG)
+            return _die(hinted("%s -- sk serve https CERT KEY, or sk serve https off") % e, EX_CONFIG)
     url = "%s://%s:%d" % (cfg.forge_scheme, host, port)
     # bind FIRST, write the records after: writing forge-url before the
     # bind meant a failed second start forget()'d the RUNNING FORGE's
@@ -2677,7 +2677,7 @@ def cmd_start(args):
         return _die(why, EX_CONFIG)
     why = _misconfigured(cfg)
     if why:
-        return _die(why + " -- ./bootstrap.sh, then spark serve on", EX_CONFIG)
+        return _die(why + hinted(" -- ./bootstrap.sh, then sk serve on"), EX_CONFIG)
     url = "%s://%s:%d" % (cfg.forge_scheme, host, port)
     if wire.forge_health(url) not in (None, "down"):
         say("%s serve -- the page already running at %s/login" % (MARK, url))
@@ -2776,7 +2776,7 @@ def cmd_stop(args):
     st = engine.forge_service_state(cfg)
     if st == "loaded":
         if IS_MAC and engine.service_domain(cfg, "forge") == "system":
-            return _die("the page runs from boot -- spark serve boot off, or: sudo launchctl bootout %s" % engine.service_target(cfg, "forge"))
+            return _die(hinted("the page runs from boot -- sk serve boot off, or: sudo launchctl bootout %s") % engine.service_target(cfg, "forge"))
         try:
             engine.service_stop(True, "forge")
         except (ValueError, OSError) as exc:
@@ -2800,7 +2800,7 @@ def cmd_stop(args):
         engine.terminate(left, force=True)
         left = engine.wait_gone(left, 5)
     if left:
-        return _die("pid %d did not stop -- spark serve off --force" % pid)
+        return _die(hinted("pid %d did not stop -- sk serve off --force") % pid)
     forget()
     say("%s serve -- the page stopped (pid %d)" % (MARK, pid))
     return 0
@@ -2849,7 +2849,7 @@ def confirm_power():
             say("! start before login and prevent sleep, even with the lid closed")
             say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
         else:
-            say("* restore spark's sleep and lid changes -- shared login settings stay")
+            say("* restore sk's sleep and lid changes -- shared login settings stay")
         answer = input("set always on to %s? yes/NO: " % choice).strip().lower()
         post("power-cancel", id=request["id"])
         if answer in ("y", "yes") and choice in ("on", "off"):
@@ -2866,7 +2866,7 @@ def cmd_invite(args):
     import http.client
     from . import users
     if len(args) != 1 or not users.NAME_RE.fullmatch(args[0]):
-        return _die("spark user invite NAME -- use lower case letters, numbers and dashes", 2)
+        return _die(hinted("sk user invite NAME -- use lower case letters, numbers and dashes"), 2)
     if not sys.stdin.isatty() or not sys.stdout.isatty():
         return _die("invite a phone at a terminal or in page settings", 2)
     from .phone_guide import terminal as t
@@ -2882,9 +2882,9 @@ def cmd_invite(args):
                           "guia indispon\xedvel -- confira o servi\xe7o de certificados",
                           "gu\xeda no disponible -- revisa el servicio de certificados"))
         if scope not in ("local", "wifi"):
-            return _die(t("approve home Wi-Fi on this computer -- spark serve https --wifi",
-                          "autorize o Wi-Fi de casa neste computador -- spark serve https --wifi",
-                          "aprueba la red Wi-Fi de casa en esta computadora -- spark serve https --wifi"))
+            return _die(t(hinted("approve home Wi-Fi on this computer -- sk serve https --wifi"),
+                          hinted("autorize o Wi-Fi de casa neste computador -- sk serve https --wifi"),
+                          hinted("aprueba la red Wi-Fi de casa en esta computadora -- sk serve https --wifi")))
         invite = post("invite", name=args[0])
         say("* " + (t("this computer only -- a phone needs approved Wi-Fi",
                       "s\xf3 neste computador -- o celular precisa de Wi-Fi autorizado",
@@ -2939,19 +2939,19 @@ def cmd_invite(args):
 def cmd_print_url(args):
     cfg = config.load()
     if "--user" in args:
-        say("%s serve -- each user has a token now: spark user add NAME" % MARK)
+        say(hinted("%s serve -- each user has a token now: sk user add NAME") % MARK)
         return 2
     url = link_url(cfg)
     parts = urllib.parse.urlsplit(url)
     if parts.scheme != "https" and not wire.loopback_host(parts.hostname):
-        return _die("old plain http address -- configure spark serve https own or CERT KEY, or restart on loopback", EX_CONFIG)
+        return _die(hinted("old plain http address -- configure sk serve https own or CERT KEY, or restart on loopback"), EX_CONFIG)
     say(url + "/login")
     cert_lines(cfg)
     if "--show-token" in args or sys.stdout.isatty():
         tok = ensure_token(cfg)
         say("token  " + tok)
         if cfg.forge_scheme == "https" and "--no-qr" not in args:
-            say("* for a phone: spark user invite NAME")
+            say(hinted("* for a phone: sk user invite NAME"))
     return 0
 
 
@@ -2972,23 +2972,23 @@ def cert_lines(cfg):
         try:
             root = tls.read_cert(tls.own_paths()["root"])
             say("root   %s" % root["sha256"])
-            say("       each device installs it once; another spark: spark client URL --pin it")
+            say(hinted("       each device installs it once; another sk: sk client URL --pin it"))
         except tls.TlsError as e:
             say("root   %s" % e)
     else:
         say("sha256 %s" % info["sha256"])
-        say("       another spark that does not trust the issuer: spark client URL --pin it")
+        say(hinted("       another sk that does not trust the issuer: sk client URL --pin it"))
 
 
 def client_steps(url):
     """How another machine joins, three lines, no secret: a user minted
     here (its token shown once), the client there, the login there."""
     if not url.startswith("https://"):
-        return ["this page is local only; for another machine, configure spark serve https own or CERT KEY"]
+        return [hinted("this page is local only; for another machine, configure sk serve https own or CERT KEY")]
     base = url[:-len("/login")] if url.endswith("/login") else url
-    return ["here:   spark user add NAME     copy the token: it shows once",
-            "there:  spark client %s" % base,
-            "then:   spark user login NAME   paste the token"]
+    return [hinted("here:   sk user add NAME     copy the token: it shows once"),
+            hinted("there:  sk client %s") % base,
+            hinted("then:   sk user login NAME   paste the token")]
 
 
 def cmd_print_client(args):
@@ -2999,7 +2999,7 @@ def cmd_print_client(args):
     if url.startswith("https://"):
         say("SITE_PEER_AI_URL=%s" % url)
     say("\n".join(client_steps(url)))
-    say("keep the admin token here: a client logs in as a user (spark serve --login shows the admin's)")
+    say(hinted("keep the admin token here: a client logs in as a user (sk serve --login shows the admin's)"))
     return 0
 
 
@@ -3018,7 +3018,7 @@ def cmd_login(args):
         if wire.plain(cfg):
             say("%s serve -- %s: no page is served here" % (MARK, client_of(cfg)))
             return 0
-        say("%s serve -- %s: run spark serve --login there" % (MARK, client_of(cfg)))
+        say(hinted("%s serve -- %s: run sk serve --login there") % (MARK, client_of(cfg)))
         return 0
     rc = cmd_print_url(args)
     if rc == 0:
@@ -3026,16 +3026,16 @@ def cmd_login(args):
     return rc
 
 
-HTTPS_USAGE = """%s serve https -- the page over https
+HTTPS_USAGE = hinted("""%s serve https -- the page over https
 
-  spark serve https            the certificate served, who must trust it
-  spark serve https CERT KEY   your own pair, PEM files, the key private
+  sk serve https               the certificate served, who must trust it
+  sk serve https CERT KEY      your own pair, PEM files, the key private
                                (--name HOST: the name in the page's links)
-  spark serve https own        a root and a certificate of this machine's
+  sk serve https own           a root and a certificate of this machine's
                                own: each device installs the root once
-  spark serve https --wifi    follow approved Wi-Fi (add, pause or status)
-  spark serve https off        plain http on this machine only
-""" % MARK
+  sk serve https --wifi       follow approved Wi-Fi (add, pause or status)
+  sk serve https off           plain http on this machine only
+""") % MARK
 
 
 def cmd_https(args):
@@ -3098,7 +3098,7 @@ def _https_own(cfg, name):
     when due or when the names moved. A name the root does not cover
     is refused: the root is what the devices installed."""
     if not tls.openssl():
-        say("%s serve https -- no openssl binary here -- install openssl, or give spark a pair: spark serve https CERT KEY" % MARK)
+        say(hinted("%s serve https -- no openssl binary here -- install openssl, or give sk a pair: sk serve https CERT KEY") % MARK)
         return 2
     from . import site
     p = tls.own_paths()
@@ -3112,7 +3112,7 @@ def _https_own(cfg, name):
         else:
             missing = [n for n in names if n not in tls.own_names()]
             if missing:
-                say("%s serve https -- the root does not cover %s -- spark serve https off, then own again (each device installs the root again)"
+                say(hinted("%s serve https -- the root does not cover %s -- sk serve https off, then own again (each device installs the root again)")
                     % (MARK, ", ".join(missing)))
                 return 2
         need = True
@@ -3152,8 +3152,8 @@ def _https_off(cfg):
 def _https_show(cfg):
     if cfg.forge_scheme != "https":
         say("%s serve https -- the page is plain http" % MARK)
-        say("  spark serve https CERT KEY   a pair you were given: an office, certbot, step, tailscale cert")
-        say("  spark serve https own        a root and a certificate of this machine's own")
+        say(hinted("  sk serve https CERT KEY   a pair you were given: an office, certbot, step, tailscale cert"))
+        say(hinted("  sk serve https own        a root and a certificate of this machine's own"))
         return 0
     own = tls.is_own(cfg.forge_cert)
     say("%s serve https -- %s" % (MARK, "a root and a certificate of this machine's own" if own else "your pair, " + _short(cfg.forge_cert)))
@@ -3172,10 +3172,10 @@ def _https_show(cfg):
         except tls.TlsError as e:
             say("  root     ! %s" % e)
         say("  trust    each device installs the root once (verify it first);")
-        say("           another spark: spark client URL --pin ROOT")
+        say(hinted("           another sk: sk client URL --pin ROOT"))
     else:
         say("  trust    browsers must trust the issuer: nothing to do for a public one;")
-        say("           another spark that does not: spark client URL --pin SHA256, or --ca FILE")
+        say(hinted("           another sk that does not: sk client URL --pin SHA256, or --ca FILE"))
     return 0
 
 
@@ -3257,7 +3257,7 @@ def cmd_token(args):
     cfg = config.load()
     flags = set(args)
     if "--user" in flags:
-        say("%s serve -- each user has a token now: spark user token --new" % MARK)
+        say(hinted("%s serve -- each user has a token now: sk user token --new") % MARK)
         return 2
     if "--new" not in flags or flags - {"--new"}:
         say(USAGE.rstrip())
@@ -3272,7 +3272,7 @@ def cmd_token(args):
     state_dir()
     os.makedirs(os.path.dirname(path), exist_ok=True)
     vault.write_private(path, (secrets.token_urlsafe(32) + "\n").encode(), durable=True)
-    say("%s serve -- new admin token -- log in again: spark serve --login" % MARK)
+    say(hinted("%s serve -- new admin token -- log in again: sk serve --login") % MARK)
     from . import audit
     why = audit.record("forge token")
     if why:

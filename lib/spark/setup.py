@@ -13,7 +13,7 @@ import sys
 import tempfile
 
 from . import (HOME, IS_MAC, MARK, REPO, SHARE_TOKEN, SHARE_URL, SPARK_ENV, TOKEN_FILE,
-               STATE_DIR, config, mem_total_gb, question, say)
+               STATE_DIR, config, mem_total_gb, hinted, question, say)
 from . import vault
 from . import engine, packages, session, site, wire
 from . import text as textmod
@@ -21,22 +21,22 @@ from . import wizard
 from . import model as modeltab      # `model` is a local name here: the chosen row
 
 SIGN = "%s setup -- set up the name, user, model and voice" % MARK
-USAGE = SIGN + """
+USAGE = SIGN + hinted("""
 
-  spark setup                 a few questions, then it sets spark up
-  spark setup --yes           no questions, every default
-  spark setup --model NAME    a model from the list, auto, or none
-  spark setup --engine URL    use your own llama-server at URL
-  spark setup --name NAME     this machine's name
-  spark setup --user NAME     your name
-  spark setup --lang en|pt|es the language of the screens
-  spark setup --with NAMES    add parts: keys, read-aloud
-  spark setup --without NAMES leave parts out
-  spark setup --quiet         say only what goes wrong
-  spark setup --plain         plain lines, no drawn screens
-  spark setup --no-serve      set up, but leave the model off
-  spark setup --no-demo       skip the first question and the closing hint
-"""
+  sk setup                    a few questions, then it sets sk up
+  sk setup --yes              no questions, every default
+  sk setup --model NAME       a model from the list, auto, or none
+  sk setup --engine URL       use your own llama-server at URL
+  sk setup --name NAME        this machine's name
+  sk setup --user NAME        your name
+  sk setup --lang en|pt|es    the language of the screens
+  sk setup --with NAMES       add parts: keys, read-aloud
+  sk setup --without NAMES    leave parts out
+  sk setup --quiet            say only what goes wrong
+  sk setup --plain            plain lines, no drawn screens
+  sk setup --no-serve         set up, but leave the model off
+  sk setup --no-demo          skip the first question and the closing hint
+""")
 QUESTION = "how many files are here"    # the one first question: the site, the README and the page say the same
 VALUE = re.compile(r"^[^;`$()|&<>]*$")     # what a KEY=value line may hold (contract 3)
 
@@ -81,10 +81,10 @@ def _parse(args):
         elif a in ("--model", "--name", "--user", "--engine", "--lang"):
             val = next(it, None)
             if val is None or val.startswith("--"):
-                raise Abort("%s needs a value (spark setup -h)" % a, 2)
+                raise Abort(hinted("%s needs a value (sk setup -h)") % a, 2)
             opts[a[2:]] = val
         else:
-            raise Abort("no word %s; spark setup -h lists them" % a, 2)
+            raise Abort(hinted("no word %s; sk setup -h lists them") % a, 2)
     # every word is checked here, before the banner and any question
     if opts["lang"] not in [None] + [code for code, _ in wizard.LANGS]:
         raise Abort("no language %s -- one of: en pt es" % opts["lang"], 2)
@@ -162,7 +162,7 @@ def _table(cfg, quiet=False):
     if rest:
         # the table stays the proven few -- a first run is no place for
         # twenty rows -- but nobody should read it as the whole list
-        say("     %d more: spark model list" % rest)
+        say(hinted("     %d more: sk model list") % rest)
     return default
 
 
@@ -214,9 +214,9 @@ def _plan():
     p = subprocess.run(["sh", os.path.join(REPO, "bootstrap.sh"), "--dry-run"], capture_output=True, text=True)
     if p.returncode:
         for line in p.stderr.splitlines():
-            if line.startswith("! spark -- "):
-                raise Abort(line[11:])
-        raise Abort("could not plan setup -- spark check")
+            if line.startswith("! sk -- "):
+                raise Abort(line[len("! sk -- "):])
+        raise Abort(hinted("could not plan setup -- sk check"))
     return p.stdout.splitlines()
 
 
@@ -250,11 +250,11 @@ def _sudo(plan, yes, every=False):
             if subprocess.run(["sudo", "-v"]).returncode != 0:
                 if not pkgs:
                     raise Abort("no sudo -- nothing set up yet")
-                raise Abort("no sudo -- %s, then spark setup again" % packages.install_line(pkgs.split()))
+                raise Abort(hinted("no sudo -- %s, then sk setup again") % packages.install_line(pkgs.split()))
         elif subprocess.run(["sudo", "-n", "true"], capture_output=True).returncode != 0:
             return pkgs
     except OSError as exc:
-        raise Abort("sudo unavailable -- ask an administrator to install %s, then spark setup again" % pkgs) from exc
+        raise Abort(hinted("sudo unavailable -- ask an administrator to install %s, then sk setup again") % pkgs) from exc
     return ""
 
 
@@ -268,7 +268,7 @@ def _serve(cfg):
                         lambda: wire.health(wire.serve_url() or cfg.loopback_url()) == "ok", 180, 5):
         sys.stdout.write(" ready\n")
         return 0
-    say("todo   server       not ready yet -- spark check")
+    say(hinted("todo   server       not ready yet -- sk check"))
     return 1
 
 
@@ -279,7 +279,7 @@ def _start(cfg, demo):
     with contextlib.redirect_stdout(io.StringIO()), contextlib.redirect_stderr(io.StringIO()):
         rc = _serve(cfg)
     if rc:
-        say("! the model could not start -- spark check serve")
+        say(hinted("! the model could not start -- sk check serve"))
     return rc
 
 
@@ -301,7 +301,7 @@ def _first_question(cfg):
         with textmod.Busy(sys.stderr):
             p = subprocess.run(cmd, input="? " + QUESTION, capture_output=True, text=True, timeout=300, env=env)
     except subprocess.TimeoutExpired:
-        say("! no answer in 300 s -- spark check")
+        say(hinted("! no answer in 300 s -- sk check"))
         return False
     lines = p.stdout.splitlines()
     head = lines[0] if lines else "error"
@@ -363,19 +363,19 @@ def _closing():
     say()
     # the README's first hour, its first three steps, word for word
     say("* open a new shell (exec $SHELL), then try:")
-    say("  spark check                 what needs attention")
-    say("  spark chat                  ask a harmless question, such as What is 2 + 2?")
+    say(hinted("  sk check                 what needs attention"))
+    say(hinted("  sk chat                  ask a harmless question, such as What is 2 + 2?"))
     say("  ? how many files are here   a command lands in your line; Enter runs it")
     from . import voice
     gone = voice.missing()
     if gone and voice.player():
-        say("  spark voice clear           read aloud; downloads the voice (%d MB)" % voice._mb(sum(x["size"] for x in gone)))
+        say(hinted("  sk voice clear           read aloud; downloads the voice (%d MB)") % voice._mb(sum(x["size"] for x in gone)))
     door(line=NEW_SHELL_DOOR)
 
 
-DOOR = "next: spark awaken -- give this machine a personality and a look"
+DOOR = hinted("next: sk awaken -- give this machine a personality and a look")
 # setup's own shell has no spark on its PATH yet, so its line says where
-NEW_SHELL_DOOR = "next, in a new shell: spark awaken -- give this machine a personality and a look"
+NEW_SHELL_DOOR = hinted("next, in a new shell: sk awaken -- give this machine a personality and a look")
 OFFERED = os.path.join(STATE_DIR, "awaken-offered")
 
 
@@ -404,7 +404,7 @@ def door(once=False, line=DOOR):
 
 # get shows the warning first, then the selected program's terms.
 NOTICE_ID = "AGPL-3.0-only"
-NOTICE = ("* spark code is AGPL-3.0-only with no warranty -- see LICENSE",
+NOTICE = ("* sk code is AGPL-3.0-only with no warranty -- see LICENSE",
           "* a model can be wrong -- read a command before you run it")
 NOTICE_QUESTION = "go on"
 NOTICED = os.path.join(STATE_DIR, "notice-shown")
@@ -473,7 +473,7 @@ def _voice(want):
 
 
 KEYS_QUESTION = "add the keys"
-KEYS_NO = "* no key added -- spark keys on adds them"
+KEYS_NO = hinted("* no key added -- sk keys on adds them")
 
 
 def _keys(cfg, yes):
@@ -491,7 +491,7 @@ def _keys(cfg, yes):
     if yes or "KEYS" in config.parse_env(keys.KEYS_ENV) or state == "hook" or not path:
         return None
     ASKED = True
-    say("* spark adds one line to ~%s: PATH, TAB completion, ? words" % path[len(HOME):])
+    say("* sk adds one line to ~%s: PATH, TAB completion, ? words" % path[len(HOME):])
     say("   and the row above the prompt. It can also add these keys to %s:" % shell)
     for _, key, does, old in keys.rows(shell):
         say(("   %-7s %-36s %s" % (key, does, "replaces " + keys.plain(old) if old else "")).rstrip())
@@ -499,7 +499,7 @@ def _keys(cfg, yes):
     say("   %s and %s stay as they are" % (", ".join(held[:-1]), held[-1]))
     if any(key.startswith("Esc") for _, key, _, _ in keys.rows(shell)):
         say("   with the keys, " + keys.ESC_WAIT)
-    say("   spark keys moves one, or turns them all off")
+    say(hinted("   sk keys moves one, or turns them all off"))
     if question(KEYS_QUESTION, "yes").lower() in ("y", "yes"):
         return False
     say(KEYS_NO)
@@ -543,8 +543,8 @@ def _engine_probe(cfg, url, demo=True):
     fh = wire.forge_health(url, cfg=cfg)
     if isinstance(fh, dict):
         if not demo:
-            raise Abort("this is a spark machine -- spark client URL", 2)
-        raise Abort("%s is a spark machine -- spark client %s" % (url, url), 2)
+            raise Abort(hinted("this is an sk machine -- sk client URL"), 2)
+        raise Abort(hinted("%s is an sk machine -- sk client %s") % (url, url), 2)
     if fh == "down" or wire.health(url) not in ("ok", "loading"):
         if not demo:
             raise Abort("no answer -- start your llama-server first", 2)
@@ -617,7 +617,7 @@ def _join(name, user, opts, yes, voice=False, own="", keys_off=None):
     return _finish(config.load(), opts, voice, remote=True)
 
 
-STEPS = ("choose your settings", "save your choices", "set up spark", "check this machine")
+STEPS = ("choose your settings", "save your choices", "set up sk", "check this machine")
 
 
 def _step(n):
@@ -645,7 +645,7 @@ def _shown(cfg, opts, voice, remote, local):
     if rc:
         return rc
     if waiting:
-        todo = "still to install: %s -- %s, then sk setup again" % (waiting, packages.install_line(waiting.split()))
+        todo = hinted("still to install: %s -- %s, then sk setup again") % (waiting, packages.install_line(waiting.split()))
         ui.over("packages", ui.page.w("below") if ui.drawn else todo, bad=True)
         if ui.drawn:
             ui.left.append(todo)
@@ -656,9 +656,9 @@ def _shown(cfg, opts, voice, remote, local):
         ui.fetching([(total, lambda: total - sum(x["size"] for x in voicemod.missing()) + voicemod.partial())])
         if _voice(voice):
             rc = 1
-            ui.over("read-aloud", ui.page.w("below") if ui.drawn else "not set up -- sk voice clear", bad=True)
+            ui.over("read-aloud", ui.page.w("below") if ui.drawn else hinted("not set up -- sk voice clear"), bad=True)
             if ui.drawn:
-                ui.left.append(ui.page.w("read-aloud") + ": {sk voice clear}")
+                ui.left.append(ui.page.w("read-aloud") + hinted(": {sk voice clear}"))
     ui.go("check")
     ui.ready = True
     # as chosen, or an earlier install whose servers were off: apply starts none
@@ -728,17 +728,17 @@ def _finish(cfg, opts, voice, remote=False, local=False):
             for item in downloads:
                 item.finish()
     if waiting:
-        say("todo   packages     still to install: %s -- %s, then spark setup again"
+        say(hinted("todo   packages     still to install: %s -- %s, then sk setup again")
             % (waiting, packages.install_line(waiting.split())))
     if rc:
         return rc
     if not local and not remote:
-        say("* no model chosen -- spark model NAME, or spark client URL")
+        say(hinted("* no model chosen -- sk model NAME, or sk client URL"))
     if opts["serve"] and (local or remote or cfg.prefer_url):
         cfg = config.load()
         if local and not os.environ.get("SPARK_NO_APPLY"):
             if cfg.service != "auto":
-                say("* serving is off -- spark serve on starts the engine and page")
+                say(hinted("* serving is off -- sk serve on starts the engine and page"))
                 opts["demo"] = False
             else:
                 rc = _start(cfg, opts["demo"])
@@ -933,7 +933,7 @@ def _run(opts):
         # first thread write (spark model NAME), and a client of a FORGE
         # logs in with a token minted THERE -- a client never mints, the
         # FORGE it answers from is the account authority
-        say("skip   account      no model here -- on a client: spark user login NAME")
+        say(hinted("skip   account      no model here -- on a client: sk user login NAME"))
     else:
         _account(user, yes, opts["demo"])
     return _finish(config.load(), opts, voice, local=model != "none")

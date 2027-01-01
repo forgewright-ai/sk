@@ -17,7 +17,7 @@ import os
 import shutil
 import subprocess
 
-from . import CONFIG_DIR, MARK, SOUL_FILE, config, say
+from . import CONFIG_DIR, MARK, SOUL_FILE, config, hinted, say
 from . import vault
 
 SOUL_MAX = 4000
@@ -32,15 +32,15 @@ DEFAULT = (
 # the core and the personality together stay within SOUL_MAX
 PERSONALITY_MAX = SOUL_MAX - len(DEFAULT) - 2
 
-SOUL_USAGE = """%s soul -- who spark is
+SOUL_USAGE = hinted("""%s soul -- who sk is
 
-  spark soul                    who spark is now
-  spark soul edit               write your own (in $EDITOR)
-  spark soul edit --core        edit all of it, not only the personality
-  spark soul reset              back to the default
+  sk soul                       who sk is now
+  sk soul edit                  write your own (in $EDITOR)
+  sk soul edit --core           edit all of it, not only the personality
+  sk soul reset                 back to the default
 
   At most %d characters.
-""" % (MARK, SOUL_MAX)
+""") % (MARK, SOUL_MAX)
 
 
 def _paragraph(t):
@@ -155,7 +155,7 @@ def _show(cfg):
     say(t)
     if source == "file" and has_personality():
         say("")
-        say("Your own soul is in use (spark soul reset goes back).")
+        say(hinted("Your own soul is in use (sk soul reset goes back)."))
     return 0
 
 
@@ -254,5 +254,5 @@ def cmd_soul(args):
         return _edit(cfg, core="--core" in args[1:])
     if args[0] == "reset":
         return _reset()
-    say("spark soul -- no word %s; spark soul -h lists them" % args[0])
+    say(hinted("sk soul -- no word %s; sk soul -h lists them") % args[0])
     return 2

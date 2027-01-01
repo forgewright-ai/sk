@@ -181,7 +181,7 @@ grep -q 'config/spark/hook' "$HOME/$other" && bad "the marker line survived in $
 grep -q 'MINE=1' "$HOME/$other" && ok "$other kept its own lines" || bad "$other lost its content"
 if [ "$profile_guarded" = 1 ]; then
     [ -L "$HOME/.bash_profile" ] && cmp -s "$HOME/dotfiles/profile" "$T/profile.before" \
-        && printf '%s\n' "$out" | grep -qx "! ~/dotfiles/profile is in a git repository -- take spark's line out there" \
+        && printf '%s\n' "$out" | grep -qx "! ~/dotfiles/profile is in a git repository -- take sk's line out there" \
         && ok "an ancestor git marker: the rc target stays byte for byte, with a warning" || bad "ancestor marker protection"
 else
     [ -L "$HOME/.bash_profile" ] && [ "$(cat "$HOME/dotfiles/profile")" = "# my profile" ] \
@@ -198,10 +198,10 @@ state=$(cd "$HOME/.local/state/spark" && find . | sort | tr '\n' ' ')
 [ "$state" = ". ./account ./users ./users/ana ./users/ana/token.hash " ] && ok "state keeps only the sealed users and the account" || bad "state left: $state"
 conf=$(cd "$HOME/.config/spark" && find . | sort | tr '\n' ' ')
 [ "$conf" = ". ./memory ./models.env ./privacy-terms ./soul ./themes ./themes/mine.env " ] && ok "config keeps only soul, memory, models.env, themes, privacy-terms" || bad "config left: $conf"
-printf '%s\n' "$out" | grep -qE "^(ok +handback +spark's palette files left|would +handback +spark's palette files leave) ~/.config/spark" && ok "the look an older spark painted goes through the hand-back (one undo; without root the palette row waits)" || bad "handback row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -2 | tr '\n' ' ')"
-unexpected=$(printf '%s\n' "$out" | grep -E '^spark: |^! |^fail ' || true)
+printf '%s\n' "$out" | grep -qE "^(ok +handback +sk's palette files left|would +handback +sk's palette files leave) ~/.config/spark" && ok "the look an older spark painted goes through the hand-back (one undo; without root the palette row waits)" || bad "handback row: $(printf '%s\n' "$out" | grep -E ' handback ' | head -2 | tr '\n' ' ')"
+unexpected=$(printf '%s\n' "$out" | grep -E '^sk: |^! |^fail ' || true)
 if [ "$profile_guarded" = 1 ]; then
-    unexpected=$(printf '%s\n' "$unexpected" | grep -vxF "! ~/dotfiles/profile is in a git repository -- take spark's line out there" || true)
+    unexpected=$(printf '%s\n' "$unexpected" | grep -vxF "! ~/dotfiles/profile is in a git repository -- take sk's line out there" || true)
 fi
 [ -z "$unexpected" ] && ok "no unexpected failure (a refusing sudo is a todo row)" || bad "a step failed outright: $unexpected"
 printf '%s\n' "$out" | grep -q 'kept (yours): ' && printf '%s\n' "$out" | grep -q 'is gone from this machine' && ok "the summary names what stayed and says spark is gone" || bad "summary: $(printf '%s\n' "$out" | tail -6)"
@@ -234,7 +234,7 @@ out=$(SPARK_PORT=$port spark uninstall --yes --keep-packages 2>&1) || bad "unins
 cmp -s "$HOME/$other" "$T/want.rc" && ok "an rc file with a byte that is not UTF-8: the spark line goes, every other byte stays" || bad "non-UTF-8 rc: $(od -c "$HOME/$other" | head -3)"
 cmp -s "$HOME/tracked/shell/zprofile" "$T/tracked.before" && [ -L "$HOME/.zprofile" ] && [ "$(ls "$HOME/tracked/shell")" = zprofile ] \
     && ok "an rc link into a git work tree: the file is left byte for byte, the link stays" || bad "tracked rc changed: $(ls -la "$HOME/tracked/shell" 2>&1)"
-printf '%s\n' "$out" | grep -qx "! ~/tracked/shell/zprofile is in a git repository -- take spark's line out there" \
+printf '%s\n' "$out" | grep -qx "! ~/tracked/shell/zprofile is in a git repository -- take sk's line out there" \
     && ok "and one ! line names the file the line is in" || bad "no ! line for the tracked rc: $(printf '%s\n' "$out" | grep -E '^!|tracked' | head -3)"
 n=0; while kill -0 "$ours" 2>/dev/null && [ "$n" -lt 20 ]; do sleep 0.5; n=$((n + 1)); done
 kill -0 "$ours" 2>/dev/null && bad "spark's own llama-server (its --api-key-file) survived uninstall" || ok "a llama-server carrying spark's --api-key-file is spark's own: stopped"

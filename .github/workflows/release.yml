@@ -114,5 +114,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           assets="$RUNNER_TEMP/spark-release"
-          gh release create "$GITHUB_REF_NAME" --title "spark $GITHUB_REF_NAME" --notes-file notes.md --verify-tag \
+          gh release create "$GITHUB_REF_NAME" --title "sk $GITHUB_REF_NAME" --notes-file notes.md --verify-tag \
             "$assets/get" "$assets/sbom.cdx.json" "$assets/release-manifest.json"

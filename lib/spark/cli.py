@@ -13,7 +13,7 @@ import stat
 import sys
 import time
 
-from . import CONFIG_DIR, MARK, OFF_FLAG, REPO, WIDGETS_DIR, config, die, glyph, own_name, paged, paint, say, state_dir
+from . import CONFIG_DIR, MARK, OFF_FLAG, REPO, WIDGETS_DIR, config, die, glyph, hinted, own_name, paged, paint, say, state_dir
 from . import vault
 from . import bar, engine, forge, ledger, persona, session, version, wire
 from . import text as textmod
@@ -24,61 +24,61 @@ ANSWER_MAX = 300           # an answer IS the content: the widget fits it
 STDIN_TAIL = 6000          # what `explain` sends at most: the last 6 kB
 
 # Grammar rule 4: every verb answers -h first, signed per contract 8.
-LINE_USAGE = """spark line -- the prompt line, for the shell widgets
+LINE_USAGE = """sk line -- the prompt line, for the shell widgets
 
-  spark line --cwd D --shell S   read the prompt line on stdin; print the
+  sk line --cwd D --shell S      read the prompt line on stdin; print the
                                  command or the answer, then the hint, then
                                  a check that it worked, when there is one
-  spark line --paste             a pasted block on stdin: one line on what
+  sk line --paste                a pasted block on stdin: one line on what
                                  it does; nothing runs
 
   Commands keep their spaces. A command too long for one line is refused.
 """
-EXPLAIN_USAGE = """spark explain -- what went wrong, and the fix
+EXPLAIN_USAGE = hinted("""sk explain -- what went wrong, and the fix
 
   cmd 2>&1 | explain [words]  explain the output piped in (its last 6 kB)
   --reveal [N|auto|off]       the reply pace at a terminal
-"""
-LAST_USAGE = """spark last -- the last exchange
+""")
+LAST_USAGE = hinted("""sk last -- the last exchange
 
-  spark last                  the last question, the answer, the model and
+  sk last                     the last question, the answer, the model and
                               its speed
-"""
-STATUS_USAGE = """spark status -- what answers, and how this machine is set
+""")
+STATUS_USAGE = hinted("""sk status -- what answers, and how this machine is set
 
-  spark status                the model, the prompt line, the server, the
+  sk status                   the model, the prompt line, the server, the
                               soul, the memory, the last answer and what
                               the last check found
-  spark brain --porcelain     for a program: url<TAB>model<TAB>forge|model,
+  sk brain --porcelain        for a program: url<TAB>model<TAB>forge|model,
                               exit 1 when nothing answers (--fresh asks again)
-"""
-OFF_USAGE = """spark off -- turn the prompt line off, in every shell
+""")
+OFF_USAGE = hinted("""sk off -- turn the prompt line off, in every shell
 
-  spark off                   stop the ? line and the failure hint; Esc s
+  sk off                      stop the ? line and the failure hint; Esc s
                               still works
-"""
-ON_USAGE = """spark on -- turn the prompt line back on
+""")
+ON_USAGE = hinted("""sk on -- turn the prompt line back on
 
-  spark on                    ? words and words? ask the model again
-"""
-HISTORY_USAGE = """spark history -- the threads kept on this machine
+  sk on                       ? words and words? ask the model again
+""")
+HISTORY_USAGE = hinted("""sk history -- the threads kept on this machine
 
-  spark history               the newest threads and the fixes remembered
-  spark clear --history       remove every thread but the kept ones
-"""
-CLEAR_USAGE = """spark clear -- remove the history this machine keeps
+  sk history                  the newest threads and the fixes remembered
+  sk clear --history          remove every thread but the kept ones
+""")
+CLEAR_USAGE = hinted("""sk clear -- remove the history this machine keeps
 
-  spark clear --history       remove every turn and thread but the kept
-                              ones (/keep in spark chat), and what
-                              spark check --history shows
-"""
-VER_USAGE = """spark ver -- the version
+  sk clear --history          remove every turn and thread but the kept
+                              ones (/keep in sk chat), and what
+                              sk check --history shows
+""")
+VER_USAGE = hinted("""sk ver -- the version
 
-  spark ver                   the logo, the version, the license, the repo
+  sk ver                      the logo, the version, the license, the repo
                               (in a pipe or with --plain, one line: sk X.Y)
-  spark ver --credits         what spark uses and the notice
-  spark ver --sbom            what spark depends on, as CycloneDX JSON
-"""
+  sk ver --credits            what sk uses and the notice
+  sk ver --sbom               what sk depends on, as CycloneDX JSON
+""")
 
 
 def _help(args, usage):
@@ -526,7 +526,7 @@ ASK_AGAIN = "Answer again with a command that works on this machine."
 # held by the code. A small model explains the command where it should
 # give it. `the spark model`, `a spark user`: a noun phrase names none.
 OWN_AGAIN = "That answer names one of spark's own commands. Reply kind=cmd with the command itself in `command`."
-OWN_TOLD = "that is one of spark's commands -- asking for it"
+OWN_TOLD = "that is one of sk's commands -- asking for it"
 # The same for an answer that tells the user which program to run (`please
 # use wget or curl`, `use the 'crontab' command`, `use a tool like scp`):
 # the word after use, run, try, type, execute or via, past an article and
@@ -893,18 +893,23 @@ def _said(f):
             % f.word)
 
 
+def _hd(f):
+    """A finding's program as a person reads it."""
+    return _nw("sk" + f.head[5:] if _own(f) else f.head)
+
+
 def _gap(f):
     """A finding as the hint row says it: lowercase, no end mark."""
     if f.kind == "missing":
         return "%s is not on this machine" % _nw(f.head)
     if f.kind == "flag":
-        return "the %s %s has no %s" % (_nw(f.head), "help" if _own(f) else "manual", _nw(f.word))
+        return "the %s %s has no %s" % (_hd(f), "help" if _own(f) else "manual", _nw(f.word))
     if f.kind == "command":
         return "%s has no command %s" % (_nw(f.head), _nw(f.word))
     if f.kind == "verb":
         if f.head == "spark":
-            return "spark has no %s %s" % (_nw(f.word), "option" if f.word.startswith("-") else "command")
-        return "%s takes no %s" % (_nw(f.head), _nw(f.word))
+            return "sk has no %s %s" % (_nw(f.word), "option" if f.word.startswith("-") else "command")
+        return "%s takes no %s" % (_hd(f), _nw(f.word))
     if f.kind == "quote":
         return "%s is not closed" % _open(f)
     return "the command still holds %s" % _nw(f.word)
@@ -1847,12 +1852,12 @@ def speed(t):
 RECALL_LINES = 400
 RECALL_MAX = 16000
 
-RECALL_USAGE = """spark recall -- find a command you ran by what it did
+RECALL_USAGE = hinted("""sk recall -- find a command you ran by what it did
 
-  <history> | spark recall <words>   the history on stdin; up to 5 lines
+  <history> | sk recall <words>      the history on stdin; up to 5 lines
                                      of it that match, best first (Esc r
                                      at the prompt does this)
-"""
+""")
 
 
 def newest_history(history):
@@ -1889,7 +1894,7 @@ def cmd_recall(args):
     intent = " ".join(args).strip()
     history = textmod.stdin_text()
     if not intent:
-        print("! say what the command did -- spark recall <words>", file=sys.stderr)
+        print(hinted("! say what the command did -- sk recall <words>"), file=sys.stderr)
         return 1
     if not history.strip():
         print("! no history on stdin", file=sys.stderr)
@@ -2024,9 +2029,9 @@ def _health():
         n = int(d["counts"]["warn"]) + int(d["counts"]["fail"])
         age = time.time() - float(d["ts"])
     except (OSError, ValueError, KeyError, TypeError):
-        return "not run yet -- spark check"
+        return hinted("not run yet -- sk check")
     if n:
-        return "%d need%s you -- spark check" % (n, "s" if n == 1 else "")
+        return hinted("%d need%s you -- sk check") % (n, "s" if n == 1 else "")
     return "ok, %s ago" % check._span(age)
 
 
@@ -2053,7 +2058,7 @@ def cmd_status(args, _bare=False):
             say("%s %s" % (glyph("warn"), e.hint))
         return 0
     from . import is_wsl
-    say("%s %s's spark on %s%s" % (glyph("hammer"), cfg.user, cfg.name, " (WSL 2)" if is_wsl() else ""))
+    say("%s %s's sk on %s%s" % (glyph("hammer"), cfg.user, cfg.name, " (WSL 2)" if is_wsl() else ""))
     t0 = time.time()
     try:
         url, model, is_forge = wire.resolve_brain(cfg, fresh=True)
@@ -2068,22 +2073,22 @@ def cmd_status(args, _bare=False):
     except wire.BrainError as e:
         say("  model    " + e.hint)
     w = live_widgets()
-    say("  prompt   %s" % ("off -- spark on turns it on" if os.path.exists(OFF_FLAG)
+    say("  prompt   %s" % (hinted("off -- sk on turns it on") if os.path.exists(OFF_FLAG)
                            else "on in %s" % ", ".join(sorted({x[0] for x in w})) if w else "on, no shell loaded yet"))
     st = engine.service_state(cfg)
     if wire.plain(cfg):
-        say("  service  your engine -- spark never starts or stops it")
+        say("  service  your engine -- sk never starts or stops it")
     else:
-        say("  service  %s" % {"loaded": "always on", "disabled": "off -- spark serve on starts it",
+        say("  service  %s" % {"loaded": "always on", "disabled": hinted("off -- sk serve on starts it"),
                                "absent": "starts when needed"}[st])
     from . import memory, soul
     _, source = soul.read(cfg)
     if source == "file":
         say("  soul     yours, %d characters" % len(soul.text(cfg)))
     elif source == "env":
-        say("  soul     from SPARK_PERSONA_EXTRA -- spark soul edit moves it")
+        say(hinted("  soul     from SPARK_PERSONA_EXTRA -- sk soul edit moves it"))
     else:
-        say("  soul     built in -- spark soul edit makes it yours")
+        say(hinted("  soul     built in -- sk soul edit makes it yours"))
     nf = len(memory.facts(cfg))
     say("  memory   %s" % ("%d fact%s" % (nf, "" if nf == 1 else "s") if cfg.memory else "off"))
     n = forge.thread_count()
@@ -2093,7 +2098,7 @@ def cmd_status(args, _bare=False):
     say("  check    " + _health())
     runs = bar.waiting()
     if runs:
-        say("  runs     %s -- spark do --review" % runs)
+        say(hinted("  runs     %s -- sk do --review") % runs)
     return 0
 
 
@@ -2113,7 +2118,7 @@ def cmd_off(args):
     was = os.path.exists(OFF_FLAG)
     os.close(vault.open_private(OFF_FLAG, os.O_WRONLY | os.O_CREAT | os.O_APPEND))
     if not was:
-        say("%s the prompt line is off -- spark on turns it back on" % glyph("hammer"))
+        say(hinted("%s the prompt line is off -- sk on turns it back on") % glyph("hammer"))
     from . import check
     check.refresh()
     return 0
@@ -2155,7 +2160,7 @@ def cmd_clear(args):
         return 2
     if args != ["--history"]:
         bad = next((a for a in args if a != "--history"), args[0])
-        say("spark clear -- no word %s; spark clear -h lists them" % bad)
+        say(hinted("sk clear -- no word %s; sk clear -h lists them") % bad)
         return 2
     return _clear_history()
 

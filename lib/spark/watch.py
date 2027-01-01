@@ -50,7 +50,7 @@ import stat
 import sys
 import time
 
-from . import MARK, config, say, session, wire
+from . import MARK, config, hinted, say, session, wire
 from . import text as textmod
 
 WINDOW_LINES = 40       # a window closes at this many lines...
@@ -86,14 +86,14 @@ RETRIES = 3             # a look the model was too busy for, tried again at the 
 DRAIN_WAIT = 0.05       # seconds a read waits for the rest of a burst
 DRAIN_MAX = 2 * FILE_BYTES  # a first read this big and still going is a live stream
 
-WATCH_USAGE = """spark watch -- one line when a stream matches what you ask
+WATCH_USAGE = hinted("""sk watch -- one line when a stream matches what you ask
 
-  <stream> | spark watch <words>   say nothing until a line matches the
+  <stream> | sk watch <words>      say nothing until a line matches the
                                    words, then one line quoting it
 
-  From a pipe: tail -f app.log | spark watch "a 500 appears"
-               journalctl -f  | spark watch "anything about the disk"
-"""
+  From a pipe: tail -f app.log | sk watch "a 500 appears"
+               journalctl -f  | sk watch "anything about the disk"
+""")
 
 
 def own_line(line):
@@ -300,7 +300,7 @@ def cmd_watch(args):
     instruction = " ".join(args).strip()
     if sys.stdin.isatty() or not instruction:
         say(WATCH_USAGE.rstrip())
-        say("\n  to ask spark: spark %s" % (instruction or "<words>"))
+        say(hinted("\n  to ask sk: sk %s") % (instruction or "<words>"))
         return 2
     cfg = config.load()
     shell = os.path.basename(os.environ.get("SHELL") or "sh")
@@ -354,9 +354,9 @@ def _lines(data, eof):
 def _too_big(looks, size):
     """The refusal before the first look: a finished input past the looks a
     file may take, and what fits instead."""
-    print("%s watch -- %s on stdin would take about %d looks of the model, past the %d a file may take: "
-          "grep finds a line in it at once, spark read --part N reads 16 kB of it, and "
-          "tail -f FILE | spark watch WORDS watches what comes next"
+    print(hinted("%s watch -- %s on stdin would take about %d looks of the model, past the %d a file may take: "
+                "grep finds a line in it at once, sk read --part N reads 16 kB of it, and "
+                "tail -f FILE | sk watch WORDS watches what comes next")
           % (MARK, "%.1f MB" % (size / 1e6) if size >= 1e6 else "%d kB" % max(1, size // 1000), looks,
              FILE_LOOKS_MAX), file=sys.stderr)
     return 2
@@ -393,8 +393,8 @@ def _finished(cfg, shell, instruction, lines, min_gap, bound=False):
 def _unseen(n):
     """The one line that says lines went by and the model never saw them."""
     if n:
-        print("! %d line%s went by unseen: the stream outran the model -- a file reads whole as "
-              "spark watch WORDS < FILE" % (n, "" if n == 1 else "s"), file=sys.stderr, flush=True)
+        print(hinted("! %d line%s went by unseen: the stream outran the model -- a file reads whole as "
+                    "sk watch WORDS < FILE") % (n, "" if n == 1 else "s"), file=sys.stderr, flush=True)
     return 0
 
 

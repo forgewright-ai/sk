@@ -283,9 +283,9 @@ def selftest():
         spark_bin = os.path.join(clone, "bin", "spark")
         with open(spark_bin, encoding="utf-8") as f:
             src = f.read()
-        ok("is spark ok: every check" in src, "the selftest finds the help row it changes")
+        ok("is sk ok: every check" in src, "the selftest finds the help row it changes")
         with open(spark_bin, "w", encoding="utf-8") as f:
-            f.write(src.replace("is spark ok: every check", "is spark ok: each check"))
+            f.write(src.replace("is sk ok: every check", "is sk ok: each check"))
         found = judge(clone)
         ok(any("`spark help` differs" in x for x in found), "a help row changed is a finding: %s" % found)
         g("checkout", "--", "bin")

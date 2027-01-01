@@ -62,8 +62,8 @@ SIGNERS='spark-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIPxy
 spark-release namespaces="git" ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIMCRdVeOd7uKxeWTPirA7aGMP14tgATI52hhxkvsPSta'
 
 notice() { printf 'NOTICE: %s\n' "$*"; }
-refuse() { printf 'spark get: %s\n' "$*" >&2; exit 1; }
-wrong() { printf 'spark get: %s\n' "$*" >&2; exit 2; }
+refuse() { printf 'sk get: %s\n' "$*" >&2; exit 1; }
+wrong() { printf 'sk get: %s\n' "$*" >&2; exit 2; }
 # Read, verify and check out release objects without Git's local replacements.
 release_git() {
     repo=$1; shift
@@ -109,7 +109,7 @@ pick() {
 
 # The installer and the selected checkout can have different terms.
 terms() {
-    printf 'spark get -- installs spark in %s (no sudo)\n' "$1"
+    printf 'sk get -- installs sk in %s (no sudo)\n' "$1"
     printf '%s\n' \
         '* installer is AGPL-3.0-only with no warranty' \
         '* a model can be wrong -- read a command before you run it'
@@ -160,9 +160,9 @@ main() {
             # MicroOS and Aeon carry transactional-update; SPARK_OSTREE_BOOTED
             # pins the mark in tests
             [ ! -e "${SPARK_OSTREE_BOOTED:-/run/ostree-booted}" ] \
-                || refuse "an atomic system (rpm-ostree): no package manager to install with -- Fedora Workstation or Server runs spark"
+                || refuse "an atomic system (rpm-ostree): no package manager to install with -- Fedora Workstation or Server runs sk"
             ! command -v transactional-update >/dev/null 2>&1 \
-                || refuse "an atomic system (transactional-update): no package manager to install with -- openSUSE Tumbleweed runs spark"
+                || refuse "an atomic system (transactional-update): no package manager to install with -- openSUSE Tumbleweed runs sk"
             # the family by its package manager: the fix line below names it
             if command -v apt-get >/dev/null 2>&1; then fix="sudo apt-get install -y git openssh-client python3 curl"
             elif command -v pacman >/dev/null 2>&1; then fix="sudo pacman -S --needed git openssh python curl"
@@ -174,7 +174,7 @@ main() {
             # flavour, its loader at /lib/ld-musl-*.so.1) has nothing to run
             # it; SPARK_LD_MUSL pins the pattern in tests
             for f in ${SPARK_LD_MUSL:-/lib/ld-musl-*.so.1}; do
-                [ ! -e "$f" ] || refuse "musl libc: the pinned engine is a glibc build -- Void's glibc flavour runs spark"
+                [ ! -e "$f" ] || refuse "musl libc: the pinned engine is a glibc build -- Void's glibc flavour runs sk"
             done
             case $(uname -m) in
                 x86_64|aarch64) ;;
@@ -208,27 +208,27 @@ main() {
         if git -C "$dir" symbolic-ref -q HEAD >/dev/null 2>&1; then
             notice "the existing branch checkout is not release-verified"
             git -C "$dir" pull -q --ff-only || refuse "git pull --ff-only failed in $show -- git -C $show status says why"
-            cloned "$show is spark already: pulled"
+            cloned "$show is sk already: pulled"
         else
             cur=$(git -C "$dir" describe --tags --exact-match 2>/dev/null) || cur=""
             if [ -z "$(git -C "$dir" tag -l 'v[0-9]*')" ]; then
                 notice "the existing checkout has no release tags and is not release-verified"
-                cloned "$show is spark already: at ${cur:-no tag}"
+                cloned "$show is sk already: at ${cur:-no tag}"
             else
                 # an update: the clone's own allowed-signers, forward only
                 pick "$dir" allowed-signers forward
                 [ -z "$skipped" ] || printf '!      clone        skipped %s\n' "$skipped"
                 [ -n "$found" ] || refuse "no signed release ahead of $show: refused -- it stays at ${cur:-an untagged commit}"
                 if [ "$found_commit" = "$(release_git "$dir" rev-parse HEAD)" ]; then
-                    cloned "$show is spark already: at $found"
+                    cloned "$show is sk already: at $found"
                 else
                     checkout_release "$dir" || refuse "git checkout --detach $found failed in $show"
-                    cloned "$show is spark already: moved to $found"
+                    cloned "$show is sk already: moved to $found"
                 fi
             fi
         fi
     elif [ -L "$dir" ] || { [ -e "$dir" ] && [ -n "$(ls -A "$dir" 2>/dev/null)" ]; }; then
-        refuse "$show exists and is not spark -- move it or set SPARK_HOME"
+        refuse "$show exists and is not sk -- move it or set SPARK_HOME"
     else
         # Verify and check out in a private sibling, not at the destination.
         # On failure, remove only our stage; the destination may not be ours.
@@ -289,12 +289,12 @@ main() {
     SPARK_NOTICE_SHOWN=
     case $(release_git "$dir" show HEAD:LICENSE 2>/dev/null | head -n 2) in
         'MIT License'*)
-            printf '%s\n' '* spark code is MIT licensed and comes with no warranty -- see LICENSE'
+            printf '%s\n' '* sk code is MIT licensed and comes with no warranty -- see LICENSE'
             SPARK_NOTICE_SHOWN=1 ;;
         *'GNU AFFERO GENERAL PUBLIC LICENSE'*)
             case $(release_git "$dir" show HEAD:NOTICE 2>/dev/null | head -n 5) in
                 *'SPDX-License-Identifier: AGPL-3.0-only')
-                    printf '%s\n' '* spark code is AGPL-3.0-only with no warranty -- see LICENSE'
+                    printf '%s\n' '* sk code is AGPL-3.0-only with no warranty -- see LICENSE'
                     SPARK_NOTICE_SHOWN=AGPL-3.0-only ;;
             esac ;;
     esac

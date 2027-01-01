@@ -22,7 +22,7 @@ import sys
 import tempfile
 import time
 
-from . import distro, init_shape, is_wsl, runit_live  # noqa: E402  (the OS facts, beside os_pretty)
+from . import distro, init_shape, is_wsl, hinted, runit_live  # noqa: E402  (the OS facts, beside os_pretty)
 from . import bounded, vault
 from . import (ALERT_FILE, BIN_DIR, CACHE_DIR, CHECK_HISTORY, CHECK_JSON, CHECK_LOCK, HOME, IS_MAC, MARK, OS, REPO,
                STATE_DIR, config, glyph, log_exc, packages, page, run, say, state_dir, version)
@@ -145,16 +145,16 @@ def row_packages(ctx):
         return ok("nothing to install")
     rc, out = ctx.sh(["sh", os.path.join(ctx.repo, "bootstrap.sh"), "--list-packages"], 30)
     if rc != 0:
-        return fail("could not list the packages", "spark update")
+        return fail("could not list the packages", hinted("sk update"))
     pkgs = out.split()
     if not pkgs:
         return ok("nothing to install")
     have = packages.installed(pkgs)
     if have is None:
-        return fail("no package manager spark knows (%s)" % (packages.manager() or "apt, pacman, xbps, dnf or zypper"))
+        return fail("no package manager sk knows (%s)" % (packages.manager() or "apt, pacman, xbps, dnf or zypper"))
     missing = [p for p in pkgs if p not in have]
     if missing:
-        return fail("%d of %d missing: %s" % (len(missing), len(pkgs), " ".join(missing[:6])), "spark update")
+        return fail("%d of %d missing: %s" % (len(missing), len(pkgs), " ".join(missing[:6])), hinted("sk update"))
     return ok("all %d installed" % len(pkgs))
 
 
@@ -164,13 +164,13 @@ def row_configs(ctx):
     rc, out = ctx.sh(["sh", script, "--dry-run"], 60)
     lines = out.splitlines()
     if rc != 0:
-        return fail("could not check the files: %s" % (lines[-1] if lines else "no output"), "spark update")
+        return fail("could not check the files: %s" % (lines[-1] if lines else "no output"), hinted("sk update"))
     would = [re.match(r"^would (?:link|render|back up)\s+(.*)$", l) for l in lines if l.startswith("would")]
     done = [l for l in lines if l.startswith("ok ")]
     if would:
         names = sorted({os.path.basename(m.group(1)) for m in would if m})
         more = ", and %d more" % (len(names) - 2) if len(names) > 2 else ""
-        return fail("%d not in place: %s%s" % (len(names), ", ".join(names[:2]), more), "spark update")
+        return fail("%d not in place: %s%s" % (len(names), ", ".join(names[:2]), more), hinted("sk update"))
     return ok("%d files in place" % len(done))
 
 
@@ -179,7 +179,7 @@ def row_tools(ctx):
     from . import lifecycle
     rc, out = ctx.sh(["sh", os.path.join(ctx.repo, "bootstrap.sh"), "--list-tools"], 30)
     if rc != 0:
-        return fail("could not list the tools", "spark update")
+        return fail("could not list the tools", hinted("sk update"))
     bad, names = [], []
     for line in out.splitlines():
         if "\t" not in line:
@@ -194,10 +194,10 @@ def row_tools(ctx):
         if not os.path.islink(link) or os.path.realpath(link) != os.path.realpath(os.path.join(ctx.repo, rel)):
             bad.append(name)
     if bad:
-        return fail("not in ~/.local/bin: %s" % " ".join(bad), "spark update")
+        return fail("not in ~/.local/bin: %s" % " ".join(bad), hinted("sk update"))
     found = shutil.which("spark")
     if found and os.path.realpath(found) != os.path.realpath(os.path.join(BIN_DIR, "spark")):
-        return warn("another spark comes first on PATH: %s" % found, "put ~/.local/bin first on PATH")
+        return warn("another sk comes first on PATH: %s" % found, "put ~/.local/bin first on PATH")
     return ok("%s in ~/.local/bin" % " and ".join([", ".join(names[:-1])] * (len(names) > 1) + names[-1:]))
 
 
@@ -214,8 +214,8 @@ def row_engine(ctx):
     d = engine.engine_dir(ctx.cfg)
     if not os.access(os.path.join(d, "llama-server"), os.X_OK):
         if ctx.cfg.model_choice.strip().lower() == "none":
-            return na("no model chosen", "spark model NAME")
-        return fail("missing", "spark update")
+            return na("no model chosen", hinted("sk model NAME"))
+        return fail("missing", hinted("sk update"))
     flavour = ""
     try:
         with open(os.path.join(d, "flavour"), encoding="utf-8") as f:
@@ -236,7 +236,7 @@ def row_engine(ctx):
     build = engine.backend(ctx.cfg)
     if not ctx.cfg.engine_dir and flavour.startswith("ubuntu-") and ("vulkan" in flavour) != (build == "vulkan"):
         return warn("the %s build is here, this machine wants %s" % ("vulkan" if "vulkan" in flavour else "cpu", build),
-                    "spark update")
+                    hinted("sk update"))
     return ok(" ".join(x for x in (name, flavour, "(%s)" % where if where else "") if x))
 
 
@@ -257,10 +257,10 @@ def row_git(ctx):
         rc3, cur = ctx.sh(g + ["describe", "--tags", "--exact-match"], 10)
         cur = cur.strip() if rc3 == 0 else ""
         if not cur:
-            return warn("not on a release", "spark update")
+            return warn("not on a release", hinted("sk update"))
         if not newest or cur == newest:
             return ok("%s, the newest" % cur)
-        return warn("%s; %s is out" % (cur, newest), "spark update")
+        return warn("%s; %s is out" % (cur, newest), hinted("sk update"))
     dirty = len(out.splitlines())
     rc, out = ctx.sh(g + ["rev-list", "--left-right", "--count", "HEAD...@{upstream}"], 20)
     problems = []
@@ -276,7 +276,7 @@ def row_git(ctx):
             problems.append("%d behind origin" % behind)
     if problems:
         mine = dirty or rc != 0 or ahead
-        return warn(", ".join(problems), "commit and push" if mine else "spark update")
+        return warn(", ".join(problems), "commit and push" if mine else hinted("sk update"))
     return ok("clean and pushed")
 
 
@@ -303,9 +303,9 @@ def row_signed(ctx):
     if who:
         return ok("%s signed by %s" % (cur, who))
     if why.startswith("not signed"):
-        return warn("%s is not signed" % cur, "spark update")
+        return warn("%s is not signed" % cur, hinted("sk update"))
     if why.startswith("named"):
-        return warn("%s is %s" % (cur, why), "spark update")
+        return warn("%s is %s" % (cur, why), hinted("sk update"))
     return warn("%s %s" % (cur, why), "install openssh and git 2.34 or newer")
 
 
@@ -317,7 +317,7 @@ def row_hooks(ctx):
     got = out.strip()
     if rc == 0 and (got == ".githooks" or os.path.abspath(os.path.join(ctx.repo, got)) == want):
         return ok("commit hooks on")
-    return fail("commit hooks off", "spark update")
+    return fail("commit hooks off", hinted("sk update"))
 
 
 
@@ -403,7 +403,7 @@ def row_services(ctx):
         parts.append("forge %s" % (words[s] if s in ("loaded", "daemon", "installed") else "off"))
         if s == "installed":
             worst = FAIL
-        remedy = "spark update" if worst == FAIL else ""
+        remedy = hinted("sk update") if worst == FAIL else ""
         return Row(worst, SEP.join(parts), remedy)
     from . import engine, lifecycle
     runit = init_shape() == "runit"
@@ -426,7 +426,7 @@ def row_services(ctx):
         en, ac = _systemd_user(ctx, "spark-check.timer")
         if not en:
             if is_wsl():
-                return na("no user systemd (WSL 2)", "[boot] systemd=true in /etc/wsl.conf; wsl --shutdown; spark update")
+                return na("no user systemd (WSL 2)", hinted("[boot] systemd=true in /etc/wsl.conf; wsl --shutdown; sk update"))
             return na("no user systemd here")
         parts = ["check %s" % _unit_word(en, ac)]
     worst, remedies = OK, []
@@ -446,7 +446,7 @@ def row_services(ctx):
                 parts.append("serve %s" % sac)
             elif engine.server_pids(ctx.cfg.port):
                 parts.append("serve started by hand")
-                remedies.append("spark serve off; spark serve on")
+                remedies.append(hinted("sk serve off; sk serve on"))
             else:
                 parts.append("serve %s" % sac)
                 remedies.append(engine.restart_line("serve"))
@@ -485,7 +485,7 @@ def row_services(ctx):
         worst = FAIL
     else:
         parts.append("forge off")
-    remedy = "spark update" if worst == FAIL else "; ".join(remedies) if worst == WARN else ""
+    remedy = hinted("sk update") if worst == FAIL else "; ".join(remedies) if worst == WARN else ""
     return Row(worst, SEP.join(parts), remedy)
 
 
@@ -511,7 +511,7 @@ def row_ai(ctx):
     if not which("spark"):
         missing.append("spark on PATH")
     if missing:
-        return warn("missing: %s" % ", ".join(missing), "spark update")
+        return warn("missing: %s" % ", ".join(missing), hinted("sk update"))
     return ok(", ".join(parts))
 
 
@@ -554,9 +554,9 @@ def row_models(ctx):
     bad = [r for r in rows if r["status"] == "bad"]
     if bad:
         names = ", ".join(r["name"] for r in bad)
-        return warn("damaged: %s" % names, "spark model rm %s; spark model %s" % (bad[0]["name"], bad[0]["name"]))
+        return warn("damaged: %s" % names, hinted("sk model rm %s; sk model %s") % (bad[0]["name"], bad[0]["name"]))
     if any(r["status"] == "unverified" for r in rows):
-        return warn("unverified model outside the catalog", "spark model verify")
+        return warn("unverified model outside the catalog", hinted("sk model verify"))
     age = _short_age(time.time() - min(r["at"] for r in rows))
     return ok("%d file%s intact, checked %s ago" % (len(rows), "" if len(rows) == 1 else "s", age))
 
@@ -579,17 +579,17 @@ def row_prompt(ctx):
     files = [os.path.join(ctx.home, ".config", "spark", "widget." + sh) for sh in ("bash", "zsh")]
     absent = [os.path.basename(f) for f in files if not os.path.isfile(f)]
     if absent:
-        return warn("missing: %s" % " ".join(absent), "spark update")
+        return warn("missing: %s" % " ".join(absent), hinted("sk update"))
     # the rc hook: the one marked line in the rc file, or not
     shell = site.login_shell()
     state, rc = site.rc_hook_state(shell)
     if state == "missing":
         if rc is None:
             return warn("%s has no prompt line (bash 4+ or zsh do)" % shell, "chsh -s /bin/zsh")
-        return warn("%s lacks the spark line" % ctx.short(rc), "spark update")
+        return warn("%s lacks the sk line" % ctx.short(rc), hinted("sk update"))
     live = cli.live_widgets()
     if os.path.exists(OFF_FLAG):
-        return na("switched off", "spark on")
+        return na("switched off", hinted("sk on"))
     if not live:
         if ctx.cfg.headless:
             return na("no shell open")
@@ -618,9 +618,9 @@ def row_failure(ctx):
         except OSError:
             stale.append("widget." + sh)
     if stale:
-        return warn("old widget: %s" % ", ".join(stale), "spark update")
+        return warn("old widget: %s" % ", ".join(stale), hinted("sk update"))
     if os.path.exists(OFF_FLAG):
-        return na("switched off", "spark on")
+        return na("switched off", hinted("sk on"))
     armed, old = [], 0
     try:
         names = os.listdir(WIDGETS_DIR)
@@ -665,7 +665,7 @@ def row_completion(ctx):
         except OSError:
             missing.append("hook." + sh)
     if missing:
-        return warn("missing: %s" % ", ".join(missing), "spark update")
+        return warn("missing: %s" % ", ".join(missing), hinted("sk update"))
     return ok("bash and zsh")
 
 
@@ -680,20 +680,20 @@ def row_serve(ctx):
     url = wire.serve_url()
     if not url:
         return na({"loaded": "starting", "disabled": "off", "absent": "not running"}[st],
-                  "spark serve on" if st != "disabled" else "")
+                  hinted("sk serve on") if st != "disabled" else "")
     h = wire.health(url)
     # an engine that is down, or hangs, listens nowhere: no address to compare
     if (st == "loaded" or ctx.cfg.own("SPARK_SERVE_HOST")) and (h != "down" or engine.bound_host(ctx.cfg)):
         want = ctx.cfg.own("SPARK_SERVE_HOST", "127.0.0.1")
         if url != "http://%s:%d" % (want, ctx.cfg.port) or (
                 engine.live_args(ctx.cfg) and engine.bound_host(ctx.cfg) != want):
-            return warn("engine address differs from spark.env", "spark update")
+            return warn("engine address differs from spark.env", hinted("sk update"))
     host = url.split("//")[-1].split(":")[0]
     if h == "ok":
         ip = lan_ip() if host not in ("127.0.0.1", "localhost") else ""
         if ip and host not in (ip, ctx.cfg.serve_host):
             return warn("serving on %s, but this machine is %s now" % (host, ip),
-                        "spark serve off; spark serve on" if st == "absent" else engine.restart_line("serve"))
+                        hinted("sk serve off; sk serve on") if st == "absent" else engine.restart_line("serve"))
         try:
             served = wire.models(ctx.cfg, url)
         except wire.BrainError:
@@ -714,7 +714,7 @@ def row_serve(ctx):
         # this machine, which nothing spark serves needs (engine.outbound)
         out = engine.outbound(engine.own_pids(ctx.cfg))
         if out:
-            return warn(where + ", with a connection out to " + ", ".join(out[:3]), "spark serve off")
+            return warn(where + ", with a connection out to " + ", ".join(out[:3]), hinted("sk serve off"))
         argv = engine.live_args(ctx.cfg)
         if argv is None:
             return ok(where)
@@ -722,11 +722,11 @@ def row_serve(ctx):
         if cache == engine.host_cache_budget(ctx.cfg) or (cache and "--cache-ram" in ctx.cfg.extra_args):
             return ok(where)
         return warn(where + ", started with old settings",
-                    "spark serve off; spark serve on" if st == "absent" else engine.restart_line("serve"))
+                    hinted("sk serve off; sk serve on") if st == "absent" else engine.restart_line("serve"))
     if h == "loading":
         return warn("loading the model -- ask again in a moment")
     return warn("nothing answers at %s" % url.split("//")[-1],
-                engine.restart_line("serve") if st == "loaded" else "spark serve off")
+                engine.restart_line("serve") if st == "loaded" else hinted("sk serve off"))
 
 
 def _page_restart(ctx):
@@ -746,8 +746,8 @@ def row_forge(ctx):
     url = forge_url()
     if not url:
         if ctx.cfg.forge == "off":
-            return na("off", "spark serve on")
-        return na("not started", "spark serve on")
+            return na("off", hinted("sk serve on"))
+        return na("not started", hinted("sk serve on"))
     problems, loose = [], []
     tok = ctx.cfg.forge_token_file
     if not os.path.exists(tok) or os.stat(tok).st_mode & 0o077:
@@ -767,16 +767,16 @@ def row_forge(ctx):
             return warn("serving on %s, but this machine is %s now" % (host, ip), _page_restart(ctx))
         up = fh.get("upstream") or "down"
         if up != "ok":
-            return warn("at %s, but the engine is %s" % (where, up), "spark serve on")
+            return warn("at %s, but the engine is %s" % (where, up), hinted("sk serve on"))
         # a converge that moved the tree leaves the unit serving the OLD
         # code with every row green: the health's version must match
         ver, mine = str(fh.get("version") or ""), version.version()
         if ver and mine and ver != mine:
-            return warn("the page runs %s, spark is %s" % (ver, mine), _page_restart(ctx))
+            return warn("the page runs %s, sk is %s" % (ver, mine), _page_restart(ctx))
         return ok("at %s, %s" % (where, config.model_name(str(fh.get("model") or "-"))))
     if fh is None:
         return warn("something else answers at %s" % where, _page_restart(ctx))
-    return warn("nothing answers at %s" % where, "spark serve on")
+    return warn("nothing answers at %s" % where, hinted("sk serve on"))
 
 
 @row("CAPABILITY")
@@ -785,20 +785,20 @@ def row_ember(ctx):
     pair = engine.chosen_rows(ctx.cfg)
     er = pair.get("ember")
     if ctx.cfg.ember_model == "none" or not er:
-        return na("no chat model", "spark model --chat NAME")
+        return na("no chat model", hinted("sk model --chat NAME"))
     budget = mem_total_gb() * ctx.cfg.ai_budget / 100.0
     need = er[5] + (pair["spark"][5] if pair.get("spark") else 0.0)
     name = er[0]
     if need > budget:
         return warn("the two models need %.0f GB, the budget is %.0f GB" % (need, budget),
-                    "spark model --chat list")
+                    hinted("sk model --chat list"))
     if not engine.model_file(ctx.cfg, "ember"):
-        return warn("%s not downloaded" % name, "spark update")
+        return warn("%s not downloaded" % name, hinted("sk update"))
     url = wire.serve_url()
     if url and wire.health(url) == "ok":
         st = engine.models_status(ctx.cfg, url).get("ember")
         if st and st != "loaded":
-            return warn("%s not loaded" % name, "spark serve on")
+            return warn("%s not loaded" % name, hinted("sk serve on"))
         if st == "loaded":
             return ok("%s, loaded" % name)
     return ok(name)
@@ -832,12 +832,12 @@ def row_peer(ctx):
             me = users.account()[0] if wire.account_token(ctx.cfg, ctx.cfg.peer_ai_url) else ""
             if not me:
                 parts.append("no login")
-                worst, remedy = WARN, "spark user add NAME on %s, then spark user login NAME" % host
+                worst, remedy = WARN, hinted("sk user add NAME on %s, then sk user login NAME") % host
             else:
                 st = ctx.cached("peer-login", 300, lambda: _peer_status(ctx.cfg, "/api/threads?n=1"))
                 if st in (401, 403):
                     parts.append("login %s refused" % me)
-                    worst, remedy = WARN, "spark user add %s on %s, then spark user login %s" % (me, host, me)
+                    worst, remedy = WARN, hinted("sk user add %s on %s, then sk user login %s") % (me, host, me)
                 elif st == 200:
                     parts.append("login %s accepted" % me)
     if ctx.cfg.peer_ssh:
@@ -923,18 +923,18 @@ def row_https(ctx):
             return na("%s does not answer" % host)
         if err:
             return warn("%s is not trusted here: %s" % (host, err),
-                        "spark client %s --pin FINGERPRINT (spark serve --login there shows it), or --ca FILE" % peer)
+                        hinted("sk client %s --pin FINGERPRINT (sk serve --login there shows it), or --ca FILE") % peer)
         pc = tls.peer_certificate(peer)
         days = int(tls.days_left(pc[1])) if pc and pc[1]["not_after"] else -1
         return ok("%s trusted%s" % (host, ", %d days left" % days if days >= 0 else ""))
     if not cfg.forge_cert:
         from .wire import loopback_host
-        remedy = "spark serve https CERT KEY, or spark serve https own"
+        remedy = hinted("sk serve https CERT KEY, or sk serve https own")
         if cfg.forge_host and not loopback_host(cfg.forge_host.lower()):
             return warn("configured page address needs https", remedy + "; or clear SPARK_FORGE_HOST for local use")
         return na("configured for local http only", remedy)
     own = tls.is_own(cfg.forge_cert)
-    again = "spark serve https own" if own else "spark serve https CERT KEY"
+    again = hinted("sk serve https own") if own else hinted("sk serve https CERT KEY")
     try:
         info = tls.check_pair(cfg.forge_cert, cfg.forge_key)
     except tls.TlsError as e:
@@ -955,9 +955,9 @@ def row_https(ctx):
             return warn("the page at %s does not serve this pair: %s" % (url.split("//")[-1], err), _page_restart(ctx))
     if days < 14:
         return warn("%s ends in %d days" % (names, days),
-                    "spark check from the timer renews it; %s mints it now" % again if own else "%s with the renewed pair" % again)
+                    hinted("sk check from the timer renews it; %s mints it now") % again if own else "%s with the renewed pair" % again)
     if cfg.own("SPARK_FORGE_NETWORKS") and url.startswith("https://127.0.0.1:"):
-        return na("Wi-Fi paused, page local only", "spark serve https --wifi status")
+        return na("Wi-Fi paused, page local only", hinted("sk serve https --wifi status"))
     return ok("%s, %d days left%s%s" % (names, days, renewed, ", the root on each device" if own else ""))
 
 
@@ -988,21 +988,21 @@ def row_voice(ctx):
     s = voice.status(ctx.cfg, ctx.repo)
     m = s["mode"]
     if m == "off":
-        return na("off", "spark voice clear   (reads aloud)")
+        return na("off", hinted("sk voice clear   (reads aloud)"))
     if not s["pinned"]:
         return warn("%s, but there is no voice download for this machine" % m)
     if s["missing"]:
         return warn("%s, but parts are missing: %s (%d MB)" % (m, ", ".join(s["missing"]), s["missing_mb"]),
-                    "spark voice %s" % m)
+                    hinted("sk voice %s") % m)
     if not s["player"]:
         return warn("%s, but nothing here can play sound" % m, packages.install_line(["alsa-utils"]))
     if m == "on" and not s["recipe"]:
-        return warn("on, but no voice of its own yet", "spark awaken")
+        return warn("on, but no voice of its own yet", hinted("sk awaken"))
     said = "%s, plays with %s" % (m, s["player"])
     if not IS_MAC and not s["capture"]:
         said += ", no microphone"
     if s["reader"] and m == "clear":
-        said += "; %s reads, so spark %s" % (s["reader"], "speaks too" if s["anyway"] else "stays silent")
+        said += "; %s reads, so sk %s" % (s["reader"], "speaks too" if s["anyway"] else "stays silent")
     elif s["reader"]:
         said += "; %s runs too" % s["reader"]
     return ok(said)
@@ -1031,7 +1031,7 @@ def row_throughput(ctx):
         return na("no model served here")
     base = bench.baseline(ctx.cfg)
     if not base:
-        return na("not measured yet", "spark bench")
+        return na("not measured yet", hinted("sk bench"))
     # recent turns only for a live model -- a turn naming a model no
     # longer served says nothing about the throughput now, and is
     # dropped; a turn with no model field (an old record) counts toward
@@ -1058,7 +1058,7 @@ def row_throughput(ctx):
             slow.append(stem)
     if slow:
         return warn("%s: slower than measured" % "; ".join(parts),
-                    "spark bench tune show; spark bench tune")
+                    hinted("sk bench tune show; sk bench tune"))
     return ok("; ".join(parts) + tail)
 
 
@@ -1098,7 +1098,7 @@ def row_answers(ctx):
         return ok("every question answered (%d days)" % ANSWERS_DAYS)
     said = "%d of %d questions got no answer (%d days)" % (empty, asked, ANSWERS_DAYS)
     if empty >= ANSWERS_MIN and empty >= ANSWERS_SHARE * asked:
-        return warn(said, "spark model list  (a larger model answers more often)")
+        return warn(said, hinted("sk model list  (a larger model answers more often)"))
     return ok(said)
 
 
@@ -1133,14 +1133,14 @@ def row_gpu(ctx):
         if engine.render_wrap(["x"])[0] == "sg":
             return ok("GPU accessible through the render group")
         return warn("the GPU is not yours to use: new servers use the CPU",
-                    "spark update; then " + again)
+                    hinted("sk update; then ") + again)
     files = [f for f in engine.roles(ctx.cfg).values() if f and os.path.isfile(f)]
     size = sum(os.path.getsize(f) for f in files)
     vram = g.get("vram_total", 0)
     if size and vram and size > vram:
         word = "the models" if len(files) > 1 else "the model"
         return warn("%s %.1f GB, the GPU %.1f GB: it spills to slower memory" % (word, size / 2**30, vram / 2**30),
-                    "raise the UMA frame buffer in the BIOS, then spark bench")
+                    hinted("raise the UMA frame buffer in the BIOS, then sk bench"))
     chosen = " (SITE_AI_BUILD=%s)" % ctx.cfg.ai_build if ctx.cfg.ai_build in ("cpu", "vulkan") else ""
     return ok("%s, %.1f GB, %d%% busy, %s%s" % (
         g.get("name", "gpu"), vram / 2**30, g.get("busy", 0), build, chosen))
@@ -1156,7 +1156,7 @@ def row_soul(ctx):
     except OSError:
         st = None
     if st is None and not ctx.cfg.persona_extra.strip():
-        return na("built in", "spark soul edit")
+        return na("built in", hinted("sk soul edit"))
     if st is not None and st.st_mode & 0o044:
         problems.append("readable by others")
     n = 0
@@ -1171,7 +1171,7 @@ def row_soul(ctx):
     if ctx.cfg.persona_extra.strip():
         problems.append("SPARK_PERSONA_EXTRA still set")
     if problems:
-        return warn("; ".join(problems), "chmod 600 %s; spark soul edit" % ctx.short(SOUL_FILE))
+        return warn("; ".join(problems), hinted("chmod 600 %s; sk soul edit") % ctx.short(SOUL_FILE))
     return ok("yours, %d characters" % n)
 
 
@@ -1182,19 +1182,19 @@ def row_look(ctx):
     every line of the faces file one spark would draw."""
     from . import look
     if not look.awake():
-        return na("not awake", "spark awaken")
+        return na("not awake", hinted("sk awaken"))
     bad = look.refused()
     if bad:
         name, n = bad[0]
         more = " and %d more" % (len(bad) - 1) if len(bad) > 1 else ""
-        return warn("line %d of the %s file%s cannot print" % (n, name, more), "spark awaken")
+        return warn("line %d of the %s file%s cannot print" % (n, name, more), hinted("sk awaken"))
     try:
         with open(look.LOOK_FILE, encoding="utf-8") as f:
             have = f.read()
     except OSError:
         have = ""
     if have != look.content(ctx.cfg, True):
-        return warn("out of date", "spark look")
+        return warn("out of date", hinted("sk look"))
     return ok("awake: look %s, height %d" % (look.setting(ctx.cfg), look.height(ctx.cfg)))
 
 
@@ -1202,7 +1202,7 @@ def row_look(ctx):
 def row_memory(ctx):
     from . import MEMORY_FILE, memory
     if not ctx.cfg.memory:
-        return na("off", "spark memory on")
+        return na("off", hinted("sk memory on"))
     sealed = memory.sealed_exists()
     try:
         st = os.stat(MEMORY_FILE)
@@ -1223,7 +1223,7 @@ def row_memory(ctx):
     if sum(len(f) for f in facts) > memory.TOTAL_MAX:
         problems.append("%d characters, %d are sent" % (sum(len(f) for f in facts), memory.TOTAL_MAX))
     if problems:
-        return warn("; ".join(problems), "chmod 600 %s; spark memory forget N" % ctx.short(MEMORY_FILE))
+        return warn("; ".join(problems), hinted("chmod 600 %s; sk memory forget N") % ctx.short(MEMORY_FILE))
     return ok("%d fact%s%s" % (len(facts), "" if len(facts) == 1 else "s", ", sealed" if sealed else ""))
 
 
@@ -1253,7 +1253,7 @@ def row_ledger(ctx):
     total = sum(counts.values())
     if total > ledger.TOTAL_MAX:
         return warn("%d records, %d are kept" % (total, ledger.TOTAL_MAX),
-                    "spark edit --ledger clear; spark ask --ledger clear; spark read --ledger clear")
+                    hinted("sk edit --ledger clear; sk ask --ledger clear; sk read --ledger clear"))
     if not total:
         return ok("empty, sealed")
     return ok("%d note%s, sealed" % (total, "" if total == 1 else "s"))
@@ -1291,7 +1291,7 @@ def row_knowledge(ctx):
     if not ctx.cfg.knowledge:
         return na("off (SPARK_KNOWLEDGE=off)")
     from . import intake
-    fix = "spark update"
+    fix = hinted("sk update")
     counts, built, stale, _skipped = intake.status()
     if built is not None and ctx.unattended:
         counts, built, stale, _skipped = intake.refresh(deadline=5)
@@ -1430,7 +1430,7 @@ def row_sends(ctx):
     if strange:
         dest, b = strange[0]
         return warn("%s went to %s today, not the address you configured" % (stats.kb(b), dest),
-                    "spark stats --sends")
+                    hinted("sk stats --sends"))
     return ok(", ".join("%s to %s" % (stats.kb(b), dest) for _day, dest, b, _n in rows) + " today")
 
 
@@ -1453,26 +1453,26 @@ def row_mcp(ctx):
     try:
         specs = mcp.specs()
     except SystemExit:
-        return warn("%s has a line that is not KEY=value" % ctx.short(mcp.MCP_ENV), "spark mcp")
+        return warn("%s has a line that is not KEY=value" % ctx.short(mcp.MCP_ENV), hinted("sk mcp"))
     except mcp.Refused as e:
         return warn(e.hint.split(" -- ")[0], "chmod 600 %s" % ctx.short(mcp.MCP_ENV))
     if not specs:
         return na("no MCP server on the list")
     bad = [s for s in specs if s.problem]
     if bad:
-        return warn("%s: %s" % (bad[0].name, bad[0].problem), "spark mcp rm %s" % bad[0].name)
+        return warn("%s: %s" % (bad[0].name, bad[0].problem), hinted("sk mcp rm %s") % bad[0].name)
     # a trust by hand whose pin no longer holds: the program changed, or
     # an older list trusted before pins -- said, with the one remedy
     loose = [s for s in specs if s.why.startswith("not trusted:")]
     if loose:
-        return warn("%s: %s" % (loose[0].name, loose[0].why.split(" -- ")[0]), "spark mcp trust %s on" % loose[0].name)
+        return warn("%s: %s" % (loose[0].name, loose[0].why.split(" -- ")[0]), hinted("sk mcp trust %s on") % loose[0].name)
     old = mcp.stale(specs)
     if old and ctx.unattended:
         mcp.refresh(old, deadline=5)
         old = mcp.stale()
     if old:
         what = old[0].name if len(old) == 1 else "%d servers" % len(old)
-        return warn("%s changed since %s tools were listed" % (what, "its" if len(old) == 1 else "their"), "spark mcp")
+        return warn("%s changed since %s tools were listed" % (what, "its" if len(old) == 1 else "their"), hinted("sk mcp"))
     trusted = sum(1 for s in specs if s.trusted)
     return ok("%d server%s on the list, %d trusted" % (len(specs), "" if len(specs) == 1 else "s", trusted))
 
@@ -1487,7 +1487,7 @@ def row_users(ctx):
     names = users.list_users()
     me = users.account()[0]
     if not names and not me:
-        return na("no users yet", "spark user add NAME")
+        return na("no users yet", hinted("sk user add NAME"))
     if not names:
         return ok("logged in as %s" % me)
     problems, unsealed = [], 0
@@ -1540,7 +1540,7 @@ def row_users(ctx):
         problems.append("login %s has no user here" % me)
     if problems:
         if legacy:
-            fix = "spark user claim"
+            fix = hinted("sk user claim")
         elif os.path.exists(EMBER_TOKEN_FILE):
             fix = "rm %s" % ctx.short(EMBER_TOKEN_FILE)
         else:
@@ -1572,7 +1572,7 @@ def row_swap(ctx):
         return na("no swap")
     pct = 100 * (total - free) // total
     if pct > 50:
-        return warn("%d%% of %d MB in use" % (pct, total // 1024), "spark serve off")
+        return warn("%d%% of %d MB in use" % (pct, total // 1024), hinted("sk serve off"))
     return ok("%d%% of %d MB in use" % (pct, total // 1024))
 
 
@@ -1599,11 +1599,11 @@ def row_headless(ctx):
         if not IS_MAC and init_shape() == "runit":
             # runsvdir-USER is a root service: from boot, login or not
             return na("runs from boot (runit)")
-        return na("off", "spark serve boot on")
+        return na("off", hinted("sk serve boot on"))
     from . import site
     missing = [piece for piece, good, _ in site.headless_facts(ctx.cfg) if not good]
     if missing:
-        return warn("missing: " + ", ".join(missing), "spark update")
+        return warn("missing: " + ", ".join(missing), hinted("sk update"))
     if IS_MAC:
         return ok("up from boot, never sleeps, wakes on LAN")
     if init_shape() == "runit":
@@ -1620,11 +1620,11 @@ def row_share(ctx):
     if site.no_share():                                # macOS, WSL 2: not this machine's to share
         return na(site.no_share())
     if not ctx.cfg.share:
-        return na("off", "spark serve share on")
+        return na("off", hinted("sk serve share on"))
     facts = site.share_facts(ctx.cfg)
     bad = [piece for piece, good, _ in facts if not good]
     if bad:
-        return warn("not right: " + ", ".join(bad), "spark serve share on")
+        return warn("not right: " + ", ".join(bad), hinted("sk serve share on"))
     return ok(next((d for piece, _g, d in facts if piece == "spark group"), "shared with the spark group"))
 
 
@@ -1661,7 +1661,7 @@ def row_watchdog(ctx):
     except (OSError, ValueError, KeyError):
         return na("not run yet")
     if age > 3 * 300:
-        return warn("last run %d min ago: the timer is not running" % (age / 60), "spark update")
+        return warn("last run %d min ago: the timer is not running" % (age / 60), hinted("sk update"))
     return ok("last run %d s ago" % age)
 
 
@@ -1701,8 +1701,8 @@ CLIENT_ROWS = ("engine", "services", "watchdog", "ai", "serve", "forge", "ember"
 def client_of(cfg):
     from . import wire
     if wire.plain(cfg):
-        return "your engine at %s answers (spark client off ends it)" % cfg.peer_ai_url.split("//")[-1]
-    return "a client of %s (spark client off ends it)" % cfg.peer_ai_url.split("//")[-1]
+        return hinted("your engine at %s answers (sk client off ends it)") % cfg.peer_ai_url.split("//")[-1]
+    return hinted("a client of %s (sk client off ends it)") % cfg.peer_ai_url.split("//")[-1]
 
 
 def run_rows(ctx, names=None, tick=None):
@@ -1723,7 +1723,7 @@ def run_rows(ctx, names=None, tick=None):
             raise
         except Exception as e:   # a crashed row is a red row, never a missing one
             log_exc("check row " + spec.name)
-            r = fail("crashed: %s" % (str(e).splitlines() or ["?"])[0], "SPARK_DEBUG=1 spark check")
+            r = fail("crashed: %s" % (str(e).splitlines() or ["?"])[0], hinted("SPARK_DEBUG=1 sk check"))
 
         if spec.category == "CAPABILITY" and r.status == FAIL:
             r.status = WARN
@@ -2135,7 +2135,7 @@ def alert_text(name, text):
     needs you -- spark check ROW`, which names nothing."""
     s = _cut(_fold(text), ALERT_CHARS)
     # the row's name leads, not spark's: this is no signed line (contract 8)
-    return s if _sayable(s) else "%s needs you" % name + " -- spark check %s" % name
+    return s if _sayable(s) else "%s needs you" % name + hinted(" -- sk check %s") % name
 
 
 def worse_text(r):
@@ -2146,7 +2146,7 @@ def worse_text(r):
     from . import chaos
     cmd = _fold(chaos._command_of(r.remedy or ""))
     if not cmd or len(cmd) > ALERT_REMEDY:
-        cmd = "spark check %s" % r.name
+        cmd = hinted("sk check %s") % r.name
     tail = " -- " + cmd
     return alert_text(r.name, _cut(_fold("%s: %s" % (r.name, r.value)), ALERT_CHARS - len(tail)) + tail)
 
@@ -2306,7 +2306,7 @@ def first_run_summary(rows):
             lines.append("! open a new shell to see help after a command fails -- exec $SHELL")
         else:
             subject = FIRST_RUN_SUBJECTS.get(r.name, "this setting")
-            lines.append("! check %s -- spark check %s" % (subject, r.name))
+            lines.append(hinted("! check %s -- sk check %s") % (subject, r.name))
     return lines
 
 
@@ -2407,7 +2407,7 @@ def report(ctx, rows):
     from . import engine, mem_total_gb, os_pretty, version
     cfg = ctx.cfg
     fam = distro() or ("wsl" if is_wsl() else "-")
-    lines = ["spark %s" % version.version(),
+    lines = ["sk %s" % version.version(),
              "%s (%s), %s" % (os_pretty(), fam, platform.machine()),
              "backend %s, ram %.0f GB, budget %d%%" % (engine.backend(cfg), mem_total_gb(), cfg.ai_budget)]
     try:
@@ -2615,7 +2615,7 @@ def make_fixture(root, good, stub_url="", real_spark=False):
     # soul and memory: the user's files, private (good) or world-readable and
     # the old key still set (bad); one thread, 0600 or not
     with open(os.path.join(cfgd, "soul"), "w") as f:
-        f.write("The fixture's spark.\n")
+        f.write("The fixture's sk.\n")
     # legacy plaintext memory: bad only (good keeps its facts sealed below)
     if not good:
         with open(os.path.join(cfgd, "memory"), "w") as f:
@@ -2721,8 +2721,8 @@ def make_fixture(root, good, stub_url="", real_spark=False):
         with open(os.path.join(drm, name), "w") as f:
             f.write("%d\n" % val)
     if good:
-        for name in ("spark", "explain"):
-            os.symlink(os.path.join(repo, "bin", name), os.path.join(home, ".local", "bin", name))
+        for name, prog in (("spark", "spark"), ("sk", "spark"), ("explain", "explain")):
+            os.symlink(os.path.join(repo, "bin", prog), os.path.join(home, ".local", "bin", name))
         _stub(os.path.join(engine, "llama-server"), "#!/bin/sh\nexit 0\n")
         with open(os.path.join(engine, "flavour"), "w") as f:     # the engine row names the tarball's flavour
             f.write("fixture-x64\n")
@@ -3186,22 +3186,22 @@ def unattended(porcelain_out, fresh, watch, stdin, environ=None):
     return bool(porcelain_out and not fresh and not watch and not tty)
 
 
-USAGE = """%s check -- is this machine as it should be
+USAGE = hinted("""%s check -- is this machine as it should be
 
-  spark check              what needs you, and the totals
-  spark check --all        every row
-  spark check NAME...      those rows
-  spark check --history    what changed and when (--history NAME: one row)
-  spark check --watch N    show it again every N seconds
-  spark check --porcelain  category<TAB>status<TAB>name<TAB>value<TAB>remedy
-  spark check --report     a block to paste into an issue (no names, no paths)
-  spark check --fresh      ask again, not from the cache
-  spark check --fetch      ask origin before the git row
-  spark check --selftest   prove every row can turn red
-  spark check --chaos      break a test machine, then prove each fix
+  sk check                 what needs you, and the totals
+  sk check --all           every row
+  sk check NAME...         those rows
+  sk check --history       what changed and when (--history NAME: one row)
+  sk check --watch N       show it again every N seconds
+  sk check --porcelain     category<TAB>status<TAB>name<TAB>value<TAB>remedy
+  sk check --report        a block to paste into an issue (no names, no paths)
+  sk check --fresh         ask again, not from the cache
+  sk check --fetch         ask origin before the git row
+  sk check --selftest      prove every row can turn red
+  sk check --chaos         break a test machine, then prove each fix
 
   exit 0 when no row failed
-""" % MARK
+""") % MARK
 
 
 def main(argv):
@@ -3243,7 +3243,7 @@ def main(argv):
             from . import chaos
             return chaos.run()
         elif a.startswith("-"):
-            say("%s check -- no word %s; spark check -h lists them" % (MARK, a))
+            say(hinted("%s check -- no word %s; sk check -h lists them") % (MARK, a))
             return 2
         else:
             names.append(a)

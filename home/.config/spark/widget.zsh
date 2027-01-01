@@ -537,6 +537,12 @@ _SPARK_LOOKING='ls cd pwd clear cat echo bat eza exit spark explain'
 # sk and fsk, where they are spark's links: skim is an sk too
 _spark_ours() { [[ ( $1 == sk || $1 == fsk ) && ~/.local/bin/$1 -ef ~/.local/bin/spark ]]; }
 
+# the name a hint gives: sk, unless that is another program here
+_spark_name() {
+    _spark_me=sk
+    _spark_ours sk || ! command -v sk >/dev/null 2>&1 || { _spark_me=spark; ! _spark_ours fsk || _spark_me=fsk; }
+}
+
 # the head word of one command: the first word past leading VAR=val
 # assignments and sudo/env/command/time/nohup, basename'd, mkfs.* folded
 # to mkfs. Sets _spark_seg_head.
@@ -955,7 +961,8 @@ spark-ask() {
         # fine HERE: Esc s is the user's own key, not the prompt hook)
         "$SPARK_BIN" history --fix-worked "$_spark_fix" >/dev/null 2>&1 </dev/null
         fact="$_spark_explained failed until: $_spark_fix"
-        BUFFER="spark memory add ${(qq)fact}"
+        _spark_name
+        BUFFER="$_spark_me memory add ${(qq)fact}"
         CURSOR=$#BUFFER
         _spark_say "$_spark_h Enter remembers the fix"
     else
@@ -1033,7 +1040,7 @@ spark-height() {
     _spark_height=$n
     [[ -n ${SPARK_HEIGHT:-} ]] && SPARK_HEIGHT=$n
     "$SPARK_BIN" height $n </dev/null >/dev/null 2>&1
-    _spark_say "$_spark_h spark writes here -- $_spark_k_height moves it"
+    _spark_say "$_spark_h sk writes here -- $_spark_k_height moves it"
     zle -R
 }
 zle -N spark-height
@@ -1067,7 +1074,8 @@ spark-listen() {
         _spark_mood=puzzled
         _spark_say "$_spark_h nothing heard"
     else
-        _spark_say "$_spark_h $_spark_k_listen needs the voice -- spark voice on"
+        _spark_name
+        _spark_say "$_spark_h $_spark_k_listen needs the voice -- $_spark_me voice on"
     fi
     zle -R
 }

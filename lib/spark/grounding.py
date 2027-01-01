@@ -610,7 +610,7 @@ def _usage_lines(src):
         for line in m.group(1).split("\n"):
             if not line.startswith(" ") or len(line) < 2:
                 continue
-            left, desc = line[:30].strip(), line[30:].strip()
+            left, desc = intake.told(line[:30].strip()), intake.told(line[30:].strip())
             if not left and rows:
                 rows[-1][1] += " " + desc
             elif left:

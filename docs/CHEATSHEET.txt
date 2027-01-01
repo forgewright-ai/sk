@@ -13,39 +13,39 @@ AT THE PROMPT
   Esc s on an empty line          explain the failed command. Again: the fix
   Esc r                           describe a past command to find it again
   Esc v | Esc x                   ask by voice, stop the speaking (voice on)
-  Esc k                           move spark's row up or down
-  spark keys                      the keys spark added to your shell
-  spark keys NAME KEY | off | on  move one (ask Esc a), or all off or on
+  Esc k                           move sk's row up or down
+  sk keys                         the keys sk added to your shell
+  sk keys NAME KEY | off | on     move one (ask Esc a), or all off or on
   cmd 2>&1 | explain              what went wrong, and the fix
-  spark <TAB>                     complete commands and names
+  sk <TAB>                        complete commands and names
   a paste of 2 or more lines      one line about it. Pauses never run it
 
 SPARK
-  spark                           what answers now
-  spark status                    the full report, and what needs you
-  spark off | on                  turn the prompt line (? words) off or on
-  spark <words>                   one answer
-  spark @FILE <words>             ask about a file
-  spark last                      the last answer again
-  spark soul                      who spark is
-  spark soul edit [--core]        change it (--core: all of it)
-  spark soul reset                back to the default
-  spark memory                    what spark remembers: the facts, numbered
-  spark memory add <words>        remember a fact (40 at most)
-  spark memory forget N|<words>   forget one
-  spark memory on|off|clear       use the facts, or forget them all
-  spark history                   past threads (conversations), and fixes
-  spark clear --history           forget past threads (kept ones stay)
-                                  and what spark check --history shows
-  spark ver                       the version, the license, the repo
+  sk                              what answers now
+  sk status                       the full report, and what needs you
+  sk off | on                     turn the prompt line (? words) off or on
+  sk <words>                      one answer
+  sk @FILE <words>                ask about a file
+  sk last                         the last answer again
+  sk soul                         who sk is
+  sk soul edit [--core]           change it (--core: all of it)
+  sk soul reset                   back to the default
+  sk memory                       what sk remembers: the facts, numbered
+  sk memory add <words>           remember a fact (40 at most)
+  sk memory forget N|<words>      forget one
+  sk memory on|off|clear          use the facts, or forget them all
+  sk history                      past threads (conversations), and fixes
+  sk clear --history              forget past threads (kept ones stay)
+                                  and what sk check --history shows
+  sk ver                          the version, the license, the repo
                                   (in a pipe, one line: sk X.Y)
-  spark ver --credits             what spark uses and the notice
-  spark ver --sbom                dependencies and terms, as CycloneDX JSON
+  sk ver --credits                what sk uses and the notice
+  sk ver --sbom                   dependencies and terms, as CycloneDX JSON
 
 CHAT
-  spark chat [words]              talk with the model. Esc, Ctrl-D or /q ends
-  spark chat --thread N [words]   an older thread (N from spark history)
-  spark chat --reveal N|auto|off  how fast the reply appears
+  sk chat [words]                 talk with the model. Esc, Ctrl-D or /q ends
+  sk chat --thread N [words]      an older thread (N from sk history)
+  sk chat --reveal N|auto|off     how fast the reply appears
   Ctrl-C                          stop a reply
   /help                           the commands
   /resume [N] /new /clear /keep   older thread, fresh, wipe, keep longer
@@ -53,139 +53,139 @@ CHAT
   /copy [N]                       a reply to the clipboard
   /save [FILE]                    the chat to a file
   /read @FILE [question]          an answer that quotes the file
-  /do [--sandbox] <goal>          a task, as spark do runs it
+  /do [--sandbox] <goal>          a task, as sk do runs it
   /aloud /again /reveal           read aloud or stop, say it again, the pace
 
 TASKS
-  spark do <words>                a task, one command at a time. At each step:
+  sk do <words>                   a task, one command at a time. At each step:
                                   Enter runs, e edits, s skips, q quits,
                                   r reads it again. Danger needs yes typed
-  spark do --sandbox <words>      the steps run in a copy, offline. Then the
+  sk do --sandbox <words>         the steps run in a copy, offline. Then the
                                   diff. yes applies it. Weaker on macOS
-  spark do --sandbox --detach ... the same with nobody there
-  spark do --review [ID]          the waiting runs, or one of them
-  spark do --review ID PATH       a path and its dependent changes
-  spark do --accept ID            apply a waiting run without showing it
-  spark do --discard ID           drop a waiting run
-  spark do --porcelain <words>    JSON lines, for a trusted program
+  sk do --sandbox --detach ...    the same with nobody there
+  sk do --review [ID]             the waiting runs, or one of them
+  sk do --review ID PATH          a path and its dependent changes
+  sk do --accept ID               apply a waiting run without showing it
+  sk do --discard ID              drop a waiting run
+  sk do --porcelain <words>       JSON lines, for a trusted program
                                   native steps have your network access
                                   completion needs end reason done and rc 0
-  spark do -- <words>             a goal that starts with -
+  sk do -- <words>                a goal that starts with -
 
 READING AND WRITING
   the text comes on stdin: < FILE or a pipe
-  spark edit <words>              rewrite the text
-  spark edit ? [words]            ask about it. ? alone reviews it
-  spark edit ? --source [words]   discuss someone else's text. Secrets held
-  spark edit --at N               what comes next at UTF-8 byte boundary N
-  spark edit --watch FILE         comments on a draft each time you save
-  spark ask [words]               what the text does not answer
-  spark read [words]              an answer, every line quoting the text
-  spark read --part N             part N of a long text
-  spark read --warm               send the text ahead; the answer comes sooner
-  spark drill [--name NAME]       practice questions. --name keeps a schedule
-  cmd | spark watch <words>       one line when the stream matches
-  cmd | spark reveal [N]          show piped text at N characters a second
-  spark reveal [N|auto|off]       how fast replies appear
+  sk edit <words>                 rewrite the text
+  sk edit ? [words]               ask about it. ? alone reviews it
+  sk edit ? --source [words]      discuss someone else's text. Secrets held
+  sk edit --at N                  what comes next at UTF-8 byte boundary N
+  sk edit --watch FILE            comments on a draft each time you save
+  sk ask [words]                  what the text does not answer
+  sk read [words]                 an answer, every line quoting the text
+  sk read --part N                part N of a long text
+  sk read --warm                  send the text ahead; the answer comes sooner
+  sk drill [--name NAME]          practice questions. --name keeps a schedule
+  cmd | sk watch <words>          one line when the stream matches
+  cmd | sk reveal [N]             show piped text at N characters a second
+  sk reveal [N|auto|off]          how fast replies appear
   --name NAME  --about WORDS      hints: the text's name and what it is
   --thread ID                     edit ? and ask: keep the exchange
   --ledger [clear] --name NAME    what was declined, asked or scheduled
 
 MCP TOOLS (the servers on the list, ~/.config/spark/mcp.env)
-  spark mcp [NAME]                the servers, their tools and arguments
-  spark mcp add NAME PATH [WORDS] put a server on the list
-  spark mcp rm NAME               take a server off the list
-  spark mcp trust NAME [on|off]   believe what its tools say of themselves
-  spark mcp call NAME TOOL K=V    run one tool. One that can destroy asks yes
+  sk mcp [NAME]                   the servers, their tools and arguments
+  sk mcp add NAME PATH [WORDS]    put a server on the list
+  sk mcp rm NAME                  take a server off the list
+  sk mcp trust NAME [on|off]      believe what its tools say of themselves
+  sk mcp call NAME TOOL K=V       run one tool. One that can destroy asks yes
                                  invalid inputs are refused before it runs
-  spark mcp read NAME [URI]       its resources. --watch shows each change
-  spark steps <words> < TOOLS     checked calls or a choice; up to 256 tools
-  spark steps --preflight < TOOLS  catalog counts and limits; no model
+  sk mcp read NAME [URI]          its resources. --watch shows each change
+  sk steps <words> < TOOLS        checked calls or a choice; up to 256 tools
+  sk steps --preflight < TOOLS     catalog counts and limits; no model
                                  each description sends at most 160 characters
 
 THE MODEL
-  spark model                     the models and their licences
-  spark model NAME | auto | none  choose the model this machine runs
-  spark model --chat [NAME|auto|none|list]  a second model for chat
-  spark model budget [N]          the share of memory models may use
-  spark model add URL             your own (--license, --sha256)
-  spark model rm NAME             delete a downloaded model
-  spark model verify              check the downloaded models
+  sk model                        the models and their licences
+  sk model NAME | auto | none     choose the model this machine runs
+  sk model --chat [NAME|auto|none|list]     a second model for chat
+  sk model budget [N]             the share of memory models may use
+  sk model add URL                your own (--license, --sha256)
+  sk model rm NAME                delete a downloaded model
+  sk model verify                 check the downloaded models
 
 THE SERVER AND OTHER MACHINES
-  spark serve                     what answers, the models, the page
-  spark serve on | off [--force]  start or stop the engine and the page
-  spark serve boot [on|off]       start spark at every boot: always on, headless
-  spark serve boot --confirm       review the request from page settings
-  spark serve share [on|off]      one model for the group here (Linux)
+  sk serve                        what answers, the models, the page
+  sk serve on | off [--force]     start or stop the engine and the page
+  sk serve boot [on|off]          start sk at every boot: always on, headless
+  sk serve boot --confirm          review the request from page settings
+  sk serve share [on|off]         one model for the group here (Linux)
                                   off rotates the managed engine key
-  spark serve --login             the page's address and admin login
-  spark serve --login --new       a new admin token. Old logins end
-  spark serve --audit [N]         what the admin did
-  spark serve https               the page's certificate, who must trust it
-  spark serve https --wifi       approved Wi-Fi: status, add or pause
-  spark serve https CERT KEY      serve the page with your pair (--name HOST)
-  spark serve https own | off     a pair of this machine's; or plain http again
-  spark user [list]               the users here
-  spark user add NAME             add a user. The token shows once
-  spark user invite NAME          invite a phone on your secure home network
-  spark user remove NAME          delete a user and their data (asks)
-  spark user login [NAME] [--peer] | logout
-  spark user token --new          a new token. Other logins end
-  spark user claim                move older chats into your account
-  spark client                    show the server and its status
-  spark client URL | off          use that server or return to a local model
-  spark client URL --key-file F   use your own llama-server, its key in F
-  spark client URL --pin FP       trust that page's certificate (or --ca FILE)
+  sk serve --login                the page's address and admin login
+  sk serve --login --new          a new admin token. Old logins end
+  sk serve --audit [N]            what the admin did
+  sk serve https                  the page's certificate, who must trust it
+  sk serve https --wifi          approved Wi-Fi: status, add or pause
+  sk serve https CERT KEY         serve the page with your pair (--name HOST)
+  sk serve https own | off        a pair of this machine's; or plain http again
+  sk user [list]                  the users here
+  sk user add NAME                add a user. The token shows once
+  sk user invite NAME             invite a phone on your secure home network
+  sk user remove NAME             delete a user and their data (asks)
+  sk user login [NAME] [--peer] | logout
+  sk user token --new             a new token. Other logins end
+  sk user claim                   move older chats into your account
+  sk client                       show the server and its status
+  sk client URL | off             use that server or return to a local model
+  sk client URL --key-file F      use your own llama-server, its key in F
+  sk client URL --pin FP          trust that page's certificate (or --ca FILE)
   The page is local only until you configure HTTPS for other devices.
   The admin token can run any command on the machine.
 
-THE PAGE (open the address spark serve --login prints)
+THE PAGE (open the address sk serve --login prints)
   1..5                            chat, activity, do, settings, help
   /   Enter   Shift+Enter         the input, send, a new line
   n   j / k                       new chat, next / previous chat
   r   ?   Esc                     refresh, the help page, stop
 
 THE MACHINE
-  spark setup [--yes]             name, user, model and voice
-  spark setup --yes --quiet       no questions, only what goes wrong
-  spark setup --engine URL        set up with your own llama-server
-  spark check                     show issues and totals
-                                  engine settings come from spark's own engine
-  spark check --all | NAME...     every row, or those rows. exit 0 = no failure
-  spark check gpu                 check graphics support
-  spark check --history [NAME]    what changed and when, newest first
-  spark check --fresh | --watch N ask again now, or every N seconds
-  spark check --report            a block to paste into a bug report
-  spark check --porcelain         every row, tab separated
-  spark update [--dry-run]        update, and show what is new
-  spark uninstall [--dry-run]     remove spark from this machine (asks first)
-  spark uninstall --purge         your soul, memory and users too
-  spark stats [--week|--all]      how fast the model answers, waits, cache hits
-  spark stats --sends             recorded bytes for acknowledged model requests
-  spark bench [--spark|--chat]    measure the model's speed
-  spark bench --line [N]          time N prompt-line questions
-  spark bench tune [show|apply]   find the fastest settings, then use them
-  spark bar [line]                the status in one line, for a bar
+  sk setup [--yes]                name, user, model and voice
+  sk setup --yes --quiet          no questions, only what goes wrong
+  sk setup --engine URL           set up with your own llama-server
+  sk check                        show issues and totals
+                                  engine settings come from sk's own engine
+  sk check --all | NAME...        every row, or those rows. exit 0 = no failure
+  sk check gpu                    check graphics support
+  sk check --history [NAME]       what changed and when, newest first
+  sk check --fresh | --watch N    ask again now, or every N seconds
+  sk check --report               a block to paste into a bug report
+  sk check --porcelain            every row, tab separated
+  sk update [--dry-run]           update, and show what is new
+  sk uninstall [--dry-run]        remove sk from this machine (asks first)
+  sk uninstall --purge            your soul, memory and users too
+  sk stats [--week|--all]         how fast the model answers, waits, cache hits
+  sk stats --sends                recorded bytes for acknowledged model requests
+  sk bench [--spark|--chat]       measure the model's speed
+  sk bench --line [N]             time N prompt-line questions
+  sk bench tune [show|apply]      find the fastest settings, then use them
+  sk bar [line]                   the status in one line, for a bar
   ~/.config/spark/site.env        name, user, model, the other machine
   ~/.config/spark/spark.env       ports, engine, history, memory
   config values                  environment, spark.env, site.env, default
                                  first non-empty value per key in each file
 
 VOICE AND LOOK
-  spark voice                     the voice settings
-  spark voice clear [--anyway]    read aloud in a clear voice
-  spark voice on                  this machine's own voice
-  spark voice off [--remove]      no voice (--remove frees the space)
-  spark voice rate N              the speed, 50 to 300
-  spark voice test                say one line
-  spark voice listen | stop       ask by voice, stop speaking
+  sk voice                        the voice settings
+  sk voice clear [--anyway]       read aloud in a clear voice
+  sk voice on                     this machine's own voice
+  sk voice off [--remove]         no voice (--remove frees the space)
+  sk voice rate N                 the speed, 50 to 300
+  sk voice test                   say one line
+  sk voice listen | stop          ask by voice, stop speaking
   first use                       586 MB on Linux, 602 MB on macOS
-  spark awaken                    give this machine a personality and a look
-  spark awaken --answer K=V       repeat for temperament, pace and voice (-h)
-  spark look [on|off|auto]        motion, colour and the face
+  sk awaken                       give this machine a personality and a look
+  sk awaken --answer K=V          repeat for temperament, pace and voice (-h)
+  sk look [on|off|auto]           motion, colour and the face
   the face                        waits, answers, rests above your prompt
-  spark height [N]                the row spark writes in, 1 to 5
+  sk height [N]                   the row sk writes in, 1 to 5
 
 LINUX
   systemctl --user status spark-serve spark-forge

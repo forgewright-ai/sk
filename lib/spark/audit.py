@@ -17,13 +17,13 @@ import json
 import os
 import time
 
-from . import MARK, bounded, log_exc, page, say, vault
+from . import MARK, bounded, log_exc, hinted, page, say, vault
 
 FILE = "audit"
 KIND = "audit"
 DEFAULT_N = 50
-NO_OPEN = "the audit trail does not open -- spark user login again"
-NO_STORE = "no login here to hold the audit trail -- spark user login NAME"
+NO_OPEN = hinted("the audit trail does not open -- sk user login again")
+NO_STORE = hinted("no login here to hold the audit trail -- sk user login NAME")
 
 
 class Refused(Exception):
@@ -120,7 +120,7 @@ def cmd_audit(args):
     porcelain = "--porcelain" in args
     words = [a for a in args if a != "--porcelain"]
     if len(words) > 1 or (words and not words[0].isdigit()):
-        say("%s serve -- --audit takes a count: spark serve --audit [N] [--porcelain]" % MARK)
+        say(hinted("%s serve -- --audit takes a count: sk serve --audit [N] [--porcelain]") % MARK)
         return 2
     try:
         recs = records(int(words[0]) if words else DEFAULT_N)

@@ -34,13 +34,21 @@
 # tests/ file is run by tests/gate.sh or named in NOT_IN_GATE, and the
 # hooks and the workflows name no test file themselves.
 # Hermetic, stdlib, fast.
+import atexit
 import os
+import shutil
+import tempfile
 import re
 import sys
 from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
+# this tree answers to `sk`, the documents' name, whatever is installed here
+_BIN = tempfile.mkdtemp(prefix="spark-docs-")
+atexit.register(shutil.rmtree, _BIN, True)
+os.symlink(os.path.join(ROOT, "bin", "spark"), os.path.join(_BIN, "sk"))
+os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
 from spark import config  # noqa: E402
 
 fails = []
@@ -135,7 +143,7 @@ NOT_IN_GATE = (
     ("line_audition.py", "needs a live model; smoke.py runs its selftest"),
     ("forge_probe.py", "asks a live server"),
     ("context_bench.py", "manual synthetic context scaling measurements"),
-    ("check_selftest.py", "an entry to spark check --selftest, which the gate runs"),
+    ("check_selftest.py", "an entry to sk check --selftest, which the gate runs"),
 )
 # who may name a test file: nobody but the gate. The hooks and ci.yml
 # call tests/gate.sh (and tests/land.sh, the one check "ci.yml passed")
@@ -359,7 +367,7 @@ def help_voice():
     import subprocess
     p = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "spark"), "help"], capture_output=True, text=True)
     m = TWO_NOUNS.search(p.stdout)
-    check(p.returncode == 0 and m is None, "spark help: two nouns, spark and spark apps%s"
+    check(p.returncode == 0 and m is None, "spark help: two nouns, sk and sk apps%s"
           % (" (found '%s')" % m.group(0) if m else "" if p.returncode == 0 else " (exit %d)" % p.returncode))
     for f in sorted(os.listdir(os.path.join(ROOT, "lib", "spark"))):
         if not f.endswith(".py") or f in ("__init__.py", "lua.py"):
@@ -373,7 +381,7 @@ def help_voice():
             text = vars(mod)[attr]
             if attr.endswith("USAGE") and isinstance(text, str):
                 m = TWO_NOUNS.search(text)
-                check(m is None, "lib/spark/%s %s: two nouns, spark and spark apps%s"
+                check(m is None, "lib/spark/%s %s: two nouns, sk and sk apps%s"
                       % (f, attr, " (found '%s')" % m.group(0) if m else ""))
 
 
@@ -477,11 +485,11 @@ def living():
     out = subprocess.run([sys.executable, os.path.join(ROOT, "bin", "spark"), "help"],
                          capture_output=True, text=True).stdout
     m = re.search(r"(?m)^the living prompt\n(.*?)(?:\n\n|\Z)", out, re.S)
-    verbs = sorted(set(re.findall(r"(?m)^ spark ([a-z]+)", m.group(1)))) if m else []
-    check(bool(verbs), "spark help has a living prompt block with verbs")
+    verbs = sorted(set(re.findall(r"(?m)^ sk ([a-z]+)", m.group(1)))) if m else []
+    check(bool(verbs), "sk help has a living prompt block with verbs")
     cheat, inst = read("docs/CHEATSHEET.txt"), read("docs/INSTALL.md")
     for v in verbs + ["Esc k"]:
-        word = v if v == "Esc k" else "spark " + v
+        word = v if v == "Esc k" else "sk " + v
         for name, text in (("docs/CHEATSHEET.txt", cheat), ("docs/INSTALL.md", inst)):
             check(re.search(r"\b%s\b" % re.escape(word), text) is not None,
                   "%s names %s (spark help, the living prompt)" % (name, word))
@@ -541,10 +549,10 @@ def one_server():
     m = OLD_SPELLING.search(" ".join(out.split()))
     check(m is None, "spark help: no old server spelling%s" % (" (found '%s')" % m.group(0) if m else ""))
     m = re.search(r"(?m)^%s\n(.*?)(?:\n\n|\Z)" % re.escape(SERVER_GROUP), out, re.S)
-    check(m is not None, "spark help has a '%s' group" % SERVER_GROUP)
+    check(m is not None, "sk help has a '%s' group" % SERVER_GROUP)
     cheat = read("docs/CHEATSHEET.txt")
     for line in (m.group(1).split("\n") if m else []):
-        if not line.startswith(" spark "):
+        if not line.startswith(" sk "):
             continue
         # the command column ends at two spaces, its words at a
         # placeholder ([on|off], NAME)
@@ -793,10 +801,10 @@ def spoken():
                  if c["name"] == "sherpa-onnx" or c["type"] == "machine-learning-model")
     check(bool(want) and got == want, "the SBOM holds voice.env's pins, by sha256 (%d rows)" % len(want))
     cheat, inst = read("docs/CHEATSHEET.txt"), read("docs/INSTALL.md")
-    verbs = sorted(set(re.findall(r"(?m)^  spark voice ([a-z]+)", voicemod.VOICE_USAGE)))
+    verbs = sorted(set(re.findall(r"(?m)^  sk voice ([a-z]+)", voicemod.VOICE_USAGE)))
     check(bool(verbs), "voice.VOICE_USAGE names the words of spark voice")
     for w in verbs:
-        check(re.search(r"(?m)^\s*spark voice\b[^\n]*\b%s\b" % re.escape(w), cheat) is not None,
+        check(re.search(r"(?m)^\s*sk voice\b[^\n]*\b%s\b" % re.escape(w), cheat) is not None,
               "docs/CHEATSHEET.txt has a spark voice line with %s (voice.VOICE_USAGE)" % w)
     bound = []
     for f in WIDGETS:
@@ -853,10 +861,10 @@ def shell_keys():
         for f in ("home/.config/spark/completion.bash", "home/.config/spark/completion.zsh"):
             m = re.search(r"(?m)^\s*keys\)\s+(?:words=\"|comp=\()([^\")]*)", read(f))
             check(m is not None and n in m.group(1).split(), "%s completes spark keys %s" % (f, n))
-    for word in ("spark keys", "spark keys off", "SPARK_OFF=1"):
+    for word in ("sk keys", "sk keys off", "SPARK_OFF=1"):
         check(word in inst, "docs/INSTALL.md says %s" % word)
-    check(re.search(r"(?m)^\s*spark keys\b", cheat) is not None, "docs/CHEATSHEET.txt has a spark keys line")
-    check("spark keys" in read("README.md"), "README.md names spark keys where it says spark adds one rc line")
+    check(re.search(r"(?m)^\s*sk keys\b", cheat) is not None, "docs/CHEATSHEET.txt has a spark keys line")
+    check("sk keys" in read("README.md"), "README.md names spark keys where it says spark adds one rc line")
     for f in WIDGETS:
         check("KEYS=*" in read(f) and "=none _spark_k_recall=none" in read(f),
               "%s reads keys.env's KEYS line and binds none of the keys when it is off" % f)
@@ -885,14 +893,14 @@ def quiet():
     lines = cred.split("\n")
     check(re.match(r"^sk \S+ [·|] AGPL-3\.0-only$", lines[0]) is not None
           and urlsplit("https://" + lines[1]).netloc == "github.com",
-          "spark ver --credits starts with sk X.Y · AGPL-3.0-only and the repo")
-    check("CREDITS.md" in cred, "spark ver --credits names CREDITS.md")
+          "sk ver --credits starts with sk X.Y · AGPL-3.0-only and the repo")
+    check("CREDITS.md" in cred, "sk ver --credits names CREDITS.md")
     from spark import check as checkmod
-    check(re.search(r"(?m)^  spark check --all\b", checkmod.USAGE) is not None,
+    check(re.search(r"(?m)^  sk check --all\b", checkmod.USAGE) is not None,
           "spark check's usage names --all")
     for name in ("docs/CHEATSHEET.txt", "docs/INSTALL.md"):
         text = " ".join(read(name).split())
-        for cmd in ("spark check --all", "spark ver --credits"):
+        for cmd in ("sk check --all", "sk ver --credits"):
             check(cmd in text, "%s names %s (v1.72)" % (name, cmd))
 
 
@@ -942,7 +950,7 @@ def presence():
           "docs/REFERENCE.md's voice file entry names the keys voice.mint writes (%s)" % " ".join(keys))
     check(re.search(r"\bFAMILY\b", claude) is None, "docs/REFERENCE.md: the voice file has no FAMILY")
     flat = " ".join(claude.split())
-    check("only while spark waits" not in flat, "docs/REFERENCE.md: the face is not only the wait")
+    check("only while sk waits" not in flat, "docs/REFERENCE.md: the face is not only the wait")
     check("rests above an idle prompt" in flat, "docs/REFERENCE.md: the face rests above an idle prompt")
     # the widgets: the faces they read, and the calls that carry the row
     moods = set(look.MOODS) | {"blink", "glance"}
@@ -988,7 +996,7 @@ def warns():
     no doc names a word that is gone."""
     import spark
     from spark import check as checkmod, cli
-    flags = sorted(set(re.findall(r"(?m)^  spark check (--[a-z]+)", checkmod.USAGE)))
+    flags = sorted(set(re.findall(r"(?m)^  sk check (--[a-z]+)", checkmod.USAGE)))
     check(len(flags) > 1, "check.USAGE names its flags (%s)" % " ".join(flags))
     for f in COMPLETIONS:
         m = re.search(r'(?m)^\s*check\)\s+(?:words="([^"]*)"|comp=\(([^)]*)\))', read(f))
@@ -998,9 +1006,9 @@ def warns():
               % (f, "" if not lost else " (lacks %s)" % " ".join(lost)))
     check("--history" in flags, "check.USAGE names --history")
     for name in ("docs/CHEATSHEET.txt", "docs/INSTALL.md"):
-        check("spark check --history" in " ".join(read(name).split()), "%s names spark check --history" % name)
-    check("spark check --history" in " ".join(cli.CLEAR_USAGE.split()),
-          "cli.CLEAR_USAGE says spark clear --history drops what spark check --history shows")
+        check("sk check --history" in " ".join(read(name).split()), "%s names spark check --history" % name)
+    check("sk check --history" in " ".join(cli.CLEAR_USAGE.split()),
+          "cli.CLEAR_USAGE says spark clear --history drops what sk check --history shows")
     claude = read("docs/REFERENCE.md")
     m = re.search(r"(?ms)^State is `~/\.local/state/spark/`.*?^Data is ", claude)
     paths = m.group(0) if m else ""
@@ -1026,7 +1034,7 @@ def warns():
     check(0 <= ask < build, "bootstrap.sh's knowledge row asks knowledge_fresh, then runs `knowledge build`")
     src = read(os.path.join("lib", "spark", "check.py"))
     m = re.search(r"(?ms)^def row_knowledge\(ctx\):(.*?)^(?:def |@row)", src)
-    check(m is not None and re.search(r'fix = "spark update"', m.group(1)) is not None,
+    check(m is not None and re.search(r'fix = hinted\("sk update"\)', m.group(1)) is not None,
           "the knowledge row's remedy is spark update, the command that runs bootstrap's row")
     for doc in ALL_DOCS:
         text = " ".join(read(doc).split())
@@ -1054,11 +1062,11 @@ def patches():
         m = re.search(r"(?ms)^    id: %s\n(.*?)(?=^  - type:|\Z)" % field, form)
         check(m is not None and "description:" in m.group(1),
               "the bug form has guidance beside %s" % field)
-    check("spark check --report" in form and "login QR" in form,
+    check("sk check --report" in form and "login QR" in form,
           "the bug form prefers a status report and protects login QR codes")
     readme, inst = read("README.md"), read("docs/INSTALL.md")
     check("## Bugs\n" in readme and "GitHub issues are public" in readme and
-          "spark check --report" in readme and re.search(r"README\.md says\s+the same under Bugs", inst),
+          "sk check --report" in readme and re.search(r"README\.md says\s+the same under Bugs", inst),
           "README and INSTALL lead reporters to the same public-report guidance")
     cfg = read(".github/ISSUE_TEMPLATE/config.yml")
     check("blank_issues_enabled: false" in cfg and "github.com/forgewright-ai/sk/discussions" in cfg,
@@ -1203,7 +1211,7 @@ def main():
     inst = read("docs/INSTALL.md")
     m = re.search(r"## 8\. What an attacker can and cannot do\n(.*?)(?:\n## )", inst, re.S)
     check(m is not None, "docs/INSTALL.md has the threat model section (8)")
-    check(m is not None and "spark user token" in m.group(1) and "--new" in m.group(1),
+    check(m is not None and "sk user token" in m.group(1) and "--new" in m.group(1),
           "the threat model names spark user token --new")
     # contract 3: every MODEL_*_GROUND in models.env has the audition's
     # shape, "<kept>/<run> <YYYY-MM-DD>" (config refuses others at parse;
@@ -1239,7 +1247,7 @@ def main():
         n = m.group(1) if m else "?"
         check('"%s":' % name not in cli,
               "bin/spark does not dispatch %s (contract %s is not built)" % (name, n))
-        check(re.search(r"(?m)^%s\. `spark %s` -- reserved, not built" % (n, name), claude) is not None,
+        check(re.search(r"(?m)^%s\. `sk %s` -- reserved, not built" % (n, name), claude) is not None,
               "docs/REFERENCE.md reserves contract %s for spark %s" % (n, name))
     # contract 8: a signed line is `spark <verb> -- <one line>`, and the
     # verb it names has to be one that exists. Renaming a verb leaves these
@@ -1304,7 +1312,7 @@ def main():
     taxonomy = r"\b(the|a) forge\b|\b(the|an) ember\b|\bthe brain\b|\bsmart (app|apps|os)\b|\bthe seed\b"
     for doc in CUSTOMER_DOCS:
         m = re.search(taxonomy, read(doc), re.I)
-        check(m is None, "%s: two nouns, spark and spark apps%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
+        check(m is None, "%s: two nouns, sk and sk apps%s" % (doc, " (found '%s')" % m.group(0) if m else ""))
     for doc in ALL_DOCS:
         m = re.search(r"\b(frozen|deprecated|strangers?)\b", read(doc), re.I)
         check(m is None, "%s: no '%s'" % (doc, m.group(0) if m else "frozen/deprecated/stranger"))
@@ -1328,7 +1336,7 @@ def main():
     m = re.search(r"## Layout\n\n```\n(.*?)\n```", claude, re.S)
     layout = m.group(1) if m else ""
     for name in CORE_IN_DOCS:
-        check("This document is not tied to a spark release" not in read("docs/" + name),
+        check("This document is not tied to an sk release" not in read("docs/" + name),
               "docs/%s is core (the landing rule): it does not carry the beside-the-core line" % name)
         check("docs/" + name in readme, "README.md points to docs/%s" % name)
     for name in DOCS_DIR:

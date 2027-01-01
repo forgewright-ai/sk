@@ -94,23 +94,23 @@ import threading
 import time
 import wave
 
-from . import CONFIG_DIR, DATA_DIR, IS_MAC, MARK, REPO, SPARK_ENV, STATE_DIR, config, is_musl, say
+from . import CONFIG_DIR, DATA_DIR, IS_MAC, MARK, REPO, SPARK_ENV, STATE_DIR, config, is_musl, hinted, say
 from . import vault
 
-VOICE_USAGE = """%s voice -- read aloud and listen
+VOICE_USAGE = hinted("""%s voice -- read aloud and listen
 
-  spark voice                   show the voice settings
-  spark voice clear [--anyway]  read aloud in a clear voice
-  spark voice on                use this machine's own voice
-  spark voice off [--remove]    turn the voice off (--remove frees 600 MB)
-  spark voice rate N            set the speed (50 to 300, default 100)
-  spark voice test              say one line
-  spark voice listen            ask a question by voice (Esc v)
-  spark voice stop              stop speaking (Esc x)
+  sk voice                      show the voice settings
+  sk voice clear [--anyway]     read aloud in a clear voice
+  sk voice on                   use this machine's own voice
+  sk voice off [--remove]       turn the voice off (--remove frees 600 MB)
+  sk voice rate N               set the speed (50 to 300, default 100)
+  sk voice test                 say one line
+  sk voice listen               ask a question by voice (Esc v)
+  sk voice stop                 stop speaking (Esc x)
 
-  The first time, spark downloads about 600 MB.
+  The first time, sk downloads about 600 MB.
   A screen reader that is running reads instead, unless --anyway.
-""" % MARK
+""") % MARK
 
 MODES = ("off", "on", "clear")
 VERB_WORDS = ("status", "on", "clear", "off", "rate", "test", "listen", "stop")
@@ -118,7 +118,7 @@ RATE_MIN, RATE_MAX, RATE_DEFAULT = 50, 300, 100
 SPEAK_MAX = 2000            # characters one speak() reads; the rest is cut at a word
 # a runtime that does not load: the voice stays silent and says this once,
 # never a tool with the text on its command line (any local user reads argv)
-NO_ENGINE = "the voice engine does not load -- spark voice off --remove, then spark voice %s"
+NO_ENGINE = hinted("the voice engine does not load -- sk voice off --remove, then sk voice %s")
 LISTEN_TIMEOUT = 60         # seconds Whisper may take for one question
 SILENCE = 0.8               # seconds of quiet that end a spoken question
 
@@ -743,7 +743,7 @@ def _voice_of(cfg, text, mode_, lang=None, recipe=None):
     if mode_ == "on":
         recipe = _checked(recipe) if recipe else read_recipe()
         if recipe is None:
-            raise VoiceError("this machine has no voice of its own yet -- spark awaken, or spark voice clear")
+            raise VoiceError(hinted("this machine has no voice of its own yet -- sk awaken, or sk voice clear"))
         sid = int(recipe["SID_PT" if pt else "SID"])
     else:
         sid = CLEAR_SID_PT if pt else CLEAR_SID
@@ -1018,7 +1018,7 @@ def process_engine(mode_="clear"):
         if _ENGINE:
             return _ENGINE[0]
         if not os.path.isdir(os.path.join(voice_dir(), "mouth")):
-            raise VoiceError("the voice is not downloaded -- spark voice %s" % ("on" if mode_ == "on" else "clear"))
+            raise VoiceError(hinted("the voice is not downloaded -- sk voice %s") % ("on" if mode_ == "on" else "clear"))
         e = load_engine()
         if e is None:
             raise VoiceError(no_engine(mode_))
@@ -1335,7 +1335,7 @@ def listen(cfg=None, max_seconds=15):
     ears = os.path.join(voice_dir(), "ears")
     asr = _bin("sherpa-onnx-offline")
     if not tool or not os.path.isfile(vad) or not os.path.isdir(ears) or not os.access(asr, os.X_OK):
-        raise VoiceError("the voice is not downloaded -- spark voice on or clear")
+        raise VoiceError(hinted("the voice is not downloaded -- sk voice on or clear"))
     d = _private_dir()
     held = _hold_signals()
     try:
@@ -1946,8 +1946,8 @@ class Reader:
                         # server, a device that is not there). Once, and
                         # between replies, never inside one (notice)
                         self.player_told = True
-                        self.pending = VoiceError("%s is not playing: no sound -- spark voice off, or another "
-                                                  "SPARK_VOICE_DEVICE" % os.path.basename(argv[0]))
+                        self.pending = VoiceError(hinted("%s is not playing: no sound -- sk voice off, or another "
+                                                        "SPARK_VOICE_DEVICE") % os.path.basename(argv[0]))
                     break
         except Exception as e:  # noqa: BLE001 -- a player gone wrong ends this clip only
             _complain(e)
@@ -2380,9 +2380,9 @@ def _fetch_said(cfg, again=None):
     With no `again` (spark update calls it so) the command that tries
     again is the one that set the voice as it is."""
     if again is None:
-        again = "spark voice on"
+        again = hinted("sk voice on")
         if mode(cfg) == "clear":
-            again = "spark voice clear --anyway" if anyway() else "spark voice clear"
+            again = hinted("sk voice clear --anyway") if anyway() else hinted("sk voice clear")
     gone = missing()
     if not gone:
         return True
@@ -2398,7 +2398,7 @@ def _fetch_said(cfg, again=None):
 def show(cfg=None):
     cfg = cfg or config.load()
     s = status(cfg)
-    say("%-7s %s" % ("voice", {"off": "off -- spark voice clear or spark voice on",
+    say("%-7s %s" % ("voice", {"off": hinted("off -- sk voice clear or sk voice on"),
                                "clear": "clear", "on": "on, its own voice"}[s["mode"]]))
     if not s["pinned"]:
         say("%-7s %s" % ("engine", "not available for %s %s" % (platform.system(), platform.machine())))
@@ -2407,7 +2407,7 @@ def show(cfg=None):
     else:
         say("%-7s %s" % ("engine", "downloaded"))
     r = s["recipe"]
-    say("%-7s %s" % ("own", describe(r) if r else "none yet -- spark awaken gives one"))
+    say("%-7s %s" % ("own", describe(r) if r else hinted("none yet -- sk awaken gives one")))
     say("%-7s %s" % ("player", s["player"] or "none -- nothing can be heard"))
     if not s["mic"]:
         mic = "comes with the download"
@@ -2417,13 +2417,13 @@ def show(cfg=None):
         mic = "ready" if s["capture"] else "no microphone found"
     say("%-7s %s" % ("mic", mic))
     if s["reader"]:
-        say("%-7s %s" % ("reader", "%s is on; you chose --anyway, so spark reads too" % s["reader"]
-                         if s["anyway"] else "%s is on, so spark stays silent (unless --anyway)" % s["reader"]))
+        say("%-7s %s" % ("reader", "%s is on; you chose --anyway, so sk reads too" % s["reader"]
+                         if s["anyway"] else "%s is on, so sk stays silent (unless --anyway)" % s["reader"]))
     say("%-7s %d" % ("rate", s["rate"]))
     return 0
 
 
-TEST_LINE = "This is how spark reads aloud."
+TEST_LINE = "This is how sk reads aloud."
 
 
 def cmd_voice(args):
@@ -2437,33 +2437,33 @@ def cmd_voice(args):
     if word == "on" and not rest:
         from . import look
         if not look.awake():
-            say("%s voice -- no voice of its own yet -- spark awaken, or spark voice clear" % MARK)
+            say(hinted("%s voice -- no voice of its own yet -- sk awaken, or sk voice clear") % MARK)
             return 1
         r = read_recipe()
         if r is None:
             from . import awaken, words
             r = write_recipe(mint(words.temper(), awaken._seed(cfg)))
             say("* its voice: %s" % describe(r))
-        if not _no_apply() and not _fetch_said(cfg, "spark voice on"):
+        if not _no_apply() and not _fetch_said(cfg, hinted("sk voice on")):
             return 1
         was = mode(cfg) == "on"
         _set(SPARK_VOICE="on")
         if not was:
-            say("* the voice is on -- spark voice test says a line")
+            say(hinted("* the voice is on -- sk voice test says a line"))
         return 0
     if word == "clear" and rest in ([], ["--anyway"]):
         forced = rest == ["--anyway"]
         reader = screen_reader()
         if reader and not forced:
-            say("%s voice -- %s is reading -- spark voice clear --anyway reads too" % (MARK, reader))
+            say(hinted("%s voice -- %s is reading -- sk voice clear --anyway reads too") % (MARK, reader))
             return 1
-        if not _no_apply() and not _fetch_said(cfg, " ".join(["spark voice clear"] + rest)):
+        if not _no_apply() and not _fetch_said(cfg, " ".join([hinted("sk voice clear")] + rest)):
             return 1
         was = mode(cfg) == "clear" and anyway() == forced
         _set(SPARK_VOICE="clear")
         _flag(forced)
         if not was:
-            say("* the voice is clear -- spark voice test says a line")
+            say(hinted("* the voice is clear -- sk voice test says a line"))
         return 0
     if word == "off" and rest in ([], ["--remove"]):
         was = mode(cfg) == "off"
@@ -2494,7 +2494,7 @@ def cmd_voice(args):
     if word == "test" and not rest:
         m = mode(cfg)
         if m == "off":
-            say("%s voice -- the voice is off -- spark voice clear or spark voice on" % MARK)
+            say(hinted("%s voice -- the voice is off -- sk voice clear or sk voice on") % MARK)
             return 1
         line = TEST_LINE
         say("* " + line)
@@ -2520,13 +2520,13 @@ def cmd_voice(args):
         # one of the verb's own words with what it does not take, or a
         # flag it does not know: never a question for the model
         bad = next((a for a in args if a.startswith("-")), None) or (rest[0] if rest else args[0])
-        say("%s voice -- no word %s; spark voice -h lists them" % (MARK, bad))
+        say(hinted("%s voice -- no word %s; sk voice -h lists them") % (MARK, bad))
         return 2
     if len(args) > 1 or args[-1].endswith("?"):
         # `spark voice of reason?` is a question
         from . import cli
         return cli.main(["voice"] + list(args))
-    say("%s voice -- no word %s; spark voice -h lists them" % (MARK, args[0]))
+    say(hinted("%s voice -- no word %s; sk voice -h lists them") % (MARK, args[0]))
     return 2
 
 
@@ -2549,7 +2549,7 @@ def _listen_verb(cfg, buffer=False):
             say("%s voice -- %s" % (MARK, why))
         return 2
     if mode(cfg) == "off":
-        return no("the voice is off -- spark voice clear or spark voice on")
+        return no(hinted("the voice is off -- sk voice clear or sk voice on"))
     if not buffer:
         say("* listening -- a pause ends it")
     try:
@@ -2600,7 +2600,7 @@ def audition(cfg, temper, seed, ask, out=say):
         if a not in ("y", "yes"):
             return None
         try:
-            fetch(cfg, out=out, again="spark voice on")
+            fetch(cfg, out=out, again=hinted("sk voice on"))
         except VoiceError as e:
             out("! the voice did not download: %s" % e)
             return None

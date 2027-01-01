@@ -145,7 +145,7 @@ def main():
 
         print("bench_smoke: HOME %s" % home)
         rc, out, err = spark("bench", extra={"SPARK_THREADS": "4"})
-        ok(rc == 0 and "pp512" in out and "tg128" in out, "spark bench runs llama-bench with the current settings", out + err)
+        ok(rc == 0 and "pp512" in out and "tg128" in out, "sk bench runs llama-bench with the current settings", out + err)
         ok(os.path.exists(state + "/bench.jsonl"), "bench.jsonl written")
         row = json.loads(open(state + "/bench.jsonl").read().splitlines()[-1])
         ok(row["settings"] == "ngl=999 fa=auto kv=f16 t=4" and row["tg"] == 15.4, "baseline row: settings and tg", row)
@@ -182,7 +182,7 @@ def main():
 
         # the two roles: the ember is measured by default, --spark the line model
         rc, out, _ = spark("bench", "--ember")
-        ok(rc == 78 and "spark model --chat NAME" in out, "--ember with none served: exit 78 naming spark model --chat", out)
+        ok(rc == 78 and "sk model --chat NAME" in out, "--ember with none served: exit 78 naming spark model --chat", out)
         for fname in ("Qwen_Qwen3.5-2B-Q4_K_M.gguf", "Qwen_Qwen3-4B-Instruct-2507-Q4_K_M.gguf"):
             with open(os.path.join(models, fname), "w") as f:
                 f.write("gguf" * 64)
@@ -195,7 +195,7 @@ def main():
         rc, out, _ = spark("bench", "--ember", extra=roles)
         ok(rc == 0 and "(chat)" in out, "bench --ember says which model it measures", out)
         rc, out, _ = spark("bench", extra={"SPARK_ENGINE_DIR": tmp + "/nope"})
-        ok(rc == 78 and "spark update" in out, "no engine: exit 78 naming spark update", out)
+        ok(rc == 78 and "sk update" in out, "no engine: exit 78 naming spark update", out)
 
         if sys.platform.startswith("linux"):
             env["SPARK_MODEL"] = "stub.gguf"

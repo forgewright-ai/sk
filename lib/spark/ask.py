@@ -31,7 +31,7 @@ import os
 import re
 import sys
 
-from . import MARK, config, die, forge, ledger, say, session, wire
+from . import MARK, config, die, forge, ledger, hinted, say, session, wire
 from . import text as textmod
 
 ASK_MAX = 12000         # the text a question round reads, or it refuses
@@ -39,10 +39,10 @@ ASK_CAP = 3             # questions kept, at most -- never a target
 ASK_TOKENS = 400
 ASK_TIMEOUT = 180
 
-ASK_USAGE = """spark ask -- the questions a text leaves open (text on stdin)
+ASK_USAGE = hinted("""sk ask -- the questions a text leaves open (text on stdin)
 
-  spark ask                   up to three questions about the text
-  spark ask <words>           the same, told what you are deciding
+  sk ask                      up to three questions about the text
+  sk ask <words>              the same, told what you are deciding
   --name NAME                 the text's name (never its path)
   --about TEXT                what the text is ("a migration plan")
   --thread ID                 keep the exchange; the same ID continues it
@@ -50,8 +50,8 @@ ASK_USAGE = """spark ask -- the questions a text leaves open (text on stdin)
   --ledger [clear] --name NAME  the answered questions; clear forgets them
 
   Every line is a question about the text. None left: one line, exit 1.
-  At most 12000 characters in. From a pipe: spark ask < plan.md
-"""
+  At most 12000 characters in. From a pipe: sk ask < plan.md
+""")
 
 # A question that could be asked of any plan says nothing about this one.
 # The list is short and named, so it can be argued with; a match is
@@ -190,7 +190,7 @@ def cmd_ask(args):
                 say("* dropped %d question%s%s" % (n, "" if n == 1 else "s", (" for " + name) if name else ""))
         else:
             for line in ledger.listing(name or None, ledger.KIND_ASK,
-                                       "no question answered (spark ask --answered --name NAME)",
+                                       hinted("no question answered (sk ask --answered --name NAME)"),
                                        noun="question"):
                 say(line)
         return 0
@@ -199,7 +199,7 @@ def cmd_ask(args):
         # at a terminal with nothing piped in, this is almost always a
         # question meant for the prompt: say where it goes, do not guess
         say(ASK_USAGE.rstrip())
-        say("\n  to ask spark: spark %s" % (" ".join(words) or "<words>"))
+        say(hinted("\n  to ask sk: sk %s") % (" ".join(words) or "<words>"))
         return 2
     if opts["answered"]:
         try:

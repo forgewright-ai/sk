@@ -27,7 +27,7 @@ import sys
 import tempfile
 import textwrap
 
-from . import MARK, REPO, STATE_DIR, run, say, state_dir
+from . import MARK, REPO, STATE_DIR, hinted, run, say, state_dir
 from . import vault, wizard
 from .text import scrub
 from .text import pulse as _pulse   # the fetch, the pull, the move
@@ -35,15 +35,15 @@ from .text import pulse as _pulse   # the fetch, the pull, the move
 UPDATE_LOCK = os.path.join(STATE_DIR, "update.lock")
 SIGNERS = "allowed-signers"     # at the repo root: `spark-release namespaces="git" <keytype> <base64>`
 
-USAGE = """%s update -- get the newest spark and set it up
+USAGE = hinted("""%s update -- get the newest sk and set it up
 
-  spark update             the newest signed release, or main on a branch
-  spark update --dry-run   preview the release and check server settings
-  spark update --plain     plain lines, as in a pipe
+  sk update                the newest signed release, or main on a branch
+  sk update --dry-run      preview the release and check server settings
+  sk update --plain        plain lines, as in a pipe
 
   Ends with what is new since your version, from the changelog.
   If asked, choose local access, keep the current address or cancel.
-""" % MARK
+""") % MARK
 
 
 def _git(args, timeout=15):
@@ -288,11 +288,11 @@ def _checked():
     rows = [ln.split("\t") for ln in p.stdout.splitlines()] if p else []
     rows = [r for r in rows if len(r) > 2]
     if not rows:
-        _row("todo", "check", "did not finish -- spark check")
+        _row("todo", "check", hinted("did not finish -- sk check"))
         return
     n = sum(1 for r in rows if r[1] in check.NEEDS_YOU)
     if n:
-        _row("todo", "check", "%d thing%s to look at -- spark check" % (n, "" if n == 1 else "s"))
+        _row("todo", "check", hinted("%d thing%s to look at -- sk check") % (n, "" if n == 1 else "s"))
     else:
         _row("ok", "check", "all is well")
 
@@ -342,14 +342,14 @@ def _preflight(dry):
             if not (cfg.client or cfg.base_url) and engine.own_pids(cfg):
                 host = cfg.own("SPARK_SERVE_HOST", "127.0.0.1")
                 if engine.bound_host(cfg) != host:
-                    say("! running engine differs from spark.env -- spark update")
+                    say(hinted("! running engine differs from spark.env -- sk update"))
     except lifecycle.AddressChoice as choice:
         if dry or not (sys.stdin.isatty() and sys.stdout.isatty()):
             raise
         snapshot = site._config_lines(SPARK_ENV, "spark.env")
         cfg = config.load()
         if cfg.own("SPARK_SERVE_HOST"):
-            raise ValueError("settings changed -- retry spark update")
+            raise ValueError(hinted("settings changed -- retry sk update"))
         old = choice.host if choice.host and engine.bound_host(cfg) == choice.host else ""
         options = "local (127.0.0.1)"
         if old:
@@ -363,14 +363,14 @@ def _preflight(dry):
         elif answer == "keep" and old and engine.bound_host(cfg) == old:
             host = old
         else:
-            raise ValueError("address unchanged -- run spark update to choose again") from None
+            raise ValueError(hinted("address unchanged -- run sk update to choose again")) from None
         site.set_keys(_file=SPARK_ENV, _quiet=True, _expected=snapshot[0] if snapshot else "",
                       SPARK_SERVE_HOST=host)
 
 
 def _pending():
     from . import version
-    say("! spark %s installed, setup pending -- services may still be running"
+    say("! sk %s installed, setup pending -- services may still be running"
         % version.version())
     return 1
 
@@ -460,7 +460,7 @@ def _restart_units(cfg, *, restart=True, expected=(), states=None, stale_page=Fa
         if (unit == "serve" and (cfg.service != "auto" or cfg.model_choice == "none")) or (
                 unit == "forge" and (cfg.model_choice == "none" or cfg.forge == "off")):
             if verify and unit == "serve" and engine.own_pids(cfg):
-                say("! engine still running -- spark serve")
+                say(hinted("! engine still running -- sk serve"))
                 return 1
             continue
         loaded = engine.service_state(cfg, unit) == "loaded"
@@ -469,7 +469,7 @@ def _restart_units(cfg, *, restart=True, expected=(), states=None, stale_page=Fa
             # A boot schedule does not authorize starting a stopped unit.
             _, state = states[name]
             if state not in ("active", "inactive"):
-                raise ValueError("%s is %s -- run spark check services" % (name, state))
+                raise ValueError(hinted("%s is %s -- run sk check services") % (name, state))
             loaded = state == "active"
         if unit == "forge" and stale_page and not loaded and unit not in expected:
             say("%s update -- older version running -- restart the page with its original command" % MARK)
@@ -480,11 +480,11 @@ def _restart_units(cfg, *, restart=True, expected=(), states=None, stale_page=Fa
             changed = wire.serve_url() != url or engine.bound_host(cfg) != host
             bounce = bounce or changed
             if not loaded and changed:
-                say("! engine address differs -- spark serve")
+                say(hinted("! engine address differs -- sk serve"))
                 return 1
         if not loaded:
             if unit in expected:
-                say("! cannot confirm %s service -- spark check services" % unit)
+                say(hinted("! cannot confirm %s service -- sk check services") % unit)
                 return 1
             continue
         if bounce and not engine.kickstart(cfg, unit, restart=True, only_running=True):
@@ -499,7 +499,7 @@ def _restart_units(cfg, *, restart=True, expected=(), states=None, stale_page=Fa
                 failed = True
                 continue
             if not ready:
-                say("! cannot verify %s -- spark check %s" % (unit, "services" if unit == "check" else unit))
+                say(hinted("! cannot verify %s -- sk check %s") % (unit, "services" if unit == "check" else unit))
                 failed = True
                 continue
         if bounce:
@@ -597,11 +597,11 @@ def cmd_update(args):
         if a == "--plain":
             os.environ["SPARK_PLAIN"] = "1"
             continue
-        say("%s update -- no word %s; spark update -h lists them" % (MARK, a))
+        say(hinted("%s update -- no word %s; sk update -h lists them") % (MARK, a))
         return 2
     lock = None if dry else _lock()
     if not dry and lock is None:
-        say("%s update -- another spark update is running" % MARK)
+        say(hinted("%s update -- another sk update is running") % MARK)
         return 2
 
     rc, out = _git(["--no-optional-locks", "status", "--porcelain"])

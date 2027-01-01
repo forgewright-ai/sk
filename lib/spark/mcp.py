@@ -46,7 +46,7 @@ import sys
 import threading
 import time
 
-from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, log_exc, own_name, page, say
+from . import CONFIG_DIR, HOME, MARK, STATE_DIR, config, log_exc, hinted, own_name, page, say
 from . import mcp_schema, vault
 from . import text as textmod
 
@@ -154,20 +154,20 @@ CHILDREN_TIMEOUT = 80       # seconds across child reads, independent of the pag
 CHILDREN_BYTES = 2 * 1024 * 1024    # combined child text before parsing
 SHOW_MAX = 300              # characters of a server's error or refusal shown
 
-USAGE = """spark mcp -- the MCP servers spark may start, and their tools
+USAGE = hinted("""sk mcp -- the MCP servers sk may start, and their tools
 
-  spark mcp                    every server on the list, and its tools
-  spark mcp NAME               one server: its tools, their arguments
-  spark mcp add NAME PATH [WORDS]
+  sk mcp                       every server on the list, and its tools
+  sk mcp NAME                  one server: its tools, their arguments
+  sk mcp add NAME PATH [WORDS]
                                put a server on the list: its program,
                                an absolute path, and the words after it
-  spark mcp rm NAME            take a server off the list
-  spark mcp trust NAME [on|off]
+  sk mcp rm NAME               take a server off the list
+  sk mcp trust NAME [on|off]
                                believe what its tools say of themselves
-  spark mcp call NAME TOOL [KEY=VALUE ...]
+  sk mcp call NAME TOOL [KEY=VALUE ...]
                                run one tool; a value is typed as the tool
                                takes it, and a password is asked for
-  spark mcp read NAME [URI] [--watch]
+  sk mcp read NAME [URI] [--watch]
                                a server's resources, or one of them;
                                --watch shows it again as it changes
 
@@ -175,9 +175,9 @@ USAGE = """spark mcp -- the MCP servers spark may start, and their tools
   MCP_SERVER_NAME="/absolute/path words". A server not on it is never
   started. Listing a registered server starts its program; it does
   not approve a tool call. Every tool takes a typed yes unless its
-  server is pinned by spark mcp trust NAME on and the tool says it
+  server is pinned by sk mcp trust NAME on and the tool says it
   destroys nothing.
-"""
+""")
 
 
 class Refused(Exception):
@@ -377,23 +377,23 @@ def specs(path=None):
         trust = kv.get(key + TRUST_SUFFIX, "")
         pin = parse_pin(kv.get(key + PIN_SUFFIX, "")) if trust == "yes" else None
         trusted, why = False, "not trusted"
-        remedy = " -- spark mcp trust %s on" % name
+        remedy = hinted(" -- sk mcp trust %s on") % name
         if trust == "no":
-            why = "not trusted (spark mcp trust)"
+            why = hinted("not trusted (sk mcp trust)")
         elif trust == "yes":
             if pin is None:
                 why = "not trusted: trusted before its tools were pinned" + remedy
             elif not pin[2]:
                 why = "not trusted: the older pin did not cover the launch command" + remedy
             elif launch_sha(argv) != pin[2]:
-                why = "not trusted: the launch command changed since spark mcp trust" + remedy
+                why = hinted("not trusted: the launch command changed since sk mcp trust") + remedy
             else:
                 if not problem and argv[0] not in shas:
                     shas[argv[0]] = program_sha(argv[0])
                 if problem or shas[argv[0]] != pin[0]:
-                    why = "not trusted: the program changed since spark mcp trust" + remedy
+                    why = hinted("not trusted: the program changed since sk mcp trust") + remedy
                 else:
-                    trusted, why = True, "trusted (spark mcp trust, pinned)"
+                    trusted, why = True, hinted("trusted (sk mcp trust, pinned)")
         out.append(Spec(name, argv, trusted, why, problem, pin if trusted else None))
     return out
 
@@ -402,7 +402,7 @@ def spec(name, path=None):
     for s in specs(path):
         if s.name == name:
             return s
-    raise Refused("no server named %s on the list -- spark mcp lists them" % name)
+    raise Refused(hinted("no server named %s on the list -- sk mcp lists them") % name)
 
 
 def env():
@@ -607,7 +607,7 @@ class Server:
             raise Refused("%s: %s" % (sp.name, problem))
         if self.trusted and (os.path.realpath(argv[0]) != argv[0] or program_sha(argv[0]) != sp.pin[0]
                              or launch_sha(argv) != sp.pin[2]):
-            raise Refused("%s: the launch changed since spark mcp trust -- spark mcp trust %s on" % (sp.name, sp.name))
+            raise Refused(hinted("%s: the launch changed since sk mcp trust -- sk mcp trust %s on") % (sp.name, sp.name))
         try:
             self.p = subprocess.Popen(argv, cwd=HOME, env=env(), stdin=subprocess.PIPE, stdout=subprocess.PIPE,
                                       stderr=subprocess.DEVNULL, close_fds=True, start_new_session=True)
@@ -752,7 +752,7 @@ class Server:
             if time.monotonic() < end:
                 self.send({"jsonrpc": "2.0", "id": rid, "result": result})
         else:
-            self.send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "not a method spark answers"}})
+            self.send({"jsonrpc": "2.0", "id": rid, "error": {"code": -32601, "message": "not a method sk answers"}})
 
     def _elicit(self, params):
         """Decline sensitive or unsupported forms regardless of trust.
@@ -789,7 +789,7 @@ class Server:
                 "clientInfo": {"name": "spark", "version": _version()}}, INIT_TIMEOUT)
             got = res.get("protocolVersion")
             if got != PROTOCOL:
-                raise Refused("%s speaks MCP %s; spark speaks %s -- closed" % (self.name, short(got, 20), PROTOCOL))
+                raise Refused("%s speaks MCP %s; sk speaks %s -- closed" % (self.name, short(got, 20), PROTOCOL))
             self.caps = res.get("capabilities") if isinstance(res.get("capabilities"), dict) else {}
             self.note("notifications/initialized")
         except BaseException:
@@ -828,7 +828,7 @@ class Server:
             # flag asks less now, or one the pin never saw, asks the yes
             for t in out:
                 if weakened(self.spec.pin[1].get(t.name), tool_flag(t)):
-                    t.trusted, t.weak = False, "its flags changed since spark mcp trust"
+                    t.trusted, t.weak = False, hinted("its flags changed since sk mcp trust")
         return out, dropped
 
     def resources(self):
@@ -1068,7 +1068,7 @@ def _value_ok(p, v, depth=0):
             if why:
                 return "holds an item that " + why
     else:
-        return "is not a shape spark checks"
+        return "is not a shape sk checks"
     return mcp_schema.constraints(p, v)
 
 
@@ -1473,7 +1473,7 @@ def words_args(tool, words):
         if k not in props:
             raise ValueError("%s takes no %s" % (tool.name, k))
         if secret(k, props[k]):
-            raise ValueError("%s is a credential: never a word on the line -- spark asks for it" % k)
+            raise ValueError("%s is a credential: never a word on the line -- sk asks for it" % k)
         out[k] = _typed(props[k], v)
     return out
 
@@ -1549,7 +1549,7 @@ def prepare(srv, tool_name, args=None, words=None):
     tools, dropped = srv.tools()
     tool = next((t for t in tools if t.name == tool_name), None)
     if tool is None:
-        raise Refused("%s is not a tool of %s now -- spark mcp %s lists them" % (short(tool_name, 64), srv.name, srv.name))
+        raise Refused(hinted("%s is not a tool of %s now -- sk mcp %s lists them") % (short(tool_name, 64), srv.name, srv.name))
     if tool.native is True:
         raise Refused("%s needs approval in the native dialog -- not run" % tool.name)
     if args is None:
@@ -2228,7 +2228,7 @@ def _list_one(sp, verbose, deadline=float("inf")):
         call = ("%s %s %s" % (t.name, req, opt) if verbose else "%s %s" % (t.name, req)).rstrip()
         lines.append(("  %-30s %-28s %s" % (call, t.title, mark)).rstrip())
     if dropped:
-        lines.append("  ! %d tool%s not offered: a name, title or schema spark does not take"
+        lines.append("  ! %d tool%s not offered: a name, title or schema sk does not take"
                      % (dropped, "" if dropped == 1 else "s"))
     for uri, name, title in res:
         lines.append(("  resource %-21s %s" % (uri, title or name)).rstrip())
@@ -2248,7 +2248,7 @@ def cmd_list(name=None):
         page("\n".join(lines))
         return 0
     if not all_specs:
-        say("mcp      no server on the list -- spark mcp add NAME PATH [WORDS]")
+        say(hinted("mcp      no server on the list -- sk mcp add NAME PATH [WORDS]"))
         write_tools([])
         write_values([])
         return 0
@@ -2333,7 +2333,7 @@ def _write(**kv):
 
 def cmd_add(words):
     if len(words) < 2:
-        return _refuse("add takes a name and a program: spark mcp add NAME /absolute/path [WORDS]")
+        return _refuse(hinted("add takes a name and a program: sk mcp add NAME /absolute/path [WORDS]"))
     name, argv = words[0], words[1:]
     if not NAME.match(name) or name.endswith((TRUST_SUFFIX.lower(), PIN_SUFFIX.lower())):
         return _refuse("a name is a letter, then letters, digits or _ (32 at most), not ending in _trust or _pin")
@@ -2344,7 +2344,7 @@ def cmd_add(words):
     if why:
         return _refuse(why)
     if any(s.name == name for s in specs()):
-        return _refuse("%s is on the list already -- spark mcp rm %s first" % (name, name))
+        return _refuse(hinted("%s is on the list already -- sk mcp rm %s first") % (name, name))
     _write(**{_key(name): '"%s"' % " ".join(argv)})
     sp = spec(name)
     lines, tl, vl = _list_one(sp, False)
@@ -2357,7 +2357,7 @@ def cmd_add(words):
 
 def cmd_rm(words):
     if len(words) != 1:
-        return _refuse("rm takes a name: spark mcp rm NAME")
+        return _refuse(hinted("rm takes a name: sk mcp rm NAME"))
     try:
         spec(words[0])
     except Refused as e:
@@ -2371,7 +2371,7 @@ def cmd_rm(words):
 
 def cmd_trust(words):
     if len(words) not in (1, 2) or (len(words) == 2 and words[1] not in ("on", "off")):
-        return _refuse("trust takes a name, then on or off: spark mcp trust NAME [on|off]")
+        return _refuse(hinted("trust takes a name, then on or off: sk mcp trust NAME [on|off]"))
     try:
         sp = spec(words[0])
     except Refused as e:
@@ -2391,7 +2391,7 @@ def cmd_trust(words):
             if not before or before != program_sha(sp.argv[0]) or spec(sp.name).argv != sp.argv:
                 raise Refused("its launch changed while the tools were being listed")
         except Refused as e:
-            say("! %s: no new trust saved (%s) -- spark mcp trust %s on again when it starts" % (sp.name, e.hint, sp.name))
+            say(hinted("! %s: no new trust saved (%s) -- sk mcp trust %s on again when it starts") % (sp.name, e.hint, sp.name))
             return 1
         _write(**{_key(sp.name) + TRUST_SUFFIX: "yes", _key(sp.name) + PIN_SUFFIX: pin_value(before, sp.argv, tools)})
     sp = spec(words[0])
@@ -2404,10 +2404,10 @@ def cmd_trust(words):
 
 def cmd_call(words):
     if len(words) < 2:
-        return _refuse("call takes a server and a tool: spark mcp call NAME TOOL [KEY=VALUE ...]")
+        return _refuse(hinted("call takes a server and a tool: sk mcp call NAME TOOL [KEY=VALUE ...]"))
     server, tool, rest = words[0], words[1], words[2:]
     if not NAME.match(server) or not TOOL_NAME.match(tool):
-        return _refuse("call takes a server and a tool: spark mcp call NAME TOOL [KEY=VALUE ...]")
+        return _refuse(hinted("call takes a server and a tool: sk mcp call NAME TOOL [KEY=VALUE ...]"))
     rc, text = call_line(server, tool, words=rest)
     if rc == 2:
         return _refuse(text)
@@ -2420,7 +2420,7 @@ def cmd_read(words):
     watch = "--watch" in words
     words = [w for w in words if w != "--watch"]
     if not words or len(words) > 2:
-        return _refuse("read takes a server, then a resource: spark mcp read NAME [URI] [--watch]")
+        return _refuse(hinted("read takes a server, then a resource: sk mcp read NAME [URI] [--watch]"))
     try:
         with start(words[0]) as srv:
             if len(words) == 1:
@@ -2489,7 +2489,7 @@ def main(args):
 def _main(args):
     sub, rest = (args[0], args[1:]) if args else ("", [])
     if sub in ("", "status", "list"):
-        return cmd_list() if not rest else _refuse("spark mcp lists every server; spark mcp NAME shows one")
+        return cmd_list() if not rest else _refuse(hinted("sk mcp lists every server; sk mcp NAME shows one"))
     if sub == "add":
         return cmd_add(rest)
     if sub == "rm":
@@ -2502,4 +2502,4 @@ def _main(args):
         return cmd_read(rest)
     if NAME.match(sub) and not rest:
         return cmd_list(sub)
-    return _refuse("no %s here: spark mcp -h" % short(sub, 40))
+    return _refuse(hinted("no %s here: sk mcp -h") % short(sub, 40))

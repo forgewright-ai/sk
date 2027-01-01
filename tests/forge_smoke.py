@@ -1187,7 +1187,7 @@ def tls_cases(ok, spark, env, home, state, exe):
     try:
         # the verb: plain first, then its refusals, then the pair
         rc, out, _ = spark("serve", "https")
-        ok(rc == 0 and "plain http" in out and "spark serve https own" in out, "spark serve https, plain: says so and names both ways", out)
+        ok(rc == 0 and "plain http" in out and "sk serve https own" in out, "spark serve https, plain: says so and names both ways", out)
         rc, out, _ = spark("serve", "https", cert, os.path.join(d, "root.key"))
         ok(rc == 2 and "does not load" in out, "a key that is not the certificate's is refused, nothing written", out)
         rc, out, _ = spark("serve", "https", cert, key, "--name", "other.example")
@@ -1202,7 +1202,7 @@ def tls_cases(ok, spark, env, home, state, exe):
         ok(rc == 2 and "go together" in out + err, "one key without the other: refused, exit 2", out + err)
         rc, out, _ = spark("serve", "https", cert, key)
         ok(rc == 0 and "your pair" in out and "fixture.local, fixture, 127.0.0.1" in out and "sha256:" in out,
-           "spark serve https CERT KEY: the pair written, the show with names and fingerprint", out)
+           "sk serve https CERT KEY: the pair written, the show with names and fingerprint", out)
         ok("SPARK_FORGE_CERT=%s" % cert in open(home + "/.config/spark/spark.env").read(), "spark.env names the pair")
         rc, out, _ = spark("serve", "https", cert, key, "--name", "fixture.local")
         ok(rc == 0 and "https://fixture.local:%d/login" % port in spark("serve", "https", extra=tenv)[1],
@@ -1259,7 +1259,7 @@ def tls_cases(ok, spark, env, home, state, exe):
             rc, out, _ = spark("serve", "--login", "--show-token", "--no-qr", extra=tenv)
             ok(rc == 0 and out.splitlines()[0] == url + "/login" and "cert   fixture.local" in out and "sha256 sha256:" in out,
                "spark serve --login: the https link, the certificate's names, its fingerprint", out[:300])
-            ok("there:  spark client %s" % url in out, "the join steps say the https URL", out[-200:])
+            ok("there:  sk client %s" % url in out, "the join steps say the https URL", out[-200:])
         finally:
             stop(p)
         # a pair that does not load: refused before anything binds
@@ -1272,7 +1272,7 @@ def tls_cases(ok, spark, env, home, state, exe):
         rc, out, _ = spark("serve", "https", "own", extra=oenv)
         own = os.path.join(state, "https")
         ok(rc == 0 and "a root of this machine's own" in out and "the page's certificate" in out and "each device installs the root once" in out,
-           "spark serve https own: the root and the certificate minted, the show", out[:400])
+           "sk serve https own: the root and the certificate minted, the show", out[:400])
         ok(all(os.stat(os.path.join(own, f)).st_mode & 0o777 == 0o600 for f in ("root.key", "leaf.key")), "the minted keys are 0600")
         rc, out, _ = spark("serve", "https", "own", extra=oenv)
         ok(rc == 0 and "a root of" not in out, "own again: nothing minted twice", out[:300])
@@ -1383,7 +1383,7 @@ def tls_cases(ok, spark, env, home, state, exe):
         ok(status == "ok", "the https row with the page down: the pair still reads", (status, value))
         rc, out, _ = spark("serve", "https", "off", extra=oenv)
         ok(rc == 0 and "plain http again" in out and "SPARK_FORGE_CERT=\n" in open(home + "/.config/spark/spark.env").read(),
-           "spark serve https off: the keys cleared", out)
+           "sk serve https off: the keys cleared", out)
         rc, out, _ = spark("serve", "https", "off", extra=oenv)
         ok(rc == 0 and "already" in out, "off twice says so", out)
     finally:
@@ -1763,7 +1763,7 @@ def main():
         # No host was configured: the first run below serves at loopback.
         for command in (("forge", "--foreground"), ("forge", "on")):
             rc, out, err = spark(*command, extra={"SPARK_FORGE_HOST": "192.0.2.7"})
-            ok(rc == 78 and "spark serve https" in out + err,
+            ok(rc == 78 and "sk serve https" in out + err,
                "explicit LAN address without TLS: startup refused with remedy", out + err)
         rc, out, err = spark("serve", "--login", "--show-token", extra={"SPARK_FORGE_HOST": "192.0.2.7"})
         ok(rc == 78 and "token  " not in out and "#t=" not in out,
@@ -1776,7 +1776,7 @@ def main():
         rc, out, err = spark("forge", "--foreground", "--host", "0")
         ok(rc == 78 and "0 is 0.0.0.0, every interface" in err, "--foreground --host 0 (the short spelling) -> 78", err)
         rc, out, err = spark("forge", "--foreground", extra={"SPARK_FORGE_TOKEN": "short"})
-        ok(rc == 2 and "spark forge -- SPARK_FORGE_TOKEN is shorter than 32 characters: refused" in out + err,
+        ok(rc == 2 and "sk forge -- SPARK_FORGE_TOKEN is shorter than 32 characters: refused" in out + err,
            "a SPARK_FORGE_TOKEN shorter than 32 characters is refused, exit 2", out + err)
         from spark import bind_check as _bc
         ok(all(_bc(h)[0] == "refuse" for h in ("0", "0.0", "00.0.0.0", "0.0.0.0", "::")),
@@ -1785,7 +1785,7 @@ def main():
            "bind_check passes a LAN address, loopback, a hostname")
         ok(_bc("8.8.8.8")[0] == "warn", "bind_check warns on a public address", _bc("8.8.8.8"))
         rc, out, err = spark("forge", "-h")
-        ok(rc == 0 and out.splitlines()[0] == "spark forge -- run the page's server", "spark forge -h signs (contract 8)", out)
+        ok(rc == 0 and out.splitlines()[0] == "sk forge -- run the page's server", "spark forge -h signs (contract 8)", out)
         ok(all(len(l) <= 80 for l in out.splitlines()), "usage fits 80 columns")
         rc, out, _ = spark("forge")
         ok(rc == 0 and "not running" in out, "status before start: not running", out)
@@ -2844,7 +2844,7 @@ def main():
                    and set(r) == {"ts", "ip", "action", "name"} for r in audit_recs()),
                "spark user add landed {ts, ip: cli, action, name}")
             rc, out, _ = spark("serve", "--audit", "x")
-            ok(rc == 2 and out.startswith("spark serve -- --audit takes a count"), "spark serve --audit x: signed, exit 2", out)
+            ok(rc == 2 and out.startswith("sk serve -- --audit takes a count"), "spark serve --audit x: signed, exit 2", out)
             ok("SITE_AI_MODEL=none" in open(home + "/.config/spark/site.env").read(), "site.env has SITE_AI_MODEL=none (SPARK_NO_APPLY)")
             st, h, raw = req(url, "POST", "/api/run", {"verb": "ember", "args": ["none"]}, headers=post, timeout=60)
             evs = sse(raw)
@@ -3298,7 +3298,7 @@ def main():
                "--print-url --no-qr: the two legacy lines", out)
             rc, out = at_pty("serve", "--login")
             ok(rc == 0 and out.splitlines()[0] == url + "/login" and "token  " + token in out
-               and "spark serve https" in out and "#t=" not in out and ("spark client " + url) not in out,
+               and "sk serve https" in out and "#t=" not in out and ("spark client " + url) not in out,
                "local login offers HTTPS setup for a phone, not a loopback QR", out[-300:])
             rc, out, _ = spark("serve", "--login")
             ok(rc == 0 and out.splitlines()[0] == url + "/login" and token not in out and "#t=" not in out,
@@ -3328,9 +3328,9 @@ def main():
                and body.count("atEnd(") >= 4,
                "spark.js: the transcript and the output follow the end only from the end")
             rc, out, _ = spark("forge", "--print-url", "--user", "--show-token")
-            ok(rc == 2 and "spark user add" in out, "--print-url --user: gone, names spark user add", out)
+            ok(rc == 2 and "sk user add" in out, "--print-url --user: gone, names spark user add", out)
             rc, out, _ = spark("forge", "--print-client")
-            ok(rc == 0 and "SITE_PEER_AI_URL=" not in out and "spark serve https" in out,
+            ok(rc == 0 and "SITE_PEER_AI_URL=" not in out and "sk serve https" in out,
                "--print-client: no plain peer URL; instructions to configure HTTPS", out)
             ok(token not in out and "forge-token" not in out, "--print-client never hands out the admin token", out)
             rc, out, _ = spark("forge")
@@ -3348,7 +3348,7 @@ def main():
             ok(rc == 0 and out.strip() == url + "\tstub-7b-q4\tforge", "spark brain --porcelain: url, model, forge", out)
             SEEN.clear()
             rc, out, _ = spark("line", "--cwd", "/tmp", "--shell", "zsh", stdin="? files bigger than 1G this week", extra=client)
-            ok(rc == 0 and out.splitlines()[0] == "cmd\tfind . -type f -size +1G -mtime -7", "spark line through the forge: the cmd protocol", out)
+            ok(rc == 0 and out.splitlines()[0] == "cmd\tfind . -type f -size +1G -mtime -7", "sk line through the forge: the cmd protocol", out)
             sys0 = SEEN.get("body", {}).get("messages", [{}])[0].get("content", "")
             ok(SEEN.get("body", {}).get("model") == "spark", "the line through the forge names the spark role", SEEN.get("body", {}).get("model"))
             ok("Fixture" not in sys0 and sys0.startswith("You are spark, the assistant at") and "shell zsh" in sys0
@@ -3363,13 +3363,13 @@ def main():
             rc, out, _ = spark("brain", "--porcelain", extra=dict(client, SPARK_FORGE_TOKEN="wrong"))
             ok(rc == 0, "brain needs no token (health is open)", out)
             rc, out, _ = spark("line", stdin="x?", extra=dict(client, SPARK_FORGE_TOKEN="wrong"))
-            ok(rc == 1 and "spark user" in out, "a wrong forge token -> error naming spark user", out)
+            ok(rc == 1 and "sk user" in out, "a wrong forge token -> error naming spark user", out)
             rc, out, _ = spark("status", extra=client)
             ok(rc == 0 and "(the page too)" in out, "spark status names the page's server", out)
 
             # token rotation takes effect live, one principal at a time
             rc, out, _ = spark("forge", "token", "--new", "--user")
-            ok(rc == 2 and "spark user token --new" in out, "forge token --new --user: gone, names spark user", out)
+            ok(rc == 2 and "sk user token --new" in out, "forge token --new --user: gone, names spark user", out)
             st, _, raw = req(url, "POST", "/api/user/token", {}, headers=upost)
             drot = json.loads(raw)
             utoken2 = drot.get("token", "")
@@ -3420,7 +3420,7 @@ def main():
                 only = {"SPARK_BASE_URL": url, "SPARK_API_KEY": ""}
                 rc, out, _ = spark("line", "--cwd", "/tmp", "--shell", "zsh", stdin="? files bigger than 1G this week", extra=only)
                 ok(rc == 0 and out.splitlines()[0] == "cmd\tfind . -type f -size +1G -mtime -7",
-                   "spark line with only the personal login answers the cmd protocol", out)
+                   "sk line with only the personal login answers the cmd protocol", out)
             finally:
                 os.rename(tok_path + ".aside", tok_path)
 

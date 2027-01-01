@@ -9,7 +9,7 @@ import stat
 import sys
 from pathlib import Path
 
-from . import BIN_DIR, CONFIG_DIR, HOME, REPO, STATE_DIR, init_shape, run, say, vault
+from . import BIN_DIR, CONFIG_DIR, HOME, REPO, STATE_DIR, init_shape, hinted, run, say, vault
 
 POLICY = b"local-v1\n"
 UNITS = ("spark-serve.service", "spark-forge.service", "spark-check.timer", "spark-check.service")
@@ -504,7 +504,7 @@ def main(args):
         else:
             tool(args[1], args[0])
     except (OSError, ValueError) as exc:
-        sys.exit("! spark -- %s" % exc)
+        sys.exit("! sk -- %s" % exc)
 
 
 def remember_activation():
@@ -518,8 +518,8 @@ class AddressChoice(ValueError):
 
     def __init__(self, host=""):
         self.host = host
-        super().__init__("choose engine access -- run spark update at a terminal "
-                         "or set SPARK_SERVE_HOST in spark.env")
+        super().__init__(hinted("choose engine access -- run sk update at a terminal "
+                               "or set SPARK_SERVE_HOST in spark.env"))
 
 
 def activation(apply, witness=None, *, updating=False):

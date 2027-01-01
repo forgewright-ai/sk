@@ -66,7 +66,7 @@ import re
 import sys
 import time
 
-from . import MARK, config, die, ledger, log_exc, say, session, wire
+from . import MARK, config, die, ledger, log_exc, hinted, say, session, wire
 from . import text as textmod
 
 READ_MAX = 16000        # the source one part reads
@@ -86,10 +86,10 @@ READ_TIMEOUT = 180
 OPEN_MAX = 60           # chars of the source the refusal line shows
 ASKS = "The reader asks:"      # the words' label, last in the request
 
-READ_USAGE = """spark read -- answers from a text, quoted from it
+READ_USAGE = hinted("""sk read -- answers from a text, quoted from it
 
-  spark read <words>          the answer, every line quoting the text
-  spark read                  what the text covers
+  sk read <words>             the answer, every line quoting the text
+  sk read                     what the text covers
   --part N                    read part N of a long text (16000 characters
                               a part)
   --name NAME                 a name to keep the questions under
@@ -98,9 +98,9 @@ READ_USAGE = """spark read -- answers from a text, quoted from it
                               next question about it is answered sooner
 
   A line that does not quote the text is dropped. When the text does not
-  answer, spark shows how it opens and exits 1. Secrets are held back.
-  From a pipe: w3m -dump URL | spark read "what is this page for"
-"""
+  answer, sk shows how it opens and exits 1. Secrets are held back.
+  From a pipe: w3m -dump URL | sk read "what is this page for"
+""")
 
 
 def parts_of(n):
@@ -398,7 +398,7 @@ def cmd_read(args):
                 say("* dropped %d question%s%s" % (n, "" if n == 1 else "s", (" for " + name) if name else ""))
         else:
             for line in ledger.listing(name or None, ledger.KIND_READ,
-                                       "no question asked (spark read <words> --name NAME keeps them)",
+                                       hinted("no question asked (sk read <words> --name NAME keeps them)"),
                                        noun="question"):
                 say(line)
         return 0
@@ -427,7 +427,7 @@ def cmd_read(args):
         # at a terminal with nothing piped in, this is almost always a
         # question meant for the prompt: say where it goes, do not guess
         say(READ_USAGE.rstrip())
-        say("\n  to ask spark: spark %s" % (" ".join(words) or "<words>"))
+        say(hinted("\n  to ask sk: sk %s") % (" ".join(words) or "<words>"))
         return 2
     if opts["warm"]:
         # the text sent ahead: nothing printed, nothing kept, exit 0

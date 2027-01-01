@@ -12,7 +12,7 @@ import time
 from contextlib import contextmanager, nullcontext
 
 from . import (CONFIG_DIR, HOME, IS_MAC, LOCK_FILE, PID_FILE, REPO, SERVE_LOG, SERVE_URL_FILE, STATE_DIR, TOKEN_FILE, config,
-               init_shape, is_musl, run, state_dir)
+               init_shape, is_musl, hinted, run, state_dir)
 from . import vault
 
 EX_CONFIG = 78          # sysexits: a missing engine, model or token -- not a crash
@@ -241,7 +241,7 @@ def unavailable_model_hint(cfg):
         return "model from SPARK_MODEL is unavailable -- check its file path"
     choice = cfg.model_choice
     if choice != "auto" and choice.strip().lower() != "none":
-        return "selected model %s is unavailable -- spark model list or spark update" % choice
+        return hinted("selected model %s is unavailable -- sk model list or sk update") % choice
     return ""
 
 
@@ -251,10 +251,10 @@ def resolve_for_spawn(cfg):
     file cannot silently become the prompt line's model."""
     b = engine_bin(cfg)
     if not b:
-        raise EngineError("the engine is missing -- spark update", EX_CONFIG)
+        raise EngineError(hinted("the engine is missing -- sk update"), EX_CONFIG)
     m = model_file(cfg)
     if not m:
-        raise EngineError(unavailable_model_hint(cfg) or "no model downloaded -- spark update", EX_CONFIG)
+        raise EngineError(unavailable_model_hint(cfg) or hinted("no model downloaded -- sk update"), EX_CONFIG)
     _check_files(cfg, roles(cfg))
     ec = cfg.ember_model
     if ec not in ("auto", "none"):
@@ -269,9 +269,9 @@ def resolve_for_spawn(cfg):
                 shared = False
             if shared:
                 return b, m
-            raise EngineError("no chat model named %s -- spark model --chat list" % ec, EX_CONFIG)
+            raise EngineError(hinted("no chat model named %s -- sk model --chat list") % ec, EX_CONFIG)
         if not os.path.isfile(os.path.join(cfg.models_dir, chosen)):
-            raise EngineError("selected chat model %s is unavailable -- spark update" % ec, EX_CONFIG)
+            raise EngineError(hinted("selected chat model %s is unavailable -- sk update") % ec, EX_CONFIG)
     return b, m
 
 
@@ -281,10 +281,10 @@ def _check_files(cfg, files):
     try:
         rows = verify.verify_all(cfg, selected=paths)
     except OSError as exc:
-        raise EngineError("cannot verify the selected model -- spark model verify", EX_CONFIG) from exc
+        raise EngineError(hinted("cannot verify the selected model -- sk model verify"), EX_CONFIG) from exc
     if (not files.get("spark") or paths != {r["path"] for r in rows} or any(
             r["status"] == "bad" or (r["status"] == "unverified" and not cfg.model) for r in rows)):
-        raise EngineError("selected model damaged or unavailable -- spark model verify", EX_CONFIG)
+        raise EngineError(hinted("selected model damaged or unavailable -- sk model verify"), EX_CONFIG)
 
 
 CPU_ROOT = "/sys/devices/system/cpu"
@@ -1163,7 +1163,7 @@ def launch_lock(suffix=""):
             fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
         except OSError as exc:
             if exc.errno in (errno.EACCES, errno.EAGAIN, errno.EWOULDBLOCK):
-                raise EngineError("another spark start or model removal holds the lock -- try again", 2) from exc
+                raise EngineError("another sk start or model removal holds the lock -- try again", 2) from exc
             raise EngineError("cannot lock engine startup or model removal: %s" % exc.strerror) from exc
         yield
     finally:

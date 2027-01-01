@@ -20,7 +20,7 @@ from contextlib import contextmanager
 from urllib.parse import urlsplit
 
 from . import (HOME, IS_MAC, MARK, REPO, SHARE_TOKEN, SHARE_URL, SITE_ENV, SPARK_ENV,
-               TOKEN_FILE, VAR_SERVICE, config, die, glyph, init_shape, is_wsl, runit_live, say)
+               TOKEN_FILE, VAR_SERVICE, config, die, glyph, init_shape, is_wsl, hinted, runit_live, say)
 from . import vault
 
 # WSL 2 cannot stay on and answer (contract 8 line)
@@ -138,7 +138,7 @@ def set_keys(_file=None, _quiet=False, _seed=None, _expected=None, **kv):
             except UnicodeError:
                 die("%s: existing settings are not UTF-8 -- not saved" % label, 2)
             if _expected is not None and (snapshot[0] if snapshot else "") != _expected:
-                raise ValueError("settings changed -- retry spark update")
+                raise ValueError(hinted("settings changed -- retry sk update"))
             if not changes and snapshot is not None:
                 return False             # only seed; preserve existing user choices
             if snapshot is None and _seed is not None:
@@ -269,14 +269,14 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
             return 1
         if setup_quiet:
             from .lifecycle import MANAGER_LOST
-            if "! spark -- " + MANAGER_LOST in (p.stderr or "").splitlines():
+            if "! sk -- " + MANAGER_LOST in (p.stderr or "").splitlines():
                 say("! " + MANAGER_LOST + " -- services may still be running")
-            elif any(line.startswith(("! spark -- cannot confirm launchd state", "! spark -- cannot confirm unload",
-                                      "! spark -- cannot remove /Library/LaunchDaemons/"))
+            elif any(line.startswith(("! sk -- cannot confirm launchd state", "! sk -- cannot confirm unload",
+                                      "! sk -- cannot remove /Library/LaunchDaemons/"))
                      for line in (p.stderr or "").splitlines()):
                 say("! check launchd and administrator access, then retry -- services may still be running")
             _package_failure(p.stderr or "")
-            say(prefix + detail + " -- spark check")
+            say(prefix + detail + hinted(" -- sk check"))
         else:
             say(prefix + detail + (" (see above)" if live else ":\n" + (p.stderr or p.stdout)[-800:]))
         return 1
@@ -287,13 +287,13 @@ def apply(rows, stream=False, *, settings_saved=False, setup_tmp=None, setup_qui
 
 
 # --------------------------------------------------------------- headless
-HEADLESS_USAGE = """%s serve boot -- keep this machine on and answering
+HEADLESS_USAGE = hinted("""%s serve boot -- keep this machine on and answering
 
-  spark serve boot        what is set, and what is in effect
-  spark serve boot --confirm    review the choice from page settings here
-  spark serve boot on     up from boot, nobody logged in, never asleep
-  spark serve boot off    undo spark's power changes, keep shared startup
-""" % MARK
+  sk serve boot           what is set, and what is in effect
+  sk serve boot --confirm       review the choice from page settings here
+  sk serve boot on        up from boot, nobody logged in, never asleep
+  sk serve boot off       undo sk's power changes, keep shared startup
+""") % MARK
 HEADLESS_ROWS = ["headless", "linger", "render", "sleep", "lid", "daemons", "runit", "supervisor", r"spark\.(serve|forge|check)"]
 SLEEP_TARGETS = ("sleep.target", "suspend.target", "hibernate.target", "hybrid-sleep.target")
 LOGIND_DROPIN = "/etc/systemd/logind.conf.d/spark.conf"
@@ -359,7 +359,7 @@ def headless_facts(cfg):
         if linked:
             detail = "runsvdir-%s linked in %s" % (user, VAR_SERVICE)
         elif runit_live():
-            detail = "no runsvdir-%s in %s (spark update)" % (user, VAR_SERVICE)
+            detail = hinted("no runsvdir-%s in %s (sk update)") % (user, VAR_SERVICE)
         else:
             detail = "runit is not running here (a container)"
         return [("supervisor from boot", linked, detail)] + render
@@ -450,21 +450,21 @@ def cmd_headless(args):
     if args[0] == "on":
         say("! keep it plugged in and ventilated -- shut down before putting it in a bag")
     elif power_supported():
-        say("* shared login settings stay in place -- check spark serve boot status")
+        say(hinted("* shared login settings stay in place -- check sk serve boot status"))
     return rc
 
 
 # ------------------------------------------------------------------ share
-SHARE_USAGE = """%s serve share -- one model for every user of this machine
+SHARE_USAGE = hinted("""%s serve share -- one model for every user of this machine
 
-  spark serve share       what is set, and what is in effect
-  spark serve share on    the other users here use this machine's model
-  spark serve share off   withdraw access and rotate the managed key
+  sk serve share          what is set, and what is in effect
+  sk serve share on       the other users here use this machine's model
+  sk serve share off      withdraw access and rotate the managed key
                           external keys need separate revocation
 
   a user joins once:  sudo gpasswd -a NAME spark   (then logs in again)
-  then, as them:      spark client URL   (spark serve share shows the URL)
-""" % MARK
+  then, as them:      sk client URL      (sk serve share shows the URL)
+""") % MARK
 SHARE_ROWS = ["share"]
 
 
@@ -515,13 +515,13 @@ def share_facts(cfg):
     import grp
     facts = []
     if os.path.exists(TOKEN_FILE + ".revoking"):
-        facts.append(("revocation", False, "incomplete -- repeat spark serve share off"))
+        facts.append(("revocation", False, hinted("incomplete -- repeat sk serve share off")))
     try:
         mem = grp.getgrnam("spark").gr_mem
         facts.append(("spark group", True, "%d member%s%s" % (len(mem), "" if len(mem) == 1 else "s",
                                                               (": " + ", ".join(mem)) if mem else "")))
     except KeyError:
-        facts.append(("spark group", not cfg.share, "none yet (spark serve share on)"))
+        facts.append(("spark group", not cfg.share, hinted("none yet (sk serve share on)")))
     if os.path.exists(SHARE_TOKEN):
         try:
             st = os.stat(SHARE_TOKEN)
@@ -532,7 +532,7 @@ def share_facts(cfg):
         perms = mode == "640" and gname == "spark"
         stale = not _token_fresh(SHARE_TOKEN, TOKEN_FILE)
         facts.append(("shared token", perms and not stale, "%s (%s %s)%s" % (SHARE_TOKEN, mode, gname,
-                      " -- out of date: spark serve share on" if stale else "")))
+                      hinted(" -- out of date: sk serve share on") if stale else "")))
     else:
         facts.append(("shared token", not cfg.share, "%s absent" % SHARE_TOKEN))
     if os.path.exists(SHARE_URL):
@@ -542,7 +542,7 @@ def share_facts(cfg):
             url = "?"
         facts.append(("engine url", bool(url), "%s (%s)" % (SHARE_URL, url or "empty")))
     else:
-        facts.append(("engine url", not cfg.share, "%s absent (spark serve on first)" % SHARE_URL))
+        facts.append(("engine url", not cfg.share, hinted("%s absent (sk serve on first)") % SHARE_URL))
     return facts
 
 
@@ -636,7 +636,7 @@ def _unshare(cfg):
                 raise ValueError("invalid token")
         set_keys(SITE_SHARE="no")
         if apply(SHARE_ROWS, settings_saved=True) or any(os.path.lexists(p) for p in (SHARE_TOKEN, SHARE_URL)):
-            say("! shared files may remain -- repeat spark serve share off")
+            say(hinted("! shared files may remain -- repeat sk serve share off"))
             return 1
         unit = engine.service_state(cfg) == "loaded"
         if running:
@@ -647,12 +647,12 @@ def _unshare(cfg):
             else:
                 engine.terminate([mine])
             if engine.wait_gone([mine], 20) or engine.server_pids(cfg.port):
-                say("! managed engine still running -- repeat spark serve share off")
+                say(hinted("! managed engine still running -- repeat sk serve share off"))
                 return 1
             engine.forget()
         with engine.launch_lock():
             if _sharing_pid(cfg)[0]:
-                say("! engine changed during revocation -- repeat spark serve share off")
+                say(hinted("! engine changed during revocation -- repeat sk serve share off"))
                 return 1
             new = secrets.token_urlsafe(32)
             vault.write_private(TOKEN_FILE, (new + "\n").encode(), durable=True)
@@ -665,14 +665,14 @@ def _unshare(cfg):
             if (rc or _sharing_pid(cfg)[1] != host
                     or _key_status(host, cfg.port, old) not in (401, 403)
                     or _key_status(host, cfg.port, new) != 200):
-                say("! revocation not verified -- repeat spark serve share off")
+                say(hinted("! revocation not verified -- repeat sk serve share off"))
                 return 1
         os.unlink(pending)
         say("ok     share        managed key rotated" + (" and old key refused" if running or previous != "-"
                                                        else " with engine stopped"))
         return 0
     except (OSError, ValueError, engine.EngineError):
-        say("! revocation incomplete -- repeat spark serve share off")
+        say(hinted("! revocation incomplete -- repeat sk serve share off"))
         return 1
 
 
@@ -683,11 +683,11 @@ def cmd_share(args):
         return 0
     if not args or args[0] == "status":
         say("%s serve share -- %s" % (MARK, "on: the other users here use this model" if cfg.share
-                                      else "off (spark serve share on)"))
+                                      else hinted("off (sk serve share on)")))
         for piece, good, detail in share_facts(cfg):
             say("  %s %-14s %s" % (glyph("ok") if good else ("!" if cfg.share else glyph("na")), piece, detail))
         if cfg.share and not no_share():
-            say("  a user joins: sudo gpasswd -a NAME spark, logs in again, then spark client %s" % _share_url())
+            say(hinted("  a user joins: sudo gpasswd -a NAME spark, logs in again, then sk client %s") % _share_url())
         return 0
     if args[0] not in ("on", "off"):
         say(SHARE_USAGE.rstrip())
@@ -699,7 +699,7 @@ def cmd_share(args):
     if args[0] == "off":
         return _unshare(cfg)
     if os.path.exists(TOKEN_FILE + ".revoking"):
-        say("! finish spark serve share off before sharing again")
+        say(hinted("! finish sk serve share off before sharing again"))
         return 1
     set_keys(SITE_SHARE="yes")
     return apply(SHARE_ROWS, settings_saved=True)
@@ -707,17 +707,17 @@ def cmd_share(args):
 
 # ----------------------------------------------------------------- client
 CLIENT_URL = re.compile(r"^https?://[^/\s]+$")
-CLIENT_USAGE = """%s client -- use another machine's model
+CLIENT_USAGE = hinted("""%s client -- use another machine's model
 
-  spark client          what is set, and whether the other machine answers
-  spark client URL      use the model at URL; nothing runs here
-  spark client off      stop; spark model auto picks a model for here
+  sk client             what is set, and whether the other machine answers
+  sk client URL         use the model at URL; nothing runs here
+  sk client off         stop; sk model auto picks a model for here
 
-  to log in: spark user add NAME there, then spark user login NAME here
-  your own llama-server: spark client URL [--key-file FILE]
-  a page over https: --pin FINGERPRINT (spark serve --login there shows
+  to log in: sk user add NAME there, then sk user login NAME here
+  your own llama-server: sk client URL [--key-file FILE]
+  a page over https: --pin FINGERPRINT (sk serve --login there shows
   it) pins its certificate, or --ca FILE trusts the people who issued it
-""" % MARK
+""") % MARK
 
 
 def _trust(url, ca_file, pin):
@@ -767,7 +767,7 @@ def _trust(url, ca_file, pin):
     say("%s client -- the fingerprint matches neither the certificate at %s nor a root at %s" % (MARK, host, root_url))
     if pc:
         say("  the page's certificate is %s" % tls.fingerprint(pc[0]))
-    say("  compare with spark serve --login there")
+    say(hinted("  compare with sk serve --login there"))
     return 2
 
 
@@ -876,7 +876,7 @@ def cmd_client(args):
                 from . import tls
                 pin = tls.normal_pin(given)
                 if not pin:
-                    say("%s client -- --pin takes the sha256 fingerprint spark serve --login shows there" % MARK)
+                    say(hinted("%s client -- --pin takes the sha256 fingerprint sk serve --login shows there") % MARK)
                     return 2
     if len(args) != 1:
         say(CLIENT_USAGE.rstrip())
@@ -884,7 +884,7 @@ def cmd_client(args):
     url = args[0].rstrip("/")
     origin = wire.origin_url(url)
     if not CLIENT_URL.fullmatch(url) or not origin or urlsplit(url).query or urlsplit(url).fragment:
-        say("%s client -- URL is http://host:port or https://host:port (spark serve --login there shows it)" % MARK)
+        say(hinted("%s client -- URL is http://host:port or https://host:port (sk serve --login there shows it)") % MARK)
         return 2
     if ca_file is not None or pin is not None:
         if not url.startswith("https://"):
@@ -902,8 +902,8 @@ def cmd_client(args):
             pc = tls.peer_certificate(url)
             if pc:
                 say("  sha256   %s" % tls.fingerprint(pc[0]))
-                say("  compare it with spark serve --login there, then: spark client %s --pin FINGERPRINT" % url)
-            say("  or the file of the people who issued it: spark client %s --ca FILE" % url)
+                say(hinted("  compare it with sk serve --login there, then: sk client %s --pin FINGERPRINT") % url)
+            say(hinted("  or the file of the people who issued it: sk client %s --ca FILE") % url)
             return 2
     from . import engine
     # spark's own engine as this machine ran it, read before the keys
@@ -933,7 +933,7 @@ def cmd_client(args):
     rc = apply(["configs", "rc", "engine", "model", "services", "token"], settings_saved=True)
     if rc == 0:
         if its:
-            say("* using your engine at %s -- spark never starts or stops it" % url)
+            say("* using your engine at %s -- sk never starts or stops it" % url)
         elif not wire.account_token(cfg, url):
             say("* then log in: " + _login_hint(url))
         # a machine that served: each unit would bring its server back at
@@ -1004,7 +1004,7 @@ def _login_hint(url):
     if not wire.private_forge_transport(url):
         return wire.FORGE_TLS_HINT
     host = urlsplit(url).hostname or url
-    return "spark user add NAME on %s, then spark user login NAME here" % host
+    return hinted("sk user add NAME on %s, then sk user login NAME here") % host
 
 
 

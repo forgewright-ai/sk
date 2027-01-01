@@ -57,7 +57,7 @@ site_load
 # is python itself), so asking python is not a new requirement.
 facts=$(SPARK_API_KEY_FILE="$key_file_env" SPARK_API_KEY_ORIGIN="$key_origin_env" \
     SPARK_OS=$OS SPARK_ARCH=$ARCH python3 "$REPO/lib/spark/facts.py") || {
-    echo "! spark needs python3 3.9 or newer" >&2; exit 1; }
+    echo "! sk needs python3 3.9 or newer" >&2; exit 1; }
 eval "$facts"
 ENGINE_DIR="$SPARK_DATA_DIR/engine/$ENGINE_PIN_NAME"
 # thin adapters over the facts: the names the rows below already speak
@@ -84,7 +84,15 @@ MODELS_DIR=${SPARK_MODELS_DIR:-$SPARK_DATA_DIR/models}
 # SITE_PEER_AI_URL; spark client URL). No engine and no units here -- the
 # widget, the hook and the tokens are all a client needs
 client=0; [ "$SITE_AI_MODEL" = none ] && [ -n "$SITE_PEER_AI_URL" ] && client=1
-CLIENT_OF="a client of $SITE_PEER_AI_URL (spark client off ends it)"
+# The name a hint gives: sk, or where sk is another program, fsk or spark
+SK=''
+for name in sk fsk; do
+    at=$(command -v "$name" 2>/dev/null) || at=''
+    case $(readlink "$at" 2>/dev/null) in */bin/spark) at='' ;; esac
+    [ -n "$at" ] || { SK=$name; break; }
+done
+SK=${SK:-spark}
+CLIENT_OF="a client of $SITE_PEER_AI_URL ($SK client off ends it)"
 
 # ------------------------------------------------------------- the lists
 list_packages() {
@@ -100,7 +108,7 @@ list_models() {
         # a client: never this machine's RAM as a budget; the rows alone
         # (spark model asks the peer's FORGE for its table)
         printf 'this machine is %s\n' "$CLIENT_OF"
-        echo "nothing runs here (spark model on that machine)"
+        echo "nothing runs here (sk model on that machine)"
         model_rows_all | while read -r name file _url _bytes _sha ram src; do
             [ "$src" = - ] && src=' '
             printf ' %s %-20s %6s GB  %s\n' "$src" "$name" "$ram" "$file"
@@ -224,7 +232,7 @@ power_rows() {
         if ! power_ours "$dropin" lid; then row skip lid "lid settings still in place; no matching record"
         elif need lid "remove $dropin and reload logind (sudo)"; then
             as_root rm -f "$dropin"
-            if as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null; then ok lid "spark lid settings removed"
+            if as_root systemctl kill -s HUP systemd-logind.service 2>/dev/null; then ok lid "sk lid settings removed"
             else row todo lid "check logind or restart the computer"; fi
         fi
     fi
@@ -266,7 +274,7 @@ sudo_upfront() {
         echo "! sudo is needed for $steps, and there is none here -- setup stopped" >&2
         exit 1
     fi
-    printf 'spark needs sudo once, now, for %s.\n' "$steps"
+    printf 'sk needs sudo once, now, for %s.\n' "$steps"
     if ! sudo -v; then
         if [ "${SPARK_UPDATING:-}" = 1 ]; then echo "! sudo denied -- setup stopped" >&2
         else echo "! no sudo -- nothing changed" >&2; fi
@@ -327,7 +335,7 @@ main(sys.argv[1:])
 }
 policy=$(lifecycle activation "$MODE" "$TMP/user-manager")
 if [ "$policy" = held ]; then
-    row skip migration "inactive servers stay off -- spark serve on to start; check SPARK_SERVE_HOST first"
+    row skip migration "inactive servers stay off -- $SK serve on to start; check SPARK_SERVE_HOST first"
     if [ "$MODE" = apply ]; then
         [ "${SPARK_SERVICE:-auto}" != auto ] || unset SPARK_SERVICE
         [ "${SPARK_FORGE:-auto}" = off ] || unset SPARK_FORGE
@@ -336,7 +344,7 @@ if [ "$policy" = held ]; then
         SPARK_SERVICE=none; SPARK_FORGE=off
     fi
 fi
-if loud; then printf 'spark bootstrap | %s %s | %s\n' "$OS" "$ARCH" "$MODE"; fi
+if loud; then printf 'sk bootstrap | %s %s | %s\n' "$OS" "$ARCH" "$MODE"; fi
 
 # =============================================================== 1. site
 section site
@@ -372,7 +380,7 @@ seed_env spark.env "$SPARK_CONFIG_DIR/spark.env" "$REPO/home/.config/spark/spark
 ok name "$SITE_NAME  (user $SITE_USER)"
 pick=$(model_pick spark | awk '{ print $1 " (" $6 " GB)" }')
 case $SITE_AI_MODEL in
-    none) ok model "none (spark model NAME picks one)" ;;
+    none) ok model "none ($SK model NAME picks one)" ;;
     *) [ -n "$pick" ] && ok model "$SITE_AI_MODEL -> $pick" || row todo model "no model $SITE_AI_MODEL that fits $MEM_GB GB -- spark model list" ;;
 esac
 epick=$(model_pick ember | awk '{ print $1 " (" $6 " GB)" }')
@@ -462,7 +470,7 @@ else
             row todo packages "$installed installed; no apt candidate:$absent -- check sources and run sudo apt-get update"
             if [ "$MODE" = apply ]; then echo "! packages unavailable:$absent" >&2; exit 1; fi
         else
-            skip packages "not in this $PM:$absent (spark targets $PM_TARGET)"
+            skip packages "not in this $PM:$absent (sk targets $PM_TARGET)"
         fi
     fi
     if [ -z "$missing" ]; then
@@ -481,19 +489,19 @@ else
         elif [ "$PM" = pacman ]; then
             # the sync database is stale, most often: the fix is the full
             # upgrade, the user's to run (spark never -Sy's alone)
-            row todo packages "pacman could not install:$missing -- sudo pacman -Syu, then spark update"
+            row todo packages "pacman could not install:$missing -- sudo pacman -Syu, then $SK update"
         elif [ "$PM" = xbps ]; then
             # xbps itself is behind, most often (a rolling distro refuses
             # every install until it is current): the full upgrade is the fix
-            row todo packages "xbps could not install:$missing -- sudo xbps-install -Su, then spark update"
+            row todo packages "xbps could not install:$missing -- sudo xbps-install -Su, then $SK update"
         elif [ "$PM" = dnf ]; then
             # a mirror's index moved under the cached one, most often: the
             # refreshed upgrade is the fix, the user's to run
-            row todo packages "dnf could not install:$missing -- sudo dnf upgrade --refresh, then spark update"
+            row todo packages "dnf could not install:$missing -- sudo dnf upgrade --refresh, then $SK update"
         elif [ "$PM" = zypper ]; then
             # a rolling distro: the repositories moved past this machine,
             # most often, and the full upgrade (dup, never up) is the fix
-            row todo packages "zypper could not install:$missing -- sudo zypper dup, then spark update"
+            row todo packages "zypper could not install:$missing -- sudo zypper dup, then $SK update"
         else
             tail -20 "$TMP/pkg.log"; echo "! $PM install failed:$missing" >&2; exit 1
         fi
@@ -525,7 +533,7 @@ if [ "$client" = 1 ]; then
 elif [ "$SITE_AI_MODEL" = none ]; then
     # no model chosen, no peer either: nothing to run the engine for --
     # spark model NAME brings it (a client never gets one, see above)
-    skip engine "no model chosen -- spark model NAME"
+    skip engine "no model chosen -- $SK model NAME"
 elif [ -n "${SPARK_ENGINE_DIR:-}" ] && [ -x "$SPARK_ENGINE_DIR/llama-server" ]; then
     ok engine "your build in $SPARK_ENGINE_DIR"
 elif [ -x "$ENGINE_DIR/llama-server" ] && { [ -z "$ENGINE_SHA" ] || [ "$have" = "$ENGINE_FLAVOUR" ]; }; then
@@ -630,14 +638,14 @@ ok configs "$(printf '%s\n' "$out" | tail -1)"
 mplug="$HOME/.config/micro/plug/spark"
 old_plug=0
 if [ -L "$mplug/spark.lua" ]; then case $(readlink "$mplug/spark.lua") in "$REPO"/*) old_plug=1 ;; esac; fi
-if [ "$old_plug" = 1 ] && need micro "the plugin moved to github.com/forgewright-ai/spark-micro: remove spark's links"; then
+if [ "$old_plug" = 1 ] && need micro "the plugin moved to github.com/forgewright-ai/spark-micro: remove sk's links"; then
     for f in "$mplug/spark.lua" "$mplug/repo.json" "$mplug/help/spark.md"; do
         [ ! -L "$f" ] || rm -f "$f"
     done
     rmdir "$mplug/help" "$mplug" 2>/dev/null || true
     mb="$HOME/.config/micro/bindings.json"
     if [ -L "$mb" ]; then rm -f "$mb"; [ ! -f "$mb.bak" ] || mv "$mb.bak" "$mb"; fi
-    ok micro "spark's links removed -- git clone https://github.com/forgewright-ai/spark-micro $mplug"
+    ok micro "sk's links removed -- git clone https://github.com/forgewright-ai/spark-micro $mplug"
 fi
 # the Pi runtime v1.104 to v1.105.1 put under the data dir (a Node and an
 # npm tree, about 370 MB a release, two after an update): v1.106 took Pi
@@ -703,7 +711,7 @@ sh "$REPO/bootstrap.sh" --list-tools | while IFS='	' read -r rel name; do
     if need "$name" "link $link -> $REPO/$rel"; then lifecycle install "$name"; ok "$name" "$link"; fi
 done
 found=$(command -v spark 2>/dev/null || true)
-[ -z "$found" ] || [ "$found" = "$HOME/.local/bin/spark" ] || skip PATH "another spark comes first on PATH: $found"
+[ -z "$found" ] || [ "$found" = "$HOME/.local/bin/spark" ] || skip PATH "another sk comes first on PATH: $found"
 
 # =============================================================== 9. hooks
 section hooks
@@ -895,7 +903,7 @@ else
                             for s in $sv_units; do [ -L "$your_svdir/$s" ] || ln -s "$svdir/$s" "$your_svdir/$s"; done
                             # runsvdir scans every 5 s: give runsv time to take spark-check
                             i=0; while [ "$i" -lt 10 ] && [ ! -e "$svdir/spark-check/supervise/ok" ]; do sleep 1; i=$((i + 1)); done
-                            ok supervisor "your runsvdir-$me supervises $your_svdir; spark's services are linked there"
+                            ok supervisor "your runsvdir-$me supervises $your_svdir; sk's services are linked there"
                         fi ;;
                 esac
             else
@@ -1023,7 +1031,7 @@ else
                     if [ "$state" != "enabled active" ]; then
                         state=$(lifecycle state "$unit")
                         if [ "$state" != "enabled active" ]; then
-                            echo "! $unit failed to start -- spark check services" >&2; exit 1
+                            echo "! $unit failed to start -- $SK check services" >&2; exit 1
                         fi
                     fi
                     ok "$label" "enabled (active)"
@@ -1069,7 +1077,7 @@ if [ "$client" = 1 ]; then
     # no sudo). This is what lets a second OS user set up in userspace.
     skip share "$CLIENT_OF"
 elif [ "$OS" = Darwin ] || is_wsl; then
-    if [ "$SITE_SHARE" = yes ]; then row todo share "macOS and WSL have one user per machine -- spark serve share off"
+    if [ "$SITE_SHARE" = yes ]; then row todo share "macOS and WSL have one user per machine -- $SK serve share off"
     else skip share "not shared"; fi
 elif [ "$SITE_SHARE" != yes ]; then
     if { [ -f "$share_tok" ] || [ -f "$share_url" ]; } && need share "remove $share_tok, $share_url (SITE_SHARE=no) (sudo)"; then
@@ -1077,9 +1085,9 @@ elif [ "$SITE_SHARE" != yes ]; then
     else skip share "not shared"; fi
 elif [ -L "$tok" ]; then
     # root copies this file: a link would have root read wherever it points
-    row todo share "$tok is a symbolic link: refused -- remove it, then spark serve on"
+    row todo share "$tok is a symbolic link: refused -- remove it, then $SK serve on"
 elif [ ! -s "$tok" ]; then
-    row todo share "no api-token yet: spark serve on first, then spark serve share on"
+    row todo share "no api-token yet: $SK serve on first, then $SK serve share on"
 else
     if getent group spark >/dev/null 2>&1; then ok share "group spark exists"
     elif need share "groupadd spark (sudo)"; then as_root groupadd spark; ok share "group spark created"; fi
@@ -1104,7 +1112,7 @@ else
     # the engine's address, so a joining user finds it without reading the
     # owner's $HOME. Not a secret (the token gates use): 0644.
     surl=$(cat "$SPARK_STATE_DIR/serve-url" 2>/dev/null || true)
-    if [ -z "$surl" ]; then row todo share "engine URL unknown yet ($share_url): spark serve on, then spark serve share on"
+    if [ -z "$surl" ]; then row todo share "engine URL unknown yet ($share_url): $SK serve on, then $SK serve share on"
     elif [ -f "$share_url" ] && [ "$(cat "$share_url" 2>/dev/null)" = "$surl" ]; then ok share "$share_url ($surl)"
     elif need share "publish the engine URL to $share_url (sudo)"; then
         as_root mkdir -p "$(dirname "$share_url")"
@@ -1125,7 +1133,7 @@ section handback
 handback() { SPARK_OS=$OS PYTHONPATH="$REPO/lib" python3 -m spark.handback "$@"; }
 hb=$(handback --dry-run 2>/dev/null) || hb=
 if [ -z "$hb" ]; then
-    skip handback "nothing of an older spark's look is left here"
+    skip handback "nothing of an older sk's look is left here"
 elif [ "$MODE" = dry ]; then
     printf '%s\n' "$hb"
     todo=$((todo + $(printf '%s\n' "$hb" | grep -c '^would' || true)))

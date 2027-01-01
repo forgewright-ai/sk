@@ -528,7 +528,7 @@ def is_own(cert):
 def _openssl(args, cwd):
     exe = openssl()
     if not exe:
-        raise TlsError("no openssl binary -- install openssl, or give spark a certificate pair of your own")
+        raise TlsError("no openssl binary -- install openssl, or give sk a certificate pair of your own")
     try:
         p = subprocess.run([exe] + args, cwd=cwd, capture_output=True, text=True, timeout=60,
                            preexec_fn=lambda: os.umask(0o077))

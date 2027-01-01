@@ -12,25 +12,25 @@ import fcntl
 import os
 from contextlib import contextmanager
 
-from . import MARK, MEMORY_FILE, SPARK_ENV, config, log_exc, say, vault
+from . import MARK, MEMORY_FILE, SPARK_ENV, config, log_exc, hinted, say, vault
 
 FACT_MAX = 200        # characters per fact
 FACTS_MAX = 40        # facts kept
 TOTAL_MAX = 2000      # characters sent, all facts together
 # what a writer says of a file it cannot read: never written over
-NO_OPEN = "the memory does not open -- spark user login again"
+NO_OPEN = hinted("the memory does not open -- sk user login again")
 
-MEMORY_USAGE = """%s memory -- what spark remembers
+MEMORY_USAGE = hinted("""%s memory -- what sk remembers
 
-  spark memory                  the facts, numbered
-  spark memory on | off         use them in every answer, or not
-  spark memory clear            forget them all
-  spark memory add <words>      keep a fact (%d characters, %d facts at most)
-  spark memory forget N         forget fact N
-  spark memory forget <words>   forget the fact with these words
+  sk memory                     the facts, numbered
+  sk memory on | off            use them in every answer, or not
+  sk memory clear               forget them all
+  sk memory add <words>         keep a fact (%d characters, %d facts at most)
+  sk memory forget N            forget fact N
+  sk memory forget <words>      forget the fact with these words
 
   Quote a fact with ( ) * ? or | in it: the shell reads them first.
-""" % (MARK, FACT_MAX, FACTS_MAX)
+""") % (MARK, FACT_MAX, FACTS_MAX)
 
 
 def store_of(name, dk):
@@ -119,8 +119,8 @@ def _write(lines, st=None):
         log_exc("memory store")
         from . import config, wire
         if wire.plain(config.load()):
-            raise OSError("no account to hold the memory -- spark chat makes one")
-        raise OSError("no account to hold the memory -- a client logs in first: spark user login NAME")
+            raise OSError(hinted("no account to hold the memory -- sk chat makes one"))
+        raise OSError(hinted("no account to hold the memory -- a client logs in first: sk user login NAME"))
     path, dk, name = st
     from . import users
     users.make_dirs(name)
@@ -194,7 +194,7 @@ def remember(text, st=None):
         if fact.lower() in (h.lower() for h in have):
             raise Refused("duplicate", "already kept: %s" % fact)
         if len(have) >= FACTS_MAX:
-            raise Refused("full", "%d facts already -- spark forget one first" % FACTS_MAX)
+            raise Refused("full", "%d facts already -- sk forget one first" % FACTS_MAX)
         _write(lines + [fact], st)
     _refresh()
     return fact
@@ -230,7 +230,7 @@ def cmd_remember(words):
 
 def cmd_forget(args):
     if not args:
-        say("spark memory -- say which: spark memory forget N")
+        say(hinted("sk memory -- say which: sk memory forget N"))
         return 2
     if args[0] in ("-h", "--help", "help"):
         say(MEMORY_USAGE.rstrip())
@@ -247,7 +247,7 @@ def cmd_forget(args):
     if len(args) == 1 and args[0].isdigit():
         fact = forget_n(int(args[0]))
         if fact is None:
-            say("! no fact %s -- spark memory lists 1..%d" % (args[0], len(idx)))
+            say(hinted("! no fact %s -- sk memory lists 1..%d") % (args[0], len(idx)))
             return 1
         say("ok     forgot       %s" % fact)
         return 0
@@ -303,5 +303,5 @@ def cmd_memory(args):
             say("ok     memory       cleared")
         _refresh()
         return 0
-    say("spark memory -- no word %s; spark memory -h lists them" % args[0])
+    say(hinted("sk memory -- no word %s; sk memory -h lists them") % args[0])
     return 2

@@ -300,7 +300,7 @@ def test_stores_never_write_over():
     try:
         keep()
     except ledger.Refused as e:
-        check("the refusal names the remedy", "does not open -- spark user login again" in e.hint, True)
+        check("the refusal names the remedy", "does not open -- sk user login again" in e.hint, True)
     with open(lpath, "wb") as f:
         f.write(good)
     users.cache_key("alice", token, os.urandom(32))
@@ -404,7 +404,7 @@ def test_audit_store():
     with contextlib.redirect_stdout(out):
         rc = audit.cmd_audit([])
     check("spark serve --audit on a trail that does not open: one signed line, exit 2",
-          (rc, out.getvalue().strip()), (2, "spark serve -- " + audit.NO_OPEN))
+          (rc, out.getvalue().strip()), (2, "sk serve -- " + audit.NO_OPEN))
     check("the corrupted trail is byte-for-byte as it was", read_bytes(apath), bad)
     with open(apath, "wb") as f:
         f.write(b"not sealed\n")
@@ -448,7 +448,7 @@ def test_chat_history_never_written_over():
         forge._write_chat_history(_RL(["ls", "pwd", "cd"]))
     check("a chat history that does not open is kept as it is", read_bytes(cpath), bad)
     check("and one line on stderr says so", err.getvalue().strip(),
-          "! this chat cannot be opened -- spark user login")
+          "! this chat cannot be opened -- sk user login")
 
 
 def test_remove_validates_the_name():

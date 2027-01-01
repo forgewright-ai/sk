@@ -12,7 +12,7 @@ import threading
 import time
 from contextlib import contextmanager
 
-from . import config, say
+from . import config, hinted, say
 
 LANGS = (("en", "English"), ("pt", "Português (Brasil)"), ("es", "Español"))
 PARTS = ("keys", "read-aloud")          # what --with and --without take
@@ -29,13 +29,13 @@ WORDS = {
     "line-in": ("one line in %s", "uma linha no %s", "una línea en %s"),
     "model": ("AI model", "Modelo de IA", "Modelo de IA"),
     "keys": ("Shell keys", "Teclas do shell", "Teclas del shell"),
-    "keys-d": ("ask, recall and more: sk keys", "perguntar, lembrar e mais: sk keys", "preguntar, recordar y más: sk keys"),
+    "keys-d": (hinted("ask, recall and more: sk keys"), hinted("perguntar, lembrar e mais: sk keys"), hinted("preguntar, recordar y más: sk keys")),
     "read-aloud": ("Read aloud", "Ler em voz alta", "Leer en voz alta"),
     "read-aloud-d": ("for low vision, %d MB", "para baixa visão, %d MB", "para baja visión, %d MB"),
     "read-aloud-here": ("for low vision", "para baixa visão", "para baja visión"),
     "machine": ("Machine name", "Nome da máquina", "Nombre del equipo"),
     "you": ("Your name", "Seu nome", "Tu nombre"),
-    "none": ("none, choose one later: sk model", "nenhum, escolha depois: sk model", "ninguno, elige uno después: sk model"),
+    "none": (hinted("none, choose one later: sk model"), hinted("nenhum, escolha depois: sk model"), hinted("ninguno, elige uno después: sk model")),
     "own": ("your own server, already running", "seu próprio servidor, já em execução", "tu propio servidor, ya en marcha"),
     "shared": ("the model this machine shares", "o modelo que esta máquina compartilha", "el modelo que comparte este equipo"),
     "by": ("by %s", "da %s", "de %s"),
@@ -44,9 +44,9 @@ WORDS = {
                  "el archivo convertido no indica licencia propia"),
     "unconfirmed": ("converted files: terms not confirmed", "arquivos convertidos: termos não confirmados",
                     "archivos convertidos: términos sin confirmar"),
-    "note": ("Asks for your password once. To undo it: {sk uninstall}", "Pede sua senha uma vez. Para desfazer: {sk uninstall}",
-             "Pide tu contraseña una vez. Para deshacer: {sk uninstall}"),
-    "note-mac": ("To undo it: {sk uninstall}", "Para desfazer: {sk uninstall}", "Para deshacer: {sk uninstall}"),
+    "note": (hinted("Asks for your password once. To undo it: {sk uninstall}"), hinted("Pede sua senha uma vez. Para desfazer: {sk uninstall}"),
+             hinted("Pide tu contraseña una vez. Para deshacer: {sk uninstall}")),
+    "note-mac": (hinted("To undo it: {sk uninstall}"), hinted("Para desfazer: {sk uninstall}"), hinted("Para deshacer: {sk uninstall}")),
     "wrong": ("AI can be wrong: read a command before you run it.", "A IA pode errar: leia um comando antes de executá-lo.",
               "La IA puede equivocarse: lee un comando antes de ejecutarlo."),
     "bad-name": ("A name cannot hold ; ` $ ( ) | & < >", "Um nome não pode ter ; ` $ ( ) | & < >", "Un nombre no puede tener ; ` $ ( ) | & < >"),
@@ -56,8 +56,8 @@ WORDS = {
     "doing": ("Installing sk", "Instalando sk", "Instalando sk"),
     "release": ("Release", "Versão", "Versión"),
     "setup": ("Setup", "Configuração", "Configuración"),
-    "nothing": ("* nothing changed -- sk setup when you are ready", "* nada mudou -- sk setup quando quiser",
-                "* nada cambió -- sk setup cuando quieras"),
+    "nothing": (hinted("* nothing changed -- sk setup when you are ready"), hinted("* nada mudou -- sk setup quando quiser"),
+                hinted("* nada cambió -- sk setup cuando quieras")),
     "packages": ("Packages", "Pacotes", "Paquetes"),
     "installed": ("installed", "instalados", "instalados"),
     "settings": ("Settings", "Ajustes", "Ajustes"),
@@ -66,15 +66,15 @@ WORDS = {
     "check": ("Check", "Verificação", "Comprobación"),
     "well": ("all is well", "tudo certo", "todo bien"),
     "speed": ("all is well, %d tokens a second", "tudo certo, %d tokens por segundo", "todo bien, %d tokens por segundo"),
-    "look": ("%d to look at: sk check", "%d para ver: sk check", "%d por revisar: sk check"),
-    "silent": ("the model gave no answer: sk check", "o modelo não respondeu: sk check", "el modelo no respondió: sk check"),
+    "look": (hinted("%d to look at: sk check"), hinted("%d para ver: sk check"), hinted("%d por revisar: sk check")),
+    "silent": (hinted("the model gave no answer: sk check"), hinted("o modelo não respondeu: sk check"), hinted("el modelo no respondió: sk check")),
     "failed": ("failed", "falhou", "falló"),
     "below": ("see below", "veja abaixo", "ver abajo"),
     "of": ("of", "de", "de"),
     "ready": ("sk is ready.", "sk está pronto.", "sk está listo."),
     "installed-off": ("sk is installed. The model is off.", "sk está instalado. O modelo está desligado.",
                       "sk está instalado. El modelo está apagado."),
-    "start": ("Start the model first: {sk serve on}", "Ligue o modelo primeiro: {sk serve on}", "Enciende primero el modelo: {sk serve on}"),
+    "start": (hinted("Start the model first: {sk serve on}"), hinted("Ligue o modelo primeiro: {sk serve on}"), hinted("Enciende primero el modelo: {sk serve on}")),
     "left": ("Left for you to do:", "Falta você fazer:", "Te queda por hacer:"),
     "try": ("Open a new terminal. Type one of these, then press [ENTER]:",
             "Abra um novo terminal. Digite uma destas linhas e tecle [ENTER]:",
@@ -83,8 +83,8 @@ WORDS = {
     "ask-d": ("puts a command on your line to read first", "põe um comando na sua linha; leia antes",
               "pone un comando en tu línea; léelo antes"),
     "chat-d": ("opens a chat with the AI; /q closes it", "abre uma conversa com a IA; /q fecha", "abre una charla con la IA; /q la cierra"),
-    "list-d": ("lists the models; sk model NAME downloads one", "lista os modelos; sk model NOME baixa um",
-               "lista los modelos; sk model NOMBRE descarga uno"),
+    "list-d": (hinted("lists the models; sk model NAME downloads one"), hinted("lista os modelos; sk model NOME baixa um"),
+               hinted("lista los modelos; sk model NOMBRE descarga uno")),
     "how": ("How ? works", "Como o ? funciona", "Cómo funciona ?"),
     "how-d": ("Type {?} and what you want in plain words, then press [ENTER]. The command appears on your line. Nothing runs until you "
               "press [ENTER] again. A command that deletes is marked {!}. If no command is needed, you get the answer in words.",
@@ -95,10 +95,10 @@ WORDS = {
               "que pulses [ENTER] otra vez. Un comando que borra lleva la marca {!}. Si no hace falta un comando, la respuesta llega en "
               "palabras."),
     "licenses": ("Licenses", "Licenças", "Licencias"),
-    "devices": ("To sign in from another device: {sk user token --new}", "Para entrar de outro dispositivo: {sk user token --new}",
-                "Para entrar desde otro dispositivo: {sk user token --new}"),
-    "old-threads": ("%d older chats are not encrypted yet: {sk user claim}", "%d conversas antigas ainda sem criptografia: {sk user claim}",
-                    "%d charlas antiguas aún sin cifrar: {sk user claim}"),
+    "devices": (hinted("To sign in from another device: {sk user token --new}"), hinted("Para entrar de outro dispositivo: {sk user token --new}"),
+                hinted("Para entrar desde otro dispositivo: {sk user token --new}")),
+    "old-threads": (hinted("%d older chats are not encrypted yet: {sk user claim}"), hinted("%d conversas antigas ainda sem criptografia: {sk user claim}"),
+                    hinted("%d charlas antiguas aún sin cifrar: {sk user claim}")),
     "running": ("You are running %s. Press Enter to list the models.", "Você está usando o %s. Tecle Enter para ver os modelos.",
                 "Estás usando %s. Pulsa Enter para ver los modelos."),
     "stopping": ("waiting for the engine to finish its answer", "esperando o motor terminar a resposta",
@@ -503,8 +503,8 @@ def finish(page, steps, model, voice, log, account, demo=True):
         out += page.para(page.w("left")) + [""] + [line for text in steps.left for line in page.para(text)] + [""]
     if demo:
         out += page.para(page.w("try")) + [""]
-        out += page.example("sk model list", page.w("list-d")) if model == "none" else page.example(page.w("ask"), page.w("ask-d"))
-        out += [""] + ([] if model == "none" else page.example("sk chat", page.w("chat-d")) + [""])
+        out += page.example(hinted("sk model list"), page.w("list-d")) if model == "none" else page.example(page.w("ask"), page.w("ask-d"))
+        out += [""] + ([] if model == "none" else page.example(hinted("sk chat"), page.w("chat-d")) + [""])
         out += ["  " + page.c("1", page.w("how"))] + page.para(page.w("how-d")) + [""]
     terms = license_rows(model, voice)
     if terms:
@@ -530,8 +530,8 @@ def rows_before(model, voice):
 
 def rows_after(model, account, off=False):
     if off:
-        row("todo", "serve", "the model is off -- sk serve on starts it")
-    row("next", "try", "open a new terminal, then: " + ("sk model list" if model == "none" else "sk chat"))
+        row("todo", "serve", hinted("the model is off -- sk serve on starts it"))
+    row("next", "try", "open a new terminal, then: " + (hinted("sk model list") if model == "none" else hinted("sk chat")))
     row("next", "ask", "type ? and what you want; nothing runs until a second Enter")
     if account:
-        row("note", "account", "to sign in from another device: sk user token --new")
+        row("note", "account", hinted("to sign in from another device: sk user token --new"))

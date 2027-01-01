@@ -1,9 +1,9 @@
-spark
+sk
 Copyright (c) 2026 forgewright-ai
 
 SPDX-License-Identifier: AGPL-3.0-only
 
-This distribution of the spark program, including its command line,
+This distribution of the sk program, including its command line,
 installer, services and browser code, is offered under the GNU Affero
 General Public License version 3 only. See LICENSE for the full terms.
 It comes without warranty. Commercial use is permitted under those terms.
@@ -15,7 +15,7 @@ not a choice of licenses for the combined program.
 
 Documentation and examples
 
-Project text and command examples carried over from spark v1.130
+Project text and command examples carried over from sk v1.130
 keep their MIT terms. The reference tree is commit
 1707db79cad845d55cfb742ebe639c2827de565c.
 
@@ -47,7 +47,7 @@ Separate works
 - Third-party software and model files have their own terms. See
   CREDITS.md for sources. A download does not change those terms.
 
-If you modify spark and let users interact with it remotely, offer
+If you modify sk and let users interact with it remotely, offer
 those users the Corresponding Source of your version as required by
 section 13 of LICENSE. Include the build and installation scripts.
 Do not include private conversations, credentials or personal settings.

@@ -413,7 +413,7 @@ def main():
         # a fresh machine: nothing runs, no unit -- bare serve says what is
         # true, never "on ... kept up" read from the defaults
         rc, out, _ = spark("serve")
-        ok(rc == 0 and out.startswith("spark serve -- not set: spark serve on runs the engine and the page")
+        ok(rc == 0 and out.startswith("sk serve -- not set: sk serve on runs the engine and the page")
            and "kept up" not in out, "bare spark serve on a fresh machine: not set, how to start", out)
 
         # serve: token, serve-url, pidfile, argv
@@ -439,15 +439,15 @@ def main():
         # serve on is brief: one line each for the engine and the page,
         # and no join steps after it (spark serve --login says them)
         lines = [l for l in out.splitlines() if l.strip() and not l.startswith("ok     spark.env")]
-        ok(len(lines) == 2 and re.match(r"^spark serve -- ready \(pid \d+\) at %s$" % re.escape(url), lines[0])
-           and re.match(r"^spark serve -- the page ready \(pid \d+\) at %s/login$" % re.escape(furl), lines[1])
-           and "spark client" not in out and "spark user add" not in out and "warm   " not in out,
+        ok(len(lines) == 2 and re.match(r"^sk serve -- ready \(pid \d+\) at %s$" % re.escape(url), lines[0])
+           and re.match(r"^sk serve -- the page ready \(pid \d+\) at %s/login$" % re.escape(furl), lines[1])
+           and "sk client" not in out and "sk user add" not in out and "warm   " not in out,
            "serve on answers with one line each, the engine and the page, and no join steps", out + err)
         # the client resolves through the page (forge-url first, then serve-url)
         rc, out, _ = spark("brain", "--porcelain")
         ok(rc == 0 and out.strip() == furl + "\tstub\tforge", "brain resolves via the page, which fronts serve-url", out)
         rc, out, _ = spark("serve")
-        ok(rc == 0 and out.startswith("spark serve -- on: the engine and the page, kept up")
+        ok(rc == 0 and out.startswith("sk serve -- on: the engine and the page, kept up")
            and ("answers  " + furl) in out and "this machine" in out and ("engine   serving at " + url) in out
            and ("page     " + furl + "/login") in out and "boot " in out and "share " in out,
            "bare spark serve: one view -- what answers, the engine, the page, boot, share", out)
@@ -473,8 +473,8 @@ def main():
             f.write("SITE_QUIET_START=no\nSITE_QUIET_AUDIO=yes\n")
         rc, out, err = spark("serve", "on")
         lines = [l for l in out.splitlines() if l.strip() and not l.startswith("ok     spark.env")]
-        ok(rc == 0 and len(lines) == 2 and re.match(r"^spark serve -- ready \(pid \d+\) at %s$" % re.escape(url), lines[0])
-           and re.match(r"^spark serve -- the page ready \(pid \d+\) at %s/login$" % re.escape(furl), lines[1]),
+        ok(rc == 0 and len(lines) == 2 and re.match(r"^sk serve -- ready \(pid \d+\) at %s$" % re.escape(url), lines[0])
+           and re.match(r"^sk serve -- the page ready \(pid \d+\) at %s/login$" % re.escape(furl), lines[1]),
            "an old SITE_QUIET_* key in site.env loads, ignored: serve on is still one line each", out + err)
         rc, out, err = spark("serve", "off")
         ok(rc == 0 and "stopped pid" in out, "stop it again", out + err)
@@ -498,7 +498,7 @@ def main():
            "--foreground with a server already on the port: exit 78, the unit stands down (no restart every second)", out + err)
         os.remove(state + "/serve-url")
         rc, out, err = spark("serve", "off")
-        ok(rc == 1 and "not started by spark" in err, "stop leaves a foreign server alone", err)
+        ok(rc == 1 and "not started by sk" in err, "stop leaves a foreign server alone", err)
         ok(foreign.poll() is None, "foreign server still alive")
         rc, out, err = spark("serve", "off", "--force")
         ok(rc == 0 and "killed" in out, "stop --force kills it", out + err)
@@ -516,12 +516,12 @@ def main():
         ok(rc == 78 and "0 is 0.0.0.0, every interface" in err, "0 (the short spelling of 0.0.0.0) refused", err)
         before = kept()
         rc, out, err = spark("serve", "on", extra={"SPARK_MODELS_DIR": tmp + "/nope", "SPARK_MODEL": ""})
-        ok(rc == 78 and "spark update" in err, "no model: exit 78 naming spark update", err)
+        ok(rc == 78 and "sk update" in err, "no model: exit 78 naming spark update", err)
         ok(kept() == before, "no model: serve on keeps nothing (spark.env untouched)", kept())
         rc, out, err = spark("serve", "on", extra={"SPARK_ENGINE_DIR": tmp + "/nope"})
-        ok(rc == 78 and "spark update" in err, "no engine: exit 78 naming spark update", err)
+        ok(rc == 78 and "sk update" in err, "no engine: exit 78 naming spark update", err)
         def local_join_hint(text):
-            return ("local only" in text and "spark serve https" in text
+            return ("local only" in text and "sk serve https" in text
                     and not any(x in text for x in ("http://", "SITE_PEER_AI_URL=", "spark client ",
                                                      "spark user add", "spark user login", "scp")))
 
@@ -533,11 +533,11 @@ def main():
         ok(rc == 0 and link == furl + "/login" and local_join_hint(rest),
            "serve --login: local login URL, then HTTPS guidance and no plaintext join steps", out)
         rc, out, _ = spark("serve", "--login", extra={"SITE_AI_MODEL": "none", "SITE_PEER_AI_URL": "http://192.0.2.10:8081"})
-        ok(rc == 0 and "a client of 192.0.2.10:8081" in out and "spark serve --login there" in out
-           and "spark client " not in out.replace("spark client off", ""),
+        ok(rc == 0 and "a client of 192.0.2.10:8081" in out and "sk serve --login there" in out
+           and "sk client " not in out.replace("sk client off", ""),
            "serve --login on a client: names the other machine, no join steps for itself", out)
         rc, out, _ = spark("serve", "bogus")
-        ok(rc == 2 and out.startswith("spark serve -- "), "serve with an unknown word: the usage, exit 2", out)
+        ok(rc == 2 and out.startswith("sk serve -- "), "serve with an unknown word: the usage, exit 2", out)
 
         del env["SPARK_MODEL"]
         # three models (real rows from models.env, zero bytes): the router

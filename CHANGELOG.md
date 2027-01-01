@@ -1,5 +1,13 @@
 # Changelog
 
+## v1.138
+
+- The name on the screen is `sk`: the help, the messages, the page and the
+  documents say `sk` where they said `spark`. Every command you know still
+  works as `spark` and `fsk` too, and no folder, setting or service moves.
+- Where `sk` is another program on your machine, the hints say `fsk`, or
+  `spark` where that is another program as well.
+
 ## v1.137.1
 
 - S2: `sk` and `fsk` are names of this program, and some checks at the

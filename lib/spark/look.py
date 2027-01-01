@@ -27,7 +27,7 @@ import os
 import sys
 from contextlib import contextmanager
 
-from . import CONFIG_DIR, SPARK_ENV, STATE_DIR
+from . import CONFIG_DIR, SPARK_ENV, STATE_DIR, hinted
 
 LOOK_FILE = os.path.join(STATE_DIR, "look")
 LOADS_FILE = os.path.join(STATE_DIR, "loads.json")
@@ -515,23 +515,23 @@ def render(cfg=None, awake_now=None):
 
 
 # ------------------------------------------------------------------- verbs
-USAGE = """spark look -- spark's own look: motion, colour and the face
+USAGE = hinted("""sk look -- sk's own look: motion, colour and the face
 
-  spark look                    show the look, the height, the pace and
+  sk look                       show the look, the height, the pace and
                                 the face
-  spark look on|off|auto        turn the look on or off; auto is on at a
+  sk look on|off|auto           turn the look on or off; auto is on at a
                                 terminal, and colour only without NO_COLOR
 
-  The look starts with spark awaken. A pipe never sees it.
-"""
+  The look starts with sk awaken. A pipe never sees it.
+""")
 
-HEIGHT_USAGE = """spark height -- the row spark writes in, above your prompt
+HEIGHT_USAGE = hinted("""sk height -- the row sk writes in, above your prompt
 
-  spark height                  show the row
-  spark height N                N rows above the line you type on, 1 to 5
+  sk height                     show the row
+  sk height N                   N rows above the line you type on, 1 to 5
 
   A prompt of two lines wants 2.
-"""
+""")
 
 def _here(cfg):
     """How an auto or on look resolves at this terminal, in words: the
@@ -581,7 +581,7 @@ def show(cfg=None):
     if awake():
         say("%-7s %s" % ("face", faces()["idle"]))
     else:
-        say("* not awake yet -- spark awaken turns the look on")
+        say(hinted("* not awake yet -- sk awaken turns the look on"))
     return 0
 
 
@@ -613,17 +613,17 @@ def cmd_look(args):
         if awake() or val == "off":
             say("* the look is %s" % val)
         else:
-            say("* the look is %s -- it starts after spark awaken" % val)
+            say(hinted("* the look is %s -- it starts after sk awaken") % val)
         return 0
     if val in VALUES or (len(args) == 2 and args[1].lower() in VALUES):
         # `spark look motion on`: the look has no parts to name
-        say("spark look -- one switch: spark look on, off or auto")
+        say(hinted("sk look -- one switch: sk look on, off or auto"))
         return 2
     if len(args) > 1 or args[0].endswith("?"):
         # `spark look for big files in downloads` is a question
         from . import cli
         return cli.main(["look"] + list(args))
-    say("spark look -- no word %s; spark look -h lists them" % args[0])
+    say(hinted("sk look -- no word %s; sk look -h lists them") % args[0])
     return 2
 
 
@@ -644,7 +644,7 @@ def cmd_height(args):
             from . import cli
             return cli.main(["height"] + list(args))
     if len(args) > 1 or not HEIGHT_MIN <= n <= HEIGHT_MAX:
-        say("spark height -- the height is a number, %d to %d" % (HEIGHT_MIN, HEIGHT_MAX))
+        say(hinted("sk height -- the height is a number, %d to %d") % (HEIGHT_MIN, HEIGHT_MAX))
         return 2
     same = str(n) == _cfg(None).own("SPARK_HEIGHT", "")
     _set(SPARK_HEIGHT=str(n))

@@ -1319,7 +1319,7 @@ def test_waiting_cap():
         sandbox.mark(r, "waiting")
         sandbox.release(r)
     refused("SANDBOX_MAX_WAITING: a sixth run, running or waiting, is refused",
-            lambda: sandbox.new_run(root, "t", platform="linux"), "spark do --review")
+            lambda: sandbox.new_run(root, "t", platform="linux"), "sk do --review")
     for r in made:
         sandbox.discard(r)
     check("SANDBOX_MAX_WAITING: an ended run frees its place", sandbox.new_run(root, "t", platform="linux")

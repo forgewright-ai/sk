@@ -38,7 +38,7 @@
 import os
 import sys
 
-from . import MARK, config, die, ledger, log_exc, persona, say, session, wire
+from . import MARK, config, die, ledger, log_exc, hinted, persona, say, session, wire
 from . import text as textmod
 from .read import opening
 
@@ -54,17 +54,17 @@ DRILL_TIMEOUT = 180
 # line (reveal, then yes/no, per item). Real use never sets it.
 ANSWER_TTY = "SPARK_DRILL_TTY"
 
-DRILL_USAGE = """spark drill -- practice questions from a text
+DRILL_USAGE = hinted("""sk drill -- practice questions from a text
 
-  spark drill < FILE          one question at a time; you answer, then see
+  sk drill < FILE             one question at a time; you answer, then see
                               the text's own words
   --name NAME                 keep a schedule: a missed question comes back
                               until you have it right twice
   --ledger [clear] [--name NAME]  the schedule; clear forgets it
 
   Every question and answer comes from the text. Too little text: one
-  line and exit 1. From a pipe: w3m -dump URL | spark drill --name page
-"""
+  line and exit 1. From a pipe: w3m -dump URL | sk drill --name page
+""")
 
 
 def schedule(misses, streak, right):
@@ -161,7 +161,7 @@ def cmd_drill(args):
         # a terminal with nothing piped: almost always a question for the
         # prompt -- say where it goes, do not guess
         say(DRILL_USAGE.rstrip())
-        say("\n  to ask spark: spark %s" % (" ".join(words) or "<words>"))
+        say(hinted("\n  to ask sk: sk %s") % (" ".join(words) or "<words>"))
         return 2
     source = source[:DRILL_MAX]
     # the source came on stdin, so the answers come from the terminal --

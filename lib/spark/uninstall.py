@@ -25,23 +25,23 @@ import shutil
 import sys
 
 from . import (BIN_DIR, CONFIG_DIR, DATA_DIR, FORGE_PID, FORGE_URL_FILE, HOME, IS_MAC, MARK, REPO, STATE_DIR,
-               VAR_SERVICE, config, init_shape, is_wsl, run, say)
+               VAR_SERVICE, config, init_shape, is_wsl, hinted, run, say)
 from . import lifecycle
 from . import handback
 from . import packages as pkg
 
-USAGE = """%s uninstall -- remove spark: shows the plan, then asks
+USAGE = hinted("""%s uninstall -- remove sk: shows the plan, then asks
 
-  spark uninstall              show the plan, then ask you to type yes
-  spark uninstall --dry-run    show the plan, change nothing
-  spark uninstall --yes        no question (or SPARK_YES=1)
+  sk uninstall                 show the plan, then ask you to type yes
+  sk uninstall --dry-run       show the plan, change nothing
+  sk uninstall --yes           no question (or SPARK_YES=1)
   --purge                      also your soul, memory, users and word list
-  --packages | --keep-packages remove or keep the packages spark installed
+  --packages | --keep-packages remove or keep the packages sk installed
                                (asked at a terminal, else kept)
 
-  A few things stay (like the hostname); spark prints how to undo each.
+  A few things stay (like the hostname); sk prints how to undo each.
   The clone goes only when it is ~/.spark and has no changes.
-""" % MARK
+""") % MARK
 
 KEEP_CONFIG = ("soul", "personality", "memory", "models.env", "themes", "privacy-terms")
 KEEP_STATE = ("users", "account", "account-key")
@@ -241,7 +241,7 @@ def _runit_root(ctx):
     if os.path.lexists(link) and (not os.path.islink(link) or os.readlink(link) != root_sv):
         raise ValueError("unrecognized supervisor link -- inspect " + link)
     if "runsvdir" not in _made():
-        ctx.row("todo", "supervisor", "spark did not record writing %s -- inspect it and %s" % (root_sv, link))
+        ctx.row("todo", "supervisor", "sk did not record writing %s -- inspect it and %s" % (root_sv, link))
         return
     # Leave any local files, including extra controls, intact. Never delete
     # the service definition unless the supervisor is confirmed down.
@@ -263,7 +263,7 @@ def step_look(ctx):
     plug = os.path.join(HOME, ".config", "micro", "plug", "spark")
     if _spark_link(os.path.join(plug, "spark.lua")):
         if ctx.dry:
-            ctx.row("would", "micro", "spark's old plugin links removed, bindings.json back")
+            ctx.row("would", "micro", "sk's old plugin links removed, bindings.json back")
         else:
             for f in ("spark.lua", "repo.json", os.path.join("help", "spark.md")):
                 p = os.path.join(plug, f)
@@ -276,7 +276,7 @@ def step_look(ctx):
                 os.remove(b)
                 if os.path.isfile(b + ".bak"):
                     os.rename(b + ".bak", b)
-            ctx.row("ok", "micro", "spark's old plugin links removed")
+            ctx.row("ok", "micro", "sk's old plugin links removed")
 
 
 def rc_tracked(path):
@@ -307,7 +307,7 @@ def rc_tracked(path):
 def tracked_line(target):
     """The one line said for an rc link left alone (rc_tracked): the
     file it points at, by name."""
-    return "! %s is in a git repository -- take spark's line out there" % _tilde(target)
+    return "! %s is in a git repository -- take sk's line out there" % _tilde(target)
 
 
 def strip_rc_line(path):
@@ -377,13 +377,13 @@ def step_rc_lines(ctx):
         if not has:
             continue
         if ctx.dry:
-            ctx.row("would", "rc", "%s: the spark line removed" % _tilde(path))
+            ctx.row("would", "rc", "%s: the sk line removed" % _tilde(path))
             continue
         try:
             if strip_rc_line(path):
-                ctx.row("ok", "rc", "%s: the spark line removed" % _tilde(path))
+                ctx.row("ok", "rc", "%s: the sk line removed" % _tilde(path))
         except OSError as e:
-            ctx.row("todo", "rc", "%s: %s -- take the spark line out by hand" % (_tilde(path), e.strerror or e))
+            ctx.row("todo", "rc", "%s: %s -- take the sk line out by hand" % (_tilde(path), e.strerror or e))
 
 
 def step_handback(ctx):
@@ -422,13 +422,13 @@ def step_headless_leftovers(ctx):
                 if "linger" in made:
                     ctx.root("linger", ["loginctl", "disable-linger", user], "linger off")
                 else:
-                    ctx.row("todo", "linger", "spark did not turn linger on -- yours to decide: loginctl disable-linger %s" % user)
+                    ctx.row("todo", "linger", "sk did not turn linger on -- yours to decide: loginctl disable-linger %s" % user)
         rc, out = run(["id", "-nG", user], timeout=5)
         if rc == 0 and "render" in out.split():
             if "render" in made:
                 ctx.root("render", ["gpasswd", "-d", user, "render"], "%s leaves the render group at the next login" % user)
             else:
-                ctx.row("todo", "render", "spark did not add %s to render -- yours to decide: sudo gpasswd -d %s render" % (user, user))
+                ctx.row("todo", "render", "sk did not add %s to render -- yours to decide: sudo gpasswd -d %s render" % (user, user))
     elif IS_MAC and cfg.headless:
         ctx.row("todo", "pmset", "Apple's defaults: sudo pmset -a sleep 1 disksleep 10 womp 0 autorestart 0")
     if cfg.get("SITE_SET_HOSTNAME", "no") == "yes":
@@ -436,7 +436,7 @@ def step_headless_leftovers(ctx):
         line = ("sudo scutil --set LocalHostName NAME (ComputerName, HostName likewise)" if IS_MAC
                 else "sudo hostnamectl set-hostname NAME" if shutil.which("hostnamectl")
                 else "echo NAME | sudo tee /etc/hostname; sudo sysctl -qw kernel.hostname=NAME")
-        ctx.row("todo", "hostname", "spark named it %s -- to rename: %s" % (cfg.name, line))
+        ctx.row("todo", "hostname", "sk named it %s -- to rename: %s" % (cfg.name, line))
 
 
 def step_bin(ctx):
@@ -584,7 +584,7 @@ def summary(ctx):
     if ctx.kept:
         say("* kept (yours): " + ", ".join(sorted(set(_tilde(p) for p in ctx.kept))))
         if not ctx.purge:
-            say("  spark uninstall --purge takes those too")
+            say(hinted("  sk uninstall --purge takes those too"))
     if ctx.todo:
         say("* left for you:")
         for what, line in ctx.todo:
@@ -600,7 +600,7 @@ def main(argv):
     flags = set(argv)
     unknown = flags - {"--dry-run", "--yes", "--purge", "--packages", "--keep-packages"}
     if unknown:
-        say("%s uninstall -- no word %s; spark uninstall -h lists them" % (MARK, next(a for a in argv if a in unknown)))
+        say(hinted("%s uninstall -- no word %s; sk uninstall -h lists them") % (MARK, next(a for a in argv if a in unknown)))
         return 2
     if "--packages" in flags and "--keep-packages" in flags:
         say("%s uninstall -- --packages or --keep-packages, not both" % MARK)
@@ -624,7 +624,7 @@ def main(argv):
         return 0
     if not yes:
         if not tty:
-            say("%s uninstall -- not a terminal: spark uninstall --yes runs it" % MARK)
+            say(hinted("%s uninstall -- not a terminal: sk uninstall --yes runs it") % MARK)
             return 2
         try:
             answer = input("remove all of it? type yes: ").strip()
@@ -636,7 +636,7 @@ def main(argv):
 
     if packages is None and tty and pkg.removable():
         from . import confirm
-        packages = confirm("remove the packages spark installed too")
+        packages = confirm("remove the packages sk installed too")
     say()
     try:
         done = walk(Ctx(False, purge, packages))

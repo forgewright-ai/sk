@@ -13,7 +13,7 @@ import shutil
 import sys
 import time
 
-from . import BAR_CACHE, BRAIN_CACHE, CHECK_JSON, IS_MAC, SERVE_URL_FILE, config, glyph, lan_ip, run, say, state_dir
+from . import BAR_CACHE, BRAIN_CACHE, CHECK_JSON, IS_MAC, SERVE_URL_FILE, config, glyph, lan_ip, hinted, run, say, state_dir
 
 INTERVAL = 5          # the cache age the forge page's tick reads (seconds)
 SEP = glyph("sep")
@@ -269,11 +269,11 @@ def for_tmux(sub):
     return sub == "line" or bool(os.environ.get("TMUX")) or not sys.stdout.isatty()
 
 
-USAGE = """spark bar -- the machine's status in one line
+USAGE = hinted("""sk bar -- the machine's status in one line
 
-  spark bar            load, memory, disk, network, model, check, runs, clock
-  spark bar line       the same, for a status bar (every 15 s)
-"""
+  sk bar               load, memory, disk, network, model, check, runs, clock
+  sk bar line          the same, for a status bar (every 15 s)
+""")
 
 
 def main(argv):

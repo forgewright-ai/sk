@@ -1,12 +1,12 @@
-# spark -- credits and licenses
+# sk -- credits and licenses
 
-spark vendors none of the projects below but the three fonts, which sit
+sk vendors none of the projects below but the three fonts, which sit
 in `lib/spark/forge/fonts/` for the page. Downloads come from their
 publishers and are checked against pinned hashes. apt, pacman, xbps, dnf
-and zypper install the rest from their own repositories. spark's own
+and zypper install the rest from their own repositories. sk's own
 code is AGPL-3.0-only (`LICENSE`). Earlier MIT grants remain in force.
 See `NOTICE` and `LICENSES/MIT.txt`. The banner in
-`home/.config/spark/banner` is spark's own artwork.
+`home/.config/spark/banner` is sk's own artwork.
 
 ## The engine
 
@@ -26,7 +26,7 @@ Release v1.13.8 (`VOICE_RUNTIME_VERSION` in `voice.env`), 3 flavours,
 each pinned by size and sha256: Linux x64, Linux arm64 and macOS. Each
 carries onnxruntime -- https://github.com/microsoft/onnxruntime -- MIT.
 
-`spark voice on` or `clear` downloads the models into
+`sk voice on` or `clear` downloads the models into
 `~/.local/share/spark/voice`, each pinned by size and sha256 in
 `voice.env`. The upstream terms below cover the original works. The
 terms for the converted files and related data still need verification.
@@ -57,7 +57,7 @@ Where the families name one project differently, every name is here.
 - git -- GPL-2.0-only.
 - curl -- the curl license.
 - ca-certificates -- MPL-2.0, Mozilla's bundle as the distro ships it.
-- openssl -- Apache-2.0, the binary `spark serve https own` mints with.
+- openssl -- Apache-2.0, the binary `sk serve https own` mints with.
 - python3 -- PSF-2.0, on Debian, Void, Fedora and openSUSE.
 - python -- PSF-2.0, Arch's name for python3.
 - tar -- GPL-3.0-or-later, GNU tar, on Fedora and openSUSE. It unpacks
@@ -105,7 +105,7 @@ and unsloth, and IBM's own for Granite.
 
 These are base model terms. Three bartowski model cards omit a
 license at the recorded revisions. Check the quantized files for
-Qwen3 4B, 14B and 30B-A3B before redistribution. `spark ver --sbom`
+Qwen3 4B, 14B and 30B-A3B before redistribution. `sk ver --sbom`
 lists both sources, the exact file hashes and unresolved terms.
 
 - Gemma 4 (E2B, E4B, 26B-A4B) -- https://huggingface.co/google --

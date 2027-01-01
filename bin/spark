@@ -23,30 +23,30 @@ _LIB = os.path.join(os.path.dirname(_HERE), "lib")
 if _LIB not in sys.path:
     sys.path.insert(0, _LIB)
 
-from spark import MARK, page, say  # noqa: E402
+from spark import MARK, hinted, page, say  # noqa: E402
 
 USAGE_HEAD = """%s -- your own AI: local model by default; no account or telemetry
 configured model servers receive the text you send (README.md has details)
 
-spark
- spark                        what answers now
- spark status                 the full report, and what needs you
- spark off | on               turn the prompt line (? words) off or on
- spark soul [edit|reset]      who spark is
- spark memory [add <words>]   list saved facts. add remembers a fact
- spark ver [--credits]        the version
- spark ver --sbom             the software inside spark: what it depends on
- spark chat [words]           talk with the model (Esc ends, /help)
- spark [@FILE] <words>        ask anything, or ask about a file
- spark do [--sandbox] <words> do a task, one command at a time
- spark do --review [ID]       review a sandboxed task's changes
- spark edit [?] [words]       the model rewrites stdin; it is no editor (-h)
- spark ask < FILE             what the text does not answer (-h)
- spark read <words> < FILE    answers that quote the text (-h)
- spark drill < FILE           practice questions from the text (-h)
- spark watch <words> < STREAM the model speaks up when a line matches (-h)
- spark steps <words> < TOOLS  plan checked calls; --preflight checks limits (-h)
- spark reveal [N|auto|off]    how fast replies appear (-h)
+sk
+ sk                           what answers now
+ sk status                    the full report, and what needs you
+ sk off | on                  turn the prompt line (? words) off or on
+ sk soul [edit|reset]         who sk is
+ sk memory [add <words>]      list saved facts. add remembers a fact
+ sk ver [--credits]           the version
+ sk ver --sbom                the software inside sk: what it depends on
+ sk chat [words]              talk with the model (Esc ends, /help)
+ sk [@FILE] <words>           ask anything, or ask about a file
+ sk do [--sandbox] <words>    do a task, one command at a time
+ sk do --review [ID]          review a sandboxed task's changes
+ sk edit [?] [words]          the model rewrites stdin; it is no editor (-h)
+ sk ask < FILE                what the text does not answer (-h)
+ sk read <words> < FILE       answers that quote the text (-h)
+ sk drill < FILE              practice questions from the text (-h)
+ sk watch <words> < STREAM    the model speaks up when a line matches (-h)
+ sk steps <words> < TOOLS     plan checked calls; --preflight checks limits (-h)
+ sk reveal [N|auto|off]       how fast replies appear (-h)
  try:
  ? words or words? Enter      the command lands in your line
  ?? words Enter               follow up on the last answer
@@ -54,61 +54,69 @@ spark
  Esc s on an empty line       explain the failed command; again for the fix
  Esc r                        describe a past command to find it again
  cmd 2>&1 | explain           what went wrong, and the fix
- spark <TAB>                  complete commands and names
+ sk <TAB>                     complete commands and names
 
 the model and the server
- spark serve [on|off]         start or stop the engine and the page
- spark serve boot [on|off]    start spark at every boot: always on, headless
- spark serve share [on|off]   one model for every user here (Linux)
- spark serve --login          admin login, phone setup
- spark serve --login --new    a new admin token; old logins end
- spark serve --audit [N]      what the admin did
- spark serve https [own|off]  secure the page (-h)
- spark model [NAME|auto|none] list models, or select NAME, auto or none (-h)
- spark model --chat NAME      choose a second model for chat
- spark client [URL|off]       show server. URL connects, off uses your own again
- spark user [add NAME]        page logins (not system users)
- spark user invite NAME       invite a phone
+ sk serve [on|off]            start or stop the engine and the page
+ sk serve boot [on|off]       start sk at every boot: always on, headless
+ sk serve share [on|off]      one model for every user here (Linux)
+ sk serve --login             admin login, phone setup
+ sk serve --login --new       a new admin token; old logins end
+ sk serve --audit [N]         what the admin did
+ sk serve https [own|off]     secure the page (-h)
+ sk model [NAME|auto|none]    list models, or select NAME, auto or none (-h)
+ sk model --chat NAME         choose a second model for chat
+ sk client [URL|off]          show server. URL connects, off uses your own again
+ sk user [add NAME]           page logins (not system users)
+ sk user invite NAME          invite a phone
 """ % MARK
 
 USAGE_MACHINE = """the machine
- spark setup [--yes]          choose, install and check (-h)
- spark check                  is spark ok: every check runs. --all shows all
- spark update [--dry-run]     update and verify server settings
- spark uninstall [--purge]    remove spark from this machine (asks first)
+ sk setup [--yes]             choose, install and check (-h)
+ sk check                     is sk ok: every check runs. --all shows all
+ sk update [--dry-run]        update and verify server settings
+ sk uninstall [--purge]       remove sk from this machine (asks first)
 """
 
 USAGE_INTERFACE = """the interface
- spark bar [line]             the machine's status in one line
- spark voice [clear|on|off]   read aloud and listen (-h)
- spark keys [off|on]          the keys spark adds to your shell (-h)
- spark keys NAME KEY          move a key, such as ask to Esc a
+ sk bar [line]                the machine's status in one line
+ sk voice [clear|on|off]      read aloud and listen (-h)
+ sk keys [off|on]             the keys sk adds to your shell (-h)
+ sk keys NAME KEY             move a key, such as ask to Esc a
 """
 
 USAGE_TOOLS = """the MCP tools
- spark mcp [NAME]             the MCP servers spark may start, and their tools
- spark mcp add NAME PATH      put a server on the list; rm NAME takes it off
- spark mcp call NAME TOOL     run one of a server's tools (-h)
+ sk mcp [NAME]                the MCP servers sk may start, and their tools
+ sk mcp add NAME PATH         put a server on the list; rm NAME takes it off
+ sk mcp call NAME TOOL        run one of a server's tools (-h)
 """
 
 USAGE_LIVING = """the living prompt
- spark awaken [--answer K=V]  temperament, pace and voice (-h)
- spark look [on|off|auto]     the look: motion, colour and the face (-h)
- spark height [N]             the row above your prompt spark writes in
+ sk awaken [--answer K=V]     temperament, pace and voice (-h)
+ sk look [on|off|auto]        the look: motion, colour and the face (-h)
+ sk height [N]                the row above your prompt sk writes in
  Esc k                        move that row
 """
 
 USAGE_TAIL = """less often used (each has -h)
- spark last                   the last answer again
- spark history                past threads (conversations)
- spark clear --history        forget past threads
- spark stats [--week]         how fast the model answers
- spark stats --sends          recorded bytes for acknowledged model requests
- spark bench [--line|tune]    measure this machine's speed
+ sk last                      the last answer again
+ sk history                   past threads (conversations)
+ sk clear --history           forget past threads
+ sk stats [--week]            how fast the model answers
+ sk stats --sends             recorded bytes for acknowledged model requests
+ sk bench [--line|tune]       measure this machine's speed
 
 docs/
  docs/INSTALL.md              every step and every setting
  docs/CHEATSHEET.txt          every command on one page
+"""
+
+
+# sks up to v0.253 reads `spark help` in a pipe and looks for these two rows
+OLD_ROWS = """
+the same under the older name, spark
+ spark steps <words> < TOOLS
+ spark mcp [NAME]
 """
 
 
@@ -129,7 +137,7 @@ def main(argv):
     rest = argv[1:]
     if sub in ("-h", "--help", "help"):
         # one blank line before the prompt, as spark ver
-        page(usage().rstrip() + "\n")
+        page(hinted(usage().rstrip()) + "\n" + ("" if sys.stdout.isatty() else OLD_ROWS))
         return 0
     spec = VERBS.get(sub)
     if spec:
@@ -142,7 +150,7 @@ def main(argv):
     if sub in KNOWN_GONE:
         # a verb that once existed, or a word people reach for: refused
         # whatever follows -- `spark shell on` is not a question
-        say("spark -- no command named %s; spark help lists them" % sub)
+        say(hinted("sk -- no command named %s; sk help lists them") % sub)
         return 2
     if len(argv) == 1 and " " not in sub and not sub.endswith("?") and not sub.startswith("@"):
         # one word that is not a command: a slip, not a question -- questions
@@ -153,7 +161,7 @@ def main(argv):
         # `spark serv on` must not become a conversation
         near = near_verb(sub)
         if near:
-            say("spark -- no command named %s; try: spark %s (a question ends with ?)" % (sub, near))
+            say(hinted("sk -- no command named %s; try: sk %s (a question ends with ?)") % (sub, near))
             return 2
     from spark import cli
     return cli.main(argv)
@@ -221,11 +229,11 @@ def near_verb(word):
 def misplaced(word):
     from spark import config
     if word in {r[0] for r in config.model_tables()} or word == "auto":
-        say("spark -- %s is a model; try: spark model %s" % (word, word))
+        say(hinted("sk -- %s is a model; try: sk model %s") % (word, word))
     else:
         near = near_verb(word)
-        hint = "try: spark %s" % near if near else "spark help lists them"
-        say("spark -- no command named %s; %s (a question is several words, or ends with ?)" % (word, hint))
+        hint = hinted("try: sk %s") % near if near else hinted("sk help lists them")
+        say("sk -- no command named %s; %s (a question is several words, or ends with ?)" % (word, hint))
     return 2
 
 

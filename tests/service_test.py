@@ -287,7 +287,7 @@ lifecycle.main(["activation", "apply"])
                 patch.object(wire, "health", return_value="down"):
             self.assertIn("restart once", check.row_serve(ctx).remedy)    # it hangs: listens nowhere
             bound.return_value = "192.0.2.7"
-            self.assertIn("spark update", check.row_serve(ctx).remedy)    # it listens elsewhere
+            self.assertIn("sk update", check.row_serve(ctx).remedy)    # it listens elsewhere
 
     def test_preview_address_and_defer(self):
         (self.home / ".local/bin/spark").symlink_to(REPO + "/bin/spark")

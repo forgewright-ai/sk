@@ -27,7 +27,7 @@ import sys
 import tempfile
 import time
 
-from . import MARK, REPO, glyph, say
+from . import MARK, REPO, glyph, hinted, say
 from .check import FAIL, GLYPH, NA, OK, WARN
 from .cli import ANSWER_MAX
 
@@ -335,7 +335,7 @@ class Brain:
 @scenario(row="git", expect=WARN, want="is out", heal="remedy")
 def chaos_tags_behind(m):
     """A release clone three tags behind: the git row names the newest,
-    and `spark update` moves it."""
+    and `sk update` moves it."""
     for tag in ("v1.2", "v1.3"):
         with open(os.path.join(m.repo, ".fixture-" + tag), "w") as f:
             f.write(tag + "\n")
@@ -353,16 +353,16 @@ def chaos_tags_behind(m):
                    "fixture does not have")
 def chaos_truncated_model(m):
     """A model file truncated on disk: the models row says it is
-    damaged, and `spark model verify` names the file."""
+    damaged, and `sk model verify` names the file."""
     path = os.path.join(m.models, "fixture.gguf")
     with open(path, "r+") as f:
         f.truncate(100)
     rc, out = m.spark("model", "verify")
     if rc == 0:
-        return "spark model verify exited 0 on a truncated file"
+        return hinted("sk model verify exited 0 on a truncated file")
     if "fixture" not in out.lower():
-        return "spark model verify did not name the file: %r" % out.strip()[-200:]
-    m.note("spark model verify exits %d and names the file" % rc)
+        return hinted("sk model verify did not name the file: %r") % out.strip()[-200:]
+    m.note(hinted("sk model verify exits %d and names the file") % rc)
     return ""
 
 
@@ -383,7 +383,7 @@ def chaos_server_killed_mid_reply(m):
     # question with it (forge.reply lands the partial, as a stop does)
     _rc, hist = m.spark("history")
     if "2+2" not in hist:
-        return ("the cut turn left nothing on the thread: spark history says %r"
+        return (hinted("the cut turn left nothing on the thread: sk history says %r")
                 % " ".join(hist.split())[-200:])
     m.note("the question is still on the thread the cut interrupted")
     m.brain.kill()                  # and now the server is gone for good
@@ -458,7 +458,7 @@ def chaos_full_disk_download(m):
 @scenario(heal=None, unhealed="two updates at once must not both move the "
                               "tree: the lock decides which one does")
 def chaos_two_updates_at_once(m):
-    """Two `spark update` at once: the second refuses in one signed line
+    """Two `sk update` at once: the second refuses in one signed line
     rather than racing the first through a checkout."""
     import fcntl
     from .update import UPDATE_LOCK
@@ -471,7 +471,7 @@ def chaos_two_updates_at_once(m):
         os.close(fd)
     if rc != 2:
         return "the second update exited %d, not 2 (a refusal): %r" % (rc, out.strip()[-200:])
-    if "another spark update" not in out:
+    if "another sk update" not in out:
         return "the refusal does not say why: %r" % out.strip()[-200:]
     m.note("the second update refuses: %s" % _fit(" ".join(out.split()), 60))
     return ""
@@ -480,7 +480,7 @@ def chaos_two_updates_at_once(m):
 @scenario(heal=None, unhealed="two servers at once must not race for the "
                               "port: the lock decides which one starts")
 def chaos_two_serves_at_once(m):
-    """Two `spark serve on` at once: the second refuses instead of racing
+    """Two `sk serve on` at once: the second refuses instead of racing
     the first for the port."""
     import fcntl
     from . import LOCK_FILE
@@ -507,7 +507,7 @@ def chaos_two_serves_at_once(m):
           unhealed="a serve over the unit's loading server must refuse, "
                    "never forget the running server's records")
 def chaos_serve_while_unit_loads(m):
-    """The unit's llama-server is loading (503): `spark serve on` refuses
+    """The unit's llama-server is loading (503): `sk serve on` refuses
     in one signed line, exit 2, and serve.pid and serve-url survive --
     a second spawn used to fail its bind and forget() the RUNNING
     server's records."""
@@ -537,7 +537,7 @@ def chaos_serve_while_unit_loads(m):
                    "the line keeps contract 4 and the widget runs nothing")
 def chaos_hostile_line_answer(m):
     """A brain that answers prose, then nothing, then 40 kB with newlines
-    in it: `spark line` still prints contract 4's two lines, every time."""
+    in it: `sk line` still prints contract 4's two lines, every time."""
     kinds = []
     for nth in ("prose", "empty", "40 kB"):
         rc, out = m.spark("line", "--cwd", m.root, "--shell", "bash",
@@ -571,7 +571,7 @@ KNOWLEDGE_BUILD = "PYTHONPATH=%s %s -m spark.intake" % (
 def chaos_knowledge_moved(m):
     """A new program after the index was read: the knowledge row says the
     machine changed since, bootstrap's own question says not fresh, and
-    the build bootstrap runs heals it. The row's remedy is `spark
+    the build bootstrap runs heals it. The row's remedy is `sk
     update`, whose bootstrap this machine stubs (SPARK_NO_APPLY), so the
     heal is the command bootstrap's row runs."""
     from . import check
