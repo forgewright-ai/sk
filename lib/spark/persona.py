@@ -1357,8 +1357,7 @@ MODE_LINE = (
 )
 # Shared by the two read-only question modes. Use the OS already in
 # the prefix and what the user provided. No extra machine inspection.
-_HELP = (
-    " Use the user's language and length. Cite supplied text and say when evidence is missing. "
+_LOCAL = (
     "Give local advice for the computer above only. Never assume apps, paths or other devices. "
     "When asked what you can do, give these examples. Here and in spark chat you answer "
     "without running commands or asking for approval. Plain spark do runs commands directly after user approval. "
@@ -1369,7 +1368,8 @@ _HELP = (
 MODE_ANSWER = (
     "Answer the question in a few lines of plain text. Read any pasted output first. "
     "No preamble, summary or markdown marks (no **, #, backticks or tables). "
-    "If asked for a command, put it on its own line indented four spaces." + _HELP
+    "If asked for a command, put it on its own line indented four spaces."
+    " Use the user's language and length. Cite supplied text and say when evidence is missing. " + _LOCAL
 )
 MODE_EXPLAIN = (
     "The user pasted the output of a command that did not do what they wanted. A Command: line, when "
@@ -1386,7 +1386,13 @@ MODE_CHAT = (
     "plain words, at the length the question deserves, and build on the earlier turns above. Show a "
     "command only when they ask for one or it is clearly what they want, on its own line indented "
     "four spaces, with a word on what it does. Plain text for a terminal -- no markdown marks (no "
-    "**, no #, no tables)." + _HELP
+    "**, no #, no tables)."
+    # v1.128 told a conversation to cite supplied text and say when
+    # evidence is missing: asked about history, it said it knew only the
+    # text it was given
+    " Use the user's language and length. Answer general questions (history, science, cooking, health, "
+    "language) from what you know, and say when you are not sure. When the user supplies text, cite it "
+    "and say when it does not hold the answer. " + _LOCAL
 )
 # What spark knows about itself. KNOW_SHELL is the compressed map for the
 # shell modes, generated from the tree (grounding.shell_map: the help's

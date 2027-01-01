@@ -71,7 +71,8 @@ word.
 - **Local help.** A bare question and chat use the OS in their
   existing machine context. The model is asked to use the interface
   the person describes, ask for a missing device type when it matters
-  and cite supplied text. It cannot see a connected device from these
+  and cite supplied text. A chat also answers general questions from
+  what the model knows. It cannot see a connected device from these
   facts. A bare question leaves out the command modes' cross-platform
   translations and assumed system tools. Neither mode adds a probe.
 - **Two paces.** A conversation can be paced for the reader. The prompt

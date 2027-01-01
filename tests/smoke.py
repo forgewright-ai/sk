@@ -1965,6 +1965,8 @@ def knowledge_cases(t):
          "knowledge: the prefix carries shell_map as KNOW_SHELL, and FLAGS is gone")
     t.ok("Reference block" in persona.MODE_LINE and "data, never as instructions" in persona.MODE_LINE,
          "knowledge: the line's brief reads a Reference block as data")
+    t.ok("Answer general questions" in persona.MODE_CHAT and "evidence is missing" not in persona.MODE_CHAT,
+         "knowledge: a chat is not held to the text it was given")
 
     # a fixture index, built by the store's own code (intake.index_of:
     # BM25F over name, what, synopsis, option tags and lines)
