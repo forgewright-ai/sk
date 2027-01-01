@@ -9,9 +9,11 @@ import os
 import subprocess
 import sys
 import tempfile
+from fixtures import sk_first
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPARK = os.path.join(REPO, "bin", "spark")
+sk_first()
 
 STUB_BENCH = '''#!%s
 # a stand-in llama-bench: JSON rows shaped like the real ones, faster for

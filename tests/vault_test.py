@@ -27,6 +27,8 @@ for _k in list(os.environ):
         del os.environ[_k]
 os.environ.update({"HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STATE_HOME": HOME + "/.local/state",
                    "XDG_DATA_HOME": HOME + "/.local/share", "SPARK_NO_REFRESH": "1", "SPARK_YES": "1"})
+from fixtures import sk_first  # noqa: E402
+sk_first()
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), "..", "lib"))
 from spark import chacha, vault  # noqa: E402
 

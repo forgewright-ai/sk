@@ -88,6 +88,8 @@ os.environ.update({"HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STAT
                    "SPARK_NO_REFRESH": "1", "LANG": "C.UTF-8", "LC_ALL": "C.UTF-8", "TERM": "xterm-256color"})
 os.makedirs(os.environ["SPARK_PROC_DIR"])
 os.makedirs(os.environ["SPARK_SYS_MODULE"])
+from fixtures import sk_first  # noqa: E402
+sk_first()
 sys.path.insert(0, os.path.join(REPO, "lib"))
 from spark import IS_MAC, config, voice  # noqa: E402
 

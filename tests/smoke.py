@@ -22,7 +22,7 @@ import tempfile
 import threading
 import time
 from http.server import BaseHTTPRequestHandler, HTTPServer
-from fixtures import init_env, chat_readline_unavailable
+from fixtures import init_env, chat_readline_unavailable, sk_first
 
 REPO = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 SPARK = os.path.join(REPO, "bin", "spark")
@@ -51,6 +51,7 @@ for _tool in ("pbcopy", "wl-copy", "xclip", "xsel"):
     with open(os.path.join(_CLIP_BIN, _tool), "w") as _f:
         _f.write("#!/bin/sh\ncat > '%s'\n" % CLIPBOARD)
     os.chmod(os.path.join(_CLIP_BIN, _tool), 0o755)
+sk_first()
 os.environ["PATH"] = _CLIP_BIN + os.pathsep + os.environ.get("PATH", "/usr/bin:/bin")
 sys.path.insert(0, os.path.join(REPO, "lib"))
 from spark import vault  # noqa: E402  -- to open sealed threads in assertions

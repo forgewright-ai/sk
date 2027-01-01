@@ -52,6 +52,8 @@ os.environ.update({"HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STAT
                    "XDG_DATA_HOME": HOME + "/.local/share", "SPARK_NO_REFRESH": "1", "SPARK_YES": "1",
                    "SPARK_TEST_EXPORTED": "exported-value-never-inside"})
 LIB = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "lib")
+from fixtures import sk_first  # noqa: E402
+sk_first()
 sys.path.insert(0, LIB)
 from spark import IS_MAC, sandbox  # noqa: E402
 

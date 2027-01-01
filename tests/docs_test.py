@@ -34,21 +34,15 @@
 # tests/ file is run by tests/gate.sh or named in NOT_IN_GATE, and the
 # hooks and the workflows name no test file themselves.
 # Hermetic, stdlib, fast.
-import atexit
 import os
-import shutil
-import tempfile
 import re
 import sys
 from urllib.parse import urlsplit
 
 ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 sys.path.insert(0, os.path.join(ROOT, "lib"))
-# this tree answers to `sk`, the documents' name, whatever is installed here
-_BIN = tempfile.mkdtemp(prefix="spark-docs-")
-atexit.register(shutil.rmtree, _BIN, True)
-os.symlink(os.path.join(ROOT, "bin", "spark"), os.path.join(_BIN, "sk"))
-os.environ["PATH"] = _BIN + os.pathsep + os.environ.get("PATH", "")
+from fixtures import sk_first  # noqa: E402
+sk_first()   # the documents' name, whatever is installed here
 from spark import config  # noqa: E402
 
 fails = []

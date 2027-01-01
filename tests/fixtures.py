@@ -1,6 +1,9 @@
 """Host facts for tests, never imported by production code."""
+import atexit
 import os
+import shutil
 import sys
+import tempfile
 
 
 def init_env(root, **overrides):
@@ -18,6 +21,16 @@ def init_env(root, **overrides):
         env["SPARK_ETC_RUNIT"] = os.path.join(root, "no-runit")
     env.update(overrides)
     return env
+
+
+def sk_first():
+    """This tree's `sk` first on PATH: the hints give the name the machine
+    has, so an installed copy, or none, would change what a case reads."""
+    at = tempfile.mkdtemp(prefix="spark-sk-")
+    atexit.register(shutil.rmtree, at, True)
+    os.symlink(os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "bin", "spark"),
+               os.path.join(at, "sk"))
+    os.environ["PATH"] = at + os.pathsep + os.environ.get("PATH", os.defpath)
 
 
 def chat_readline_unavailable(platform, backend):

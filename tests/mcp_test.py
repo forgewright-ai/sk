@@ -41,6 +41,8 @@ for k in [k for k in os.environ if k.startswith(("SPARK_", "XDG_", "SITE_"))]:
 os.environ.update({"HOME": HOME, "XDG_CONFIG_HOME": HOME + "/.config", "XDG_STATE_HOME": HOME + "/.local/state",
                    "XDG_DATA_HOME": HOME + "/.local/share", "SPARK_NO_REFRESH": "1", "LANG": "C.UTF-8",
                    "SPARK_TIMEOUT": "10"})
+from fixtures import sk_first  # noqa: E402
+sk_first()
 sys.path.insert(0, os.path.join(REPO, "lib"))
 from spark import audit, do, mcp, persona, steps, wire  # noqa: E402
 

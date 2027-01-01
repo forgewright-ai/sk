@@ -14,6 +14,8 @@ HOME = tempfile.TemporaryDirectory(prefix="spark-platform-")
 ROOT = os.path.realpath(HOME.name)
 os.environ.update(HOME=ROOT, XDG_CONFIG_HOME=ROOT + "/config",
                   XDG_STATE_HOME=ROOT + "/state", XDG_DATA_HOME=ROOT + "/data")
+from fixtures import sk_first  # noqa: E402
+sk_first()
 sys.path.insert(0, os.path.join(REPO, "lib"))
 
 
