@@ -674,14 +674,16 @@ SYSFS_DRM = os.environ.get("SPARK_SYSFS_DRM", "/sys/class/drm")
 
 def gpu_info():
     """Linux amdgpu/i915 counters readable without root, or {} (macOS has
-    none without sudo). Keys: busy (percent), vram_used, vram_total,
-    gtt_used, gtt_total (bytes), name."""
+    none without sudo): of two cards, the one with more memory. Keys:
+    busy (percent), vram_used, vram_total, gtt_used, gtt_total (bytes),
+    name."""
     if IS_MAC and "SPARK_SYSFS_DRM" not in os.environ:
         return {}
     try:
         cards = sorted(c for c in os.listdir(SYSFS_DRM) if re.match(r"^card\d+$", c))
     except OSError:
         return {}
+    best = {}
     for c in cards:
         d = os.path.join(SYSFS_DRM, c, "device")
         info = {}
@@ -693,10 +695,18 @@ def gpu_info():
                     info[key] = int(f.read().strip())
             except (OSError, ValueError):
                 pass
-        if info.get("vram_total", 0) > 0:
+        if info.get("vram_total", 0) > best.get("vram_total", 0):
             info["name"] = c
-            return info
-    return {}
+            best = info
+    return best
+
+
+def nvidia_card():
+    """An NVIDIA card with its driver loaded. It has no counter here, so a
+    built-in card's numbers beside it say nothing about the model."""
+    from pathlib import Path
+    return any(os.path.basename(os.path.realpath(d)) in ("nvidia", "nouveau")
+               for d in Path(SYSFS_DRM).glob("card*/device/driver"))
 
 
 def intel_render():

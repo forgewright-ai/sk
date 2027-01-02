@@ -1138,6 +1138,8 @@ def row_gpu(ctx):
     size = sum(os.path.getsize(f) for f in files)
     vram = g.get("vram_total", 0)
     if size and vram and size > vram:
+        if engine.nvidia_card():
+            return na("%s; no GPU numbers here" % build)
         word = "the models" if len(files) > 1 else "the model"
         return warn("%s %.1f GB, the GPU %.1f GB: it spills to slower memory" % (word, size / 2**30, vram / 2**30),
                     hinted("raise the UMA frame buffer in the BIOS, then sk bench"))

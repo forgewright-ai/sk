@@ -117,6 +117,28 @@ class PlatformTests(unittest.TestCase):
             (dev / "mem_info_vram_total").write_text("8589934592")
             self.assertEqual(engine.backend(cfg), "vulkan")
 
+    def test_two_cards(self):
+        from spark import engine, config, check
+        with tempfile.TemporaryDirectory() as tmp, patch.object(engine, "IS_MAC", False), \
+             patch.object(engine, "SYSFS_DRM", tmp), patch.dict(os.environ, {}, clear=True):
+            built_in, card = Path(tmp) / "card0/device", Path(tmp) / "card1/device"
+            for dev in (built_in, card):
+                dev.mkdir(parents=True)
+            (built_in / "mem_info_vram_total").write_text(str(2**29))
+            model = Path(tmp) / "m.gguf"
+            with open(model, "wb") as f:
+                f.truncate(2**30)
+            with patch.object(engine, "roles", return_value={"spark": str(model)}), \
+                 patch.object(engine, "render_node", return_value=tmp + "/none"):
+                ctx = SimpleNamespace(cfg=config.Config())
+                self.assertEqual(check.row_gpu(ctx).status, "warn")
+                (card / "driver").symlink_to("../nvidia")       # no memory counter: nothing to compare
+                self.assertEqual(check.row_gpu(ctx).status, "na")
+                (card / "driver").unlink()
+                (card / "mem_info_vram_total").write_text(str(2**33))
+                self.assertEqual(engine.gpu_info()["name"], "card1")
+                self.assertEqual(check.row_gpu(ctx).status, "ok")
+
     def test_secondary_render_node(self):
         from spark import engine, facts
         with tempfile.TemporaryDirectory() as tmp, patch.object(engine, "IS_MAC", False), \
