@@ -2,12 +2,6 @@
 
 ## v1.139
 
-- `sk update --dry-run` no longer says it could not reach the release when
-  the update itself works.
-- `sk check` no longer warns about the graphics memory of a built-in card
-  when the computer has a second one.
-- With your own change to sk's service, `sk serve off` and `sk uninstall`
-  refuse before they touch anything, and say the way out.
 - The recovery card for a phone is a code to scan. Print it, or photograph
   it with another phone. Scanning it on the computer's Wi-Fi opens your
   chats, with no invitation and nothing to type. Older cards still work.
@@ -15,10 +9,21 @@
   cooking, as a chat has since v1.138.1.
 - `sk voice on` works on a new computer. It picks a voice by itself, and
   `sk awaken` is no longer needed first.
-- `sk serve off` and `sk uninstall` no longer report a failure when sk's
-  services were already stopped.
+- On a desktop, only the desktop warns about a low battery. The prompt
+  still does on a text console and over ssh. (#218)
 - The question before a tool call shows each value in full. Ctrl-D there
   means no.
+- With your own change to sk's service, `sk serve off` and `sk uninstall`
+  refuse before they touch anything, and say the way out.
+- `sk serve off` and `sk uninstall` no longer report a failure when sk's
+  services were already stopped.
+- `sk update --dry-run` no longer says it could not reach the release when
+  the update itself works.
+- `sk check` no longer warns about the graphics memory of a built-in card
+  when the computer has a second one.
+
+Release notes by forgewright-ai under CC BY-SA 4.0.
+https://creativecommons.org/licenses/by-sa/4.0/
 
 ## v1.138.1
 
