@@ -1662,6 +1662,9 @@ def call_line(server, tool, args=None, words=None, sure=False, tty=None, out=Non
         return 1, e.hint
     except Refused as e:
         return 1, e.hint
+    except EOFError:                            # the input ended at a question: a no
+        out.write("\n")
+        return 1, "%s %s: not run" % (server, tool)
     except KeyboardInterrupt:
         if srv is not None and srv.fate == "unanswered":
             sys.stderr.write("! %s: stopped; %s\n" % (server, MAYBE))
@@ -1674,8 +1677,18 @@ def call_line(server, tool, args=None, words=None, sure=False, tty=None, out=Non
 def shown(tool, args):
     """The call as a person reads it: server, tool, its words, credentials
     held."""
-    words = " ".join("%s=%s" % (k, _word(v)) for k, v in plain(tool.schema, args).items())
+    words = " ".join("%s=%s" % (k, _exact(v)) for k, v in plain(tool.schema, args).items())
     return ("%s %s %s" % (tool.server, tool.name, words)).rstrip()
+
+
+def _exact(v):
+    """A value as it is sent, whole. Quoted, with its escapes, when a
+    space, a line break or an unseen character could mislead."""
+    if isinstance(v, bool):
+        return "yes" if v else "no"
+    if isinstance(v, list):
+        return "[%s]" % ", ".join(_exact(x) for x in v)
+    return str(v) if re.fullmatch(r"[^\s'\"\\,\[\]=]+", str(v)) and str(v).isprintable() else repr(v)
 
 
 def _word(v):

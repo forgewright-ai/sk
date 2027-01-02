@@ -677,7 +677,14 @@ for pending in (pages[system_root + "/check"], []):
               and reads == [system_root, system_root + "/check"], (prompt, reads))
 for answer in (b"no\n", b"\n", b"\x04"):
     rc, prompt, sent, reads = replay_call("system_export", answer=answer)
-    check("rows: declining the listed export sends nothing", rc != 0 and b"type yes" in prompt and not sent, prompt)
+    check("rows: declining the listed export sends nothing, in plain words",
+          rc != 0 and b"type yes" in prompt and not sent and b"Traceback" not in prompt, prompt)
+long_name = "x" * 90 + "END"
+for value, want in (("plain", "a=plain"), (long_name, "a=" + long_name), ("two  spaces", "a='two  spaces'"),
+                    ("x b=y", "a='x b=y'"), ("one\ntwo\t", "a='one\\ntwo\\t'"), ("\u202eabc", "a='\\u202eabc'"),
+                    (["p,q", "r"], "a=['p,q', r]"), (True, "a=yes"), (7, "a=7")):
+    line = mcp.shown(SimpleNamespace(server="stub", name="do", schema={}), {"a": value})
+    check("the question shows the value that is sent, whole: %r" % (value,), line == "stub do " + want, line)
 for action in ("measure", "front", "end", "force", "update"):
     args = ["name=editor"] if action in ("front", "end", "force") else []
     rc, prompt, sent, reads = replay_call("system_" + action, *args)
