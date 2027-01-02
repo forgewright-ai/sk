@@ -1027,6 +1027,28 @@ def alert_row(shell, widget, tmp, env, ok):
         sh.read(0.5)
         sh.close()
 
+    # one low battery warning, not two: the desktop says it in a terminal
+    # of its own, and the row behind it is still said here; over ssh and
+    # on a console the prompt says it
+    put(look, "AWAKE=no\nMOTION=off\nCOLOUR=off\nWORDS=off\nHEIGHT=1\n")
+    sh, _ = start("\\n" + prompt)
+    try:
+        enter(sh, "OSTYPE=linux-gnu; unset DISPLAY SSH_CONNECTION SSH_TTY; WAYLAND_DISPLAY=wayland-1")
+        low = "battery: low and discharging -- plug it in"
+        put(alert, alert_line(92, "!", "battery", low) + alert_line(92, "!", "disk", "disk: full -- sk clear"))
+        seen = enter(sh)
+        ok(low not in seen and said(seen, "! disk: full -- sk clear"),
+           "alert: on a desktop the battery is the desktop's to say, the row behind it is said", seen[-300:])
+        for n, where, keys in ((94, "over ssh", "SSH_CONNECTION=x"), (96, "on a console", "unset SSH_CONNECTION WAYLAND_DISPLAY")):
+            enter(sh, keys)
+            put(alert, alert_line(n, "!", "battery", low))
+            seen = enter(sh)
+            ok(said(seen, "! " + low), "alert: %s the prompt says the low battery" % where, seen[-300:])
+    finally:
+        sh.send("\x15exit\r")
+        sh.read(0.5)
+        sh.close()
+
     # a new pane, awake, the row two up: the standing warning once, with
     # the alarmed face -- the widget's own, whatever mood the file names
     # -- and no heal; then the heal, pleased; then a paste's answer

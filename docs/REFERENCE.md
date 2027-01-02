@@ -1843,7 +1843,10 @@ and may change freely.
    that showed its warning. A new shell reads the standing file once,
    so it shows a standing warning once. A failure line or the proof
    line goes first, and the warning waits one prompt. `sk off` is
-   silent, and the lines wait for `sk on`.
+   silent, and the lines wait for `sk on`. A terminal of a local
+   desktop passes over the `battery` line, since the desktop warns:
+   `WAYLAND_DISPLAY` or `DISPLAY` is set, or it is macOS, and neither
+   `SSH_CONNECTION` nor `SSH_TTY` is. `sk check` says it everywhere.
 7. `sk check` exits 0 when no row is `fail`, else 1. A `CAPABILITY`
    row never fails. Bare, it prints only the rows that need you, `warn`
    and `fail`, each with its remedy, then the totals line. No header, no

@@ -243,6 +243,13 @@ _spark_look_read
 # of one run). A * line shows only for a row in the list, and takes it
 # off: a pane that never showed the warning says no heal. One line a
 # prompt, through _spark_note: the width and the face are the row's own.
+# A low battery is the desktop's to say, in a terminal of its own: its
+# line is passed over there. Over ssh, X forwarding too, and on a text
+# console it is said here.
+_spark_desktop() {
+    [[ -z ${SSH_CONNECTION:-}${SSH_TTY:-} ]] &&
+        [[ -n ${WAYLAND_DISPLAY:-}${DISPLAY:-} || ${OSTYPE:-} == darwin* ]]
+}
 _spark_al_due=1 _spark_al_rows=' ' _spark_al_seen=0
 _spark_alert() {
     local f=$SPARK_DIR/alert m=$SPARK_DIR/widgets/$$ s e k row text now shown='' more='' n=0
@@ -255,6 +262,7 @@ _spark_alert() {
             [[ $s == [1-9]* && -z ${s//[0-9]/} && ${#s} -le 12 ]] || continue
             [[ -n $row && -z ${row//[a-z]/} && ${#row} -le 32 ]] || continue
             [[ -n $text && ${#text} -le 200 && $text != *[[:cntrl:]]* && $text != *[![:ascii:]]* ]] || continue
+            [[ $row != battery ]] || ! _spark_desktop || continue
             # a day old or more: never said (check.ALERT_HOURS); a client
             # has no check timer to drop the line
             [[ -n $e && -z ${e//[0-9]/} && ${#e} -le 12 && -n $now && -z ${now//[0-9]/} ]] &&
