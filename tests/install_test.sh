@@ -378,6 +378,8 @@ case "$*" in
     *is-enabled*spark-serve*|*is-enabled*spark-forge*)
         if grep -q -- "disable --now $3" "$SYSD_LOG"; then echo disabled; exit 1; else echo enabled; fi ;;
     *is-enabled*) echo disabled; exit 1 ;;
+    *is-active*spark-serve*|*is-active*spark-forge*)
+        if grep -q -- "disable --now $3" "$SYSD_LOG"; then echo inactive; exit 3; else echo active; fi ;;
     *is-active*) echo inactive; exit 3 ;;
 esac
 exit 0

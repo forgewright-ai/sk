@@ -132,6 +132,7 @@ class PlatformTests(unittest.TestCase):
                  patch.object(engine, "render_node", return_value=tmp + "/none"):
                 ctx = SimpleNamespace(cfg=config.Config())
                 self.assertEqual(check.row_gpu(ctx).status, "warn")
+                (card.parent / "nvidia").mkdir()
                 (card / "driver").symlink_to("../nvidia")       # no memory counter: nothing to compare
                 self.assertEqual(check.row_gpu(ctx).status, "na")
                 (card / "driver").unlink()

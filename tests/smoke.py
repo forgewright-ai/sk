@@ -5288,7 +5288,8 @@ def client_units_cases(t):
             calls.append(" ".join(args))
             enabled = args[:2] == ["is-enabled", "spark-check.timer"] and "disable --now spark-check.timer" not in calls
             if args[0] == "is-active":
-                return 3, "inactive\n", ""
+                on = args[1] == "spark-check.timer" and "disable --now spark-check.timer" not in calls
+                return (0, "active\n", "") if on else (3, "inactive\n", "")
             if args[0] == "is-enabled" and not enabled:
                 return 1, "disabled\n", ""
             return 0, "enabled\n" if enabled else "", ""
