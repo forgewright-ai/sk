@@ -757,6 +757,21 @@ echo "TimeoutStopFailureMode=abort"
         self.assertEqual(override.read_text(), "[Service]\nRestart=no\n")
         self.assertFalse(os.path.lexists(self.home / ".local/bin/spark"))
 
+    def test_off_refuses_an_override_before_any_change(self):
+        from spark import lifecycle
+        name = "spark-serve.service"
+        (self.units / name).symlink_to(lifecycle.unit_source(name))
+        override = self.units / (name + ".d/mine.conf")
+        override.parent.mkdir()
+        override.write_text("[Service]\nNice=5\n")
+        kept = self.home / ".config/spark/spark.env"
+        kept.write_text("SPARK_SERVICE=auto\nSPARK_FORGE=on\n")
+        p = self.call(sys.executable, "bin/spark", "serve", "off", SPARK_NO_APPLY="")
+        self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
+        self.assertIn("unrecognized user unit " + name, p.stdout + p.stderr)
+        self.assertEqual(kept.read_text(), "SPARK_SERVICE=auto\nSPARK_FORGE=on\n")
+        self.assertTrue(override.is_file())
+
     def test_managed_link_foreign_manager_and_bus_loss(self):
         from spark import lifecycle
         name = "spark-serve.service"

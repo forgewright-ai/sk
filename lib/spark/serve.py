@@ -559,7 +559,8 @@ def cmd_off(args):
         say("%s serve -- nothing serves here: %s" % (MARK, client_of(cfg)))
 
         return 0
-    from . import check, forgeserve, site
+    from . import check, forgeserve, lifecycle, site
+    lifecycle.check_units()                  # a unit this cannot stop: refused before anything changes
     # a unit's stop is asynchronous (sv down, systemctl stop --no-block,
     # launchctl bootout): when one ran, wait for its server to leave the
     # port, so the line below says what is true. A server started by hand
