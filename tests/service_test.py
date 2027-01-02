@@ -768,7 +768,8 @@ echo "TimeoutStopFailureMode=abort"
         kept.write_text("SPARK_SERVICE=auto\nSPARK_FORGE=on\n")
         p = self.call(sys.executable, "bin/spark", "serve", "off", SPARK_NO_APPLY="")
         self.assertEqual(p.returncode, 1, p.stdout + p.stderr)
-        self.assertIn("unrecognized user unit " + name, p.stdout + p.stderr)
+        for words in (str(override.parent), "systemctl --user stop spark-serve spark-forge", "daemon-reload"):
+            self.assertIn(words, p.stdout + p.stderr)
         self.assertEqual(kept.read_text(), "SPARK_SERVICE=auto\nSPARK_FORGE=on\n")
         self.assertTrue(override.is_file())
 

@@ -126,6 +126,18 @@ def conflict(name, *, manager=True):
     return False
 
 
+def refusal(name):
+    """Why a unit in conflict is left alone, and the way out where the
+    conflict is a person's own override folder."""
+    folder = next((root / (name + ".d") for root in unit_trees() if os.path.lexists(root / (name + ".d"))), None)
+    if folder is None:
+        return "unrecognized user unit %s -- inspect it before continuing" % name
+    return ("%s is changed by %s -- sk leaves it alone\n"
+            "  to stop sk now: systemctl --user stop spark-serve spark-forge\n"
+            "  to let sk manage it: move that folder away, run\n"
+            "  systemctl --user daemon-reload, and try again" % (name, folder))
+
+
 MANAGER_LOST = "user manager unavailable -- sign in and retry"
 
 
@@ -147,7 +159,7 @@ def check_units(witness=None, *, applying=False):
         managed = False
         for name in UNITS:
             if conflict(name):
-                raise ValueError("unrecognized user unit %s -- inspect it before continuing" % name)
+                raise ValueError(refusal(name))
             if owned(name) or scheduled(name):
                 if sysctl(["show-environment"], timeout=5)[0] == 0:
                     states[name] = unit_state(name)
@@ -393,7 +405,7 @@ def detach(name, dry=False):
             return False
         raise ValueError("missing unit link -- inspect %s and run install.sh before retrying" % name)
     if conflict(name):
-        raise ValueError("unrecognized unit -- inspect " + name)
+        raise ValueError(refusal(name))
     if dry:
         return True
     if sysctl(["show-environment"])[0]:

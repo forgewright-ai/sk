@@ -4,6 +4,12 @@
 
 - `sk update --dry-run` no longer says it could not reach the release when
   the update itself works.
+- `sk check` no longer warns about the graphics memory of a built-in card
+  when the computer has a second one.
+- With your own change to sk's service, `sk serve off` and `sk uninstall`
+  refuse before they touch anything, and say the way out.
+- The question before a tool call shows each value in full. Ctrl-D there
+  means no.
 
 ## v1.138.1
 
