@@ -1631,6 +1631,7 @@ class Handler(BaseHTTPRequestHandler):
             d["newest"] = _version.newest()
         elif self.login_id and isinstance(self.login_marker, tuple):
             d["phone"] = True
+            d["scanned"] = phones.scanned(self.user, self.login_marker)
         if self.role == "user":
             # the computer's own account: a phone cannot keep this login
             # (api_phone), so the page must not offer to

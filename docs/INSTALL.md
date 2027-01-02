@@ -748,16 +748,21 @@ pauses. Existing logins keep their settings.
 Print it, or photograph it with another phone. To open your chats
 again, join the same Wi-Fi and point the phone's camera at its code.
 No invitation is needed, so keep the card private. Confirming a new
-card replaces the old one. A card written by hand still works, with an
-invitation. A new invitation for the same person also
-needs the card or approval from their signed-in browser. A personal
-login from an earlier version still works. Use it on the secure page
-and choose **Remember this phone** under settings. A browser can lose
-site data. Switching browsers, addresses or ports can also require
-recovery. Save a card or check another login before signing out.
+card replaces the old one and signs out phones that scanned it. A
+phone that scanned a card cannot make a new one. A card written by
+hand still works, with an invitation. A new invitation for the same
+person also needs the card or approval from their signed-in browser. A
+personal login from an earlier version still works. Use it on the
+secure page and choose **Remember this phone** under settings. A
+browser can lose site data. Switching browsers, addresses or ports can
+also require recovery. Save a card or check another login before
+signing out.
 
 In the admin's settings, enter the person's name and choose **Manage
 phones** to rename or disconnect one phone. This preserves chats.
+If a card is lost, choose **Cancel recovery card** there. It also signs
+out phones that scanned the card. Check first that the person has
+another phone signed in, or their chats stay locked.
 Removing a user deletes their data. If no way back remains, choose a
 separate new name to start again. The owner cannot reopen old chats
 with an invitation. The usual retention rules still apply.

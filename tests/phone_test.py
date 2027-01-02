@@ -230,6 +230,38 @@ class Phones(unittest.TestCase):
         self.assertEqual(self.call("/api/me", headers=self.call("/api/phone", scan)["headers"])["user"], "guest")
         self.call("/api/phone", dict(action="return", name="guest", secret=scan["secret"]))
 
+    def test_card_found(self):
+        """Whoever finds a card gets in, and no further: they cannot replace
+        it, and a new card or the computer's owner puts them out."""
+        first = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
+                                             secret=secrets.token_hex(32), label="first"))["headers"]
+
+        def scan(card, expect=200):
+            body = dict(action="card", name="guest", card=card, secret=secrets.token_hex(32), label="found")
+            return body["secret"], self.call("/api/phone", body, expect=expect).get("headers")
+
+        def out(secret, login):
+            self.call("/api/me", headers=login, expect=401)
+            self.call("/api/phone", dict(action="return", name="guest", secret=secret), expect=401)
+
+        card, new = secrets.token_hex(20), secrets.token_hex(20)
+        self.call("/api/my-phone", dict(action="card", card=card), first)
+        secret, found = scan(card)
+        self.assertTrue(self.call("/api/me", headers=found)["scanned"])
+        self.assertFalse(self.call("/api/me", headers=first)["scanned"])
+        self.call("/api/my-phone", dict(action="card", card=new), found, 409)
+        self.call("/api/my-phone", dict(action="remember", secret=secrets.token_hex(32), label="x"), found, 409)
+        self.call("/api/my-phone", dict(action="card", card=new), first)
+        out(secret, found)
+        scan(card, 401)
+        secret, found = scan(new)
+        self.assertTrue(self.owner("list")["card"])
+        self.owner("remove", id="card")
+        out(secret, found)
+        scan(new, 401)
+        self.assertEqual((self.owner("list")["card"], len(self.owner("list")["devices"])), (False, 1))
+        self.call("/api/me", headers=first)
+
     def test_upgrade(self):
         legacy = self.call("/api/users", {"name": "guest"}, self.admin)["token"]
         old = self.call("/api/login", {"token": legacy})["headers"]
