@@ -1,5 +1,10 @@
 # Changelog
 
+## v1.139
+
+- `sk update --dry-run` no longer says it could not reach the release when
+  the update itself works.
+
 ## v1.138.1
 
 - S2: A chat answers general questions again, such as history or cooking.

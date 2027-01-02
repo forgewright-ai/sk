@@ -643,7 +643,10 @@ def _release(repo, lock, origin=None):
         if dry:
             # Keep credentials out of argv. A relative origin is relative
             # to the installed checkout, even for this temporary fetch.
+            # An install holds no old file contents (get's blob:none), and a
+            # small fetch can build on one: promisor lets git ask for it.
             rc, why = _git_said(["--git-dir", repo, "--config-env=remote.preview.url=SPARK_PREVIEW_URL",
+                                "-c", "remote.preview.promisor=true",
                                 "fetch", "-q", "--tags", "preview", "+refs/heads/*:refs/remotes/origin/*"],
                                timeout=30, env=dict(os.environ, SPARK_PREVIEW_URL=origin))
         else:

@@ -220,6 +220,30 @@ RELSPARK="$T/rel/bin/spark"
 r=$(row "$RELSPARK")
 [ "$r" = "warn: v1.0 is not signed" ] && ok "signed row: warns at an unsigned tag" || bad "signed row at v1.0: $r"
 
+# 5b. an install holds no old file contents (get clones with blob:none),
+#     and a small fetch can build on one it lacks: the preview still reads
+big() { seq "$1" 9000 > "$T/big"; git -C "$T/big.git" hash-object -w "$T/big"; }
+git clone -q --bare "$T/origin.git" "$T/big.git"
+git -C "$T/big.git" config uploadpack.allowFilter true
+git -C "$T/big.git" config uploadpack.allowAnySHA1InWant true
+step() { # step PARENT BLOB: a commit on PARENT with the blob as `big`
+    st=$(GIT_INDEX_FILE="$T/big-index" sh -c 'git -C "$1" read-tree "$2" && git -C "$1" update-index --add --cacheinfo "100644,$3,big" && git -C "$1" write-tree' sh "$T/big.git" "$1^{tree}" "$2")
+    git -C "$T/big.git" commit-tree "$st" -p "$1" -m "update_test: big"
+}
+b1=$(step "$base" "$(big 1)")
+b2=$(step "$b1" "$(echo small | git -C "$T/big.git" hash-object -w --stdin)")
+git -C "$T/big.git" update-ref "refs/heads/$branch" "$b2"
+git -C "$T/big.git" tag -f v1.0 "$b2" >/dev/null
+git -C "$T/big.git" tag -d v1.1 >/dev/null
+git clone -q --no-checkout --filter=blob:none "file://$T/big.git" "$T/thin"
+git -C "$T/thin" checkout -q --detach v1.0
+b3=$(step "$b2" "$(big 2)")
+git -C "$T/big.git" update-ref "refs/heads/$branch" "$b3"
+git -C "$T/big.git" -c gpg.format=ssh -c user.signingkey="$T/key" tag -s -m v1.1 v1.1 "$b3"
+git -C "$T/big.git" repack -adfq
+out=$("$T/thin/bin/spark" update --dry-run 2>&1) && printf '%s\n' "$out" | grep -q '^would  release      1.1, ' \
+    && ok "an install without old file contents: --dry-run reads the release" || bad "partial clone --dry-run: $out"
+
 # A tag first seen by a preview must stay outside the installed refs.
 git -C "$T/rel" update-ref -d refs/tags/v1.1
 refs=$(git -C "$T/rel" show-ref)
