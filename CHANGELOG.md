@@ -11,6 +11,8 @@
 - The recovery card for a phone is a code to scan. Print it, or photograph
   it with another phone. Scanning it on the computer's Wi-Fi opens your
   chats, with no invitation and nothing to type. Older cards still work.
+- `sk` followed by a question answers general questions, such as history or
+  cooking, as a chat has since v1.138.1.
 - `sk voice on` works on a new computer. It picks a voice by itself, and
   `sk awaken` is no longer needed first.
 - `sk serve off` and `sk uninstall` no longer report a failure when sk's
