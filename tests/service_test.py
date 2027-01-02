@@ -859,6 +859,27 @@ echo "TimeoutStopFailureMode=abort"
             self.assertEqual(stopped, [["disable", "--runtime", "--now", name]])
             self.assertTrue(path.is_symlink())
 
+    def test_disable_a_unit_already_stopped(self):
+        """systemd fails --now on a linked unit that is not loaded."""
+        from spark import lifecycle, engine
+        name = "spark-serve.service"
+        path = self.units / name
+        path.symlink_to(lifecycle.unit_source(name))
+
+        def result(args, timeout=5):
+            if args[0] == "is-enabled":
+                return (0, "enabled", "") if os.path.lexists(path) else (4, "not-found", "")
+            if args[0] == "is-active":
+                return 3, "inactive", ""
+            if args[0] == "disable":
+                path.unlink()
+                return (5 if "--now" in args else 0), "", ""
+            return 0, "", ""
+
+        with patch.object(lifecycle, "USER", self.units), patch.object(engine, "sysctl", side_effect=result):
+            lifecycle.disable(name)
+        self.assertFalse(os.path.lexists(path))
+
     def test_unknown_unit_state_does_not_unlink(self):
         from spark import lifecycle
         path = self.units / "spark-serve.service"

@@ -13,6 +13,8 @@
   chats, with no invitation and nothing to type. Older cards still work.
 - `sk voice on` works on a new computer. It picks a voice by itself, and
   `sk awaken` is no longer needed first.
+- `sk serve off` and `sk uninstall` no longer report a failure when sk's
+  services were already stopped.
 - The question before a tool call shows each value in full. Ctrl-D there
   means no.
 

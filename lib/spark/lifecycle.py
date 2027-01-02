@@ -357,7 +357,10 @@ def disable(name):
         raise ValueError("unrecognized unit -- inspect " + name)
     en, active = unit_state(name)
     if en in ("enabled", "enabled-runtime"):
-        cmd = ["disable"] + (["--runtime"] if en == "enabled-runtime" else []) + ["--now", name]
+        # disable drops the link first: --now then fails on a unit that is
+        # already stopped, and so no longer loaded
+        now = [] if active in ("inactive", "failed") else ["--now"]
+        cmd = ["disable"] + (["--runtime"] if en == "enabled-runtime" else []) + now + [name]
     elif active not in ("inactive", "failed"):
         cmd = ["stop", name]
     else:
