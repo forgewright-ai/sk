@@ -16,6 +16,7 @@ import time
 import unittest
 
 import smoke
+from spark import qr
 
 ROOT = Path(__file__).resolve().parents[1]
 SPARK = [sys.executable, str(ROOT / "bin/spark")]
@@ -211,6 +212,23 @@ class Phones(unittest.TestCase):
         self.call("/api/phone", dict(request, card=replacement))
         self.call("/api/users/guest", headers=self.admin, expect=200, delete=True)
         self.call("/api/me", headers=second, expect=401)
+
+    def test_card_code(self):
+        """The card's QR signs a browser in with no invitation."""
+        req = dict(action="claim", ticket=self.invite(), secret=secrets.token_hex(32), label="first")
+        first = self.call("/api/phone", req)["headers"]
+        card, old = secrets.token_hex(20), secrets.token_hex(20)
+        drawn = self.call("/api/my-phone", {"action": "card-link", "card": card}, first)
+        self.assertEqual(drawn, {"qr": qr.encode("%s/#c=%sguest" % (self.url, card))})
+        self.assertTrue(drawn["qr"])
+        scan = dict(action="card", name="guest", card=card, secret=secrets.token_hex(32), label="next")
+        self.call("/api/phone", scan, expect=401)       # drawn, not kept yet
+        self.call("/api/my-phone", dict(action="card", card=old), first)
+        self.call("/api/my-phone", dict(action="card", card=card), first)
+        for wrong in ({"card": old}, {"name": "nobody"}):
+            self.call("/api/phone", dict(scan, **wrong), expect=401)
+        self.assertEqual(self.call("/api/me", headers=self.call("/api/phone", scan)["headers"])["user"], "guest")
+        self.call("/api/phone", dict(action="return", name="guest", secret=scan["secret"]))
 
     def test_upgrade(self):
         legacy = self.call("/api/users", {"name": "guest"}, self.admin)["token"]

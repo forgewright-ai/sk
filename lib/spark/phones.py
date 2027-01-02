@@ -237,6 +237,14 @@ class Invitations:
         if action == "return":
             name = body.get("name")
             return (name,) + resume(name, body.get("secret"))
+        if action == "card":
+            # the card's QR: it signs a browser in on its own, as the
+            # card says. An unknown name and a wrong card look the same.
+            name = body.get("name")
+            require(isinstance(name, str) and users.NAME_RE.fullmatch(name) and _hex(body.get("card"), 40))
+            generation = users.verifier(name)
+            require(generation and name != users.account()[0], "denied")
+            return (name,) + change(name, dict(body, action="claim"), marker=generation)
         require(self.current(), "expired")
         if action == "start":
             require(not self.ticket, "busy")

@@ -2046,7 +2046,8 @@ and may change freely.
    invitation or reopens a registered browser. Requests time out
    after ten minutes or when the server restarts. /api/my-phone
    needs a personal browser session. It registers an existing login,
-   saves a private recovery card or approves another browser.
+   saves a private recovery card or approves another browser. Its
+   `card-link` action returns `qr`, the card's code, and saves nothing.
    A new invitation alone cannot unlock existing chats.
    A phone gets a 12-hour session. The browser can open a fresh one
    using its own secret. A phones file beside the personal key holds
@@ -2123,10 +2124,13 @@ and may change freely.
    `sk serve boot --confirm` can apply that request. A request
    expires in five minutes or when the process stops.
    `POST /api/phone` starts, polls and claims the single invitation,
-   or renews a browser login. `POST /api/my-phone` requires the user's
+   or renews a browser login. Its `card` action signs a browser in
+   with a name and that person's recovery card, and no invitation. The
+   card's code opens the page with both in the fragment, which no
+   browser sends. `POST /api/my-phone` requires the user's
    own cookie. It approves another device, remembers a personal login
-   or replaces an offline recovery card. Existing accounts always need
-   their own approval or recovery card in addition to the invitation.
+   or replaces an offline recovery card. With an invitation, an
+   existing account also needs its own approval or recovery card.
    Phone sessions last up to 12 hours. Temporary access has no reusable
    wrap. Sign-out removes the device. The server stores up to 20 named
    devices per account, each with a separate wrap of the same data key.

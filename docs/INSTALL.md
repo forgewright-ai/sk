@@ -744,9 +744,12 @@ pauses. Existing logins keep their settings.
    this browser. The computer must be awake, with the page and model
    running. A successful login alone does not check the model.
 
-**Keep a way back in.** In settings, write down a personal recovery
-card offline and check your copy. Keep it private. Confirming a new
-card replaces the old one. A new invitation for the same person also
+**Keep a way back in.** In settings, choose **Save recovery card**.
+Print it, or photograph it with another phone. To open your chats
+again, join the same Wi-Fi and point the phone's camera at its code.
+No invitation is needed, so keep the card private. Confirming a new
+card replaces the old one. A card written by hand still works, with an
+invitation. A new invitation for the same person also
 needs the card or approval from their signed-in browser. A personal
 login from an earlier version still works. Use it on the secure page
 and choose **Remember this phone** under settings. A browser can lose

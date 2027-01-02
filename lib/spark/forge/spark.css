@@ -334,7 +334,12 @@ pre.block { margin: 0.4rem 0 0; overflow-x: auto; white-space: pre; }
   .top, .tabs, .composer, .ask, .actions, button { display: none !important; }
   .card, .step, .log, .transcript { border-color: #999; max-height: none; box-shadow: none; }
   body { background: #fff; color: #000; display: block; }
+  /* a recovery card prints alone, whatever the theme */
+  body:has(.print-card) * { visibility: hidden; }
+  .print-card, .print-card * { visibility: visible !important; color: #000 !important; }
+  .print-card { position: absolute; top: 0; left: 0; }
 }
+.print-card { display: grid; gap: .75rem; }
 
 /* The same page, with one question at a time on a phone. */
 .phone-card { display: grid; gap: 1rem; font-size: 1.125rem; text-align: left; overflow-wrap: anywhere; }

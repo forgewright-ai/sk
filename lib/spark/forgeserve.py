@@ -650,6 +650,12 @@ class ForgeServer(ThreadingHTTPServer):
         url = self.trust_url or page
         return {"link": url, "page": page, "qr": qr.encode(url) or [], "root": self.root_print}
 
+    def card_link(self, name, card):
+        """What a recovery card's QR opens. The card rides the fragment,
+        which no browser sends; `qr` is [] when the address is too long."""
+        link = "%s/#c=%s%s" % (link_url(self.cfg, self.url), card, name)
+        return {"qr": qr.encode(link) or []}
+
     def page_task(self, token, thread=None):
         """Short-lived admin-only outcomes independent of retained chats.
         Losing a handle never silently creates an empty replacement."""
@@ -1422,6 +1428,9 @@ class Handler(BaseHTTPRequestHandler):
                     phones.require(marker and self.server.session_of(self.login_id), "expired")
                     if action in ("approve", "status"):
                         result = invitations.personal(self.user, self.login_id, body)
+                    elif action == "card-link":     # drawn first, kept by "card"
+                        phones.require(phones._hex(body.get("card"), 40))
+                        result = self.server.card_link(self.user, body["card"])
                     else:
                         phones.require(action == "card" or (action == "remember" and not isinstance(marker, tuple)))
                         result = phones.change(self.user, body, marker=marker, dk=self.dk)
