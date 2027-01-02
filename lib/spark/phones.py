@@ -119,19 +119,6 @@ def active(name, marker):
         return False
 
 
-def scanned(name, marker):
-    """Did this browser come in with the card alone? Whoever finds a card
-    can, so such a browser never replaces it, and leaves with it."""
-    try:
-        return _read(name, marker[0]).get(marker[1], {}).get("scanned") is True
-    except (OSError, Refused):
-        return False
-
-
-def _drop_card(rows):
-    return {i: row for i, row in rows.items() if i != "card" and not row.get("scanned")}
-
-
 def _open(rows, name, generation, ident, secret):
     require(ident in rows and rows[ident]["key"], "denied")
     try:
@@ -162,18 +149,14 @@ def change(name, body, *, marker=None, dk=None):
         if marker is not None:
             if isinstance(marker, tuple):
                 require(marker[1] in rows, "expired")
-                require(body.get("action") != "card" or not rows[marker[1]].get("scanned"), "card")
                 marker = marker[0]
             require(generation == marker, "expired")
         action = body.get("action")
         result = {"ok": True}
         if action == "list":
-            return {"card": "card" in rows,
-                    "devices": [{"id": i[:24], "label": v["label"]}
+            return {"devices": [{"id": i[:24], "label": v["label"]}
                                 for i, v in rows.items() if i != "card"]}
-        if action == "remove" and body.get("id") == "card":
-            rows = _drop_card(rows)
-        elif action in ("remove", "rename"):
+        if action in ("remove", "rename"):
             ident = next((i for i in rows if i != "card" and i[:24] == body.get("id")), None)
             require(ident, "expired")
             if action == "remove":
@@ -183,18 +166,15 @@ def change(name, body, *, marker=None, dk=None):
         elif action == "card":
             card = body.get("card")
             require(dk and marker and _hex(card, 40))
-            rows = _drop_card(rows)
             rows["card"] = dict(label="", key=vault.wrap_key(
                 dk, card, _aad(name, generation, "card")))
-        elif action in ("claim", "remember", "scan"):
+        elif action in ("claim", "remember"):
             require(marker)
             if dk is None:
                 card = body.get("card")
                 require(_hex(card, 40), "locked")
                 dk = _open(rows, name, generation, "card", card)
             ident = _add(rows, name, generation, dk, body)
-            if action == "scan":
-                rows[ident]["scanned"] = True
             result = dk, (generation, ident)
         else:
             raise Refused("invalid")
@@ -257,14 +237,6 @@ class Invitations:
         if action == "return":
             name = body.get("name")
             return (name,) + resume(name, body.get("secret"))
-        if action == "card":
-            # the card's QR: it signs a browser in on its own, as the
-            # card says. An unknown name and a wrong card look the same.
-            name = body.get("name")
-            require(isinstance(name, str) and users.NAME_RE.fullmatch(name) and _hex(body.get("card"), 40))
-            generation = users.verifier(name)
-            require(generation and name != users.account()[0], "denied")
-            return (name,) + change(name, dict(body, action="scan"), marker=generation)
         require(self.current(), "expired")
         if action == "start":
             require(not self.ticket, "busy")

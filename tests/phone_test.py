@@ -214,53 +214,20 @@ class Phones(unittest.TestCase):
         self.call("/api/me", headers=second, expect=401)
 
     def test_card_code(self):
-        """The card's QR signs a browser in with no invitation."""
+        """The card's QR fills the card in. It opens nothing without an invitation."""
         req = dict(action="claim", ticket=self.invite(), secret=secrets.token_hex(32), label="first")
         first = self.call("/api/phone", req)["headers"]
-        card, old = secrets.token_hex(20), secrets.token_hex(20)
+        card = secrets.token_hex(20)
         drawn = self.call("/api/my-phone", {"action": "card-link", "card": card}, first)
-        self.assertEqual(drawn, {"qr": qr.encode("%s/#c=%sguest" % (self.url, card))})
+        self.assertEqual(drawn, {"qr": qr.encode("%s/#c=%s" % (self.url, card))})
         self.assertTrue(drawn["qr"])
-        scan = dict(action="card", name="guest", card=card, secret=secrets.token_hex(32), label="next")
-        self.call("/api/phone", scan, expect=401)       # drawn, not kept yet
-        self.call("/api/my-phone", dict(action="card", card=old), first)
+        new = dict(req, secret=secrets.token_hex(32), card=card)
+        self.call("/api/phone", dict(new, ticket=self.invite()), expect=401)    # drawn, not kept yet
+        self.owner("cancel", invitation=self.owner("status")["invitation"])
         self.call("/api/my-phone", dict(action="card", card=card), first)
-        for wrong in ({"card": old}, {"name": "nobody"}):
-            self.call("/api/phone", dict(scan, **wrong), expect=401)
-        self.assertEqual(self.call("/api/me", headers=self.call("/api/phone", scan)["headers"])["user"], "guest")
-        self.call("/api/phone", dict(action="return", name="guest", secret=scan["secret"]))
-
-    def test_card_found(self):
-        """Whoever finds a card gets in, and no further: they cannot replace
-        it, and a new card or the computer's owner puts them out."""
-        first = self.call("/api/phone", dict(action="claim", ticket=self.invite(),
-                                             secret=secrets.token_hex(32), label="first"))["headers"]
-
-        def scan(card, expect=200):
-            body = dict(action="card", name="guest", card=card, secret=secrets.token_hex(32), label="found")
-            return body["secret"], self.call("/api/phone", body, expect=expect).get("headers")
-
-        def out(secret, login):
-            self.call("/api/me", headers=login, expect=401)
-            self.call("/api/phone", dict(action="return", name="guest", secret=secret), expect=401)
-
-        card, new = secrets.token_hex(20), secrets.token_hex(20)
-        self.call("/api/my-phone", dict(action="card", card=card), first)
-        secret, found = scan(card)
-        self.assertTrue(self.call("/api/me", headers=found)["scanned"])
-        self.assertFalse(self.call("/api/me", headers=first)["scanned"])
-        self.call("/api/my-phone", dict(action="card", card=new), found, 409)
-        self.call("/api/my-phone", dict(action="remember", secret=secrets.token_hex(32), label="x"), found, 409)
-        self.call("/api/my-phone", dict(action="card", card=new), first)
-        out(secret, found)
-        scan(card, 401)
-        secret, found = scan(new)
-        self.assertTrue(self.owner("list")["card"])
-        self.owner("remove", id="card")
-        out(secret, found)
-        scan(new, 401)
-        self.assertEqual((self.owner("list")["card"], len(self.owner("list")["devices"])), (False, 1))
-        self.call("/api/me", headers=first)
+        for action in ("card", "claim"):
+            self.call("/api/phone", dict(new, action=action, name="guest"), expect=409)
+        self.call("/api/phone", dict(new, ticket=self.invite()))
 
     def test_upgrade(self):
         legacy = self.call("/api/users", {"name": "guest"}, self.admin)["token"]

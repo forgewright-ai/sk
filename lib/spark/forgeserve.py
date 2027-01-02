@@ -650,10 +650,10 @@ class ForgeServer(ThreadingHTTPServer):
         url = self.trust_url or page
         return {"link": url, "page": page, "qr": qr.encode(url) or [], "root": self.root_print}
 
-    def card_link(self, name, card):
+    def card_link(self, card):
         """What a recovery card's QR opens. The card rides the fragment,
         which no browser sends; `qr` is [] when the address is too long."""
-        link = "%s/#c=%s%s" % (link_url(self.cfg, self.url), card, name)
+        link = "%s/#c=%s" % (link_url(self.cfg, self.url), card)
         return {"qr": qr.encode(link) or []}
 
     def page_task(self, token, thread=None):
@@ -1430,7 +1430,7 @@ class Handler(BaseHTTPRequestHandler):
                         result = invitations.personal(self.user, self.login_id, body)
                     elif action == "card-link":     # drawn first, kept by "card"
                         phones.require(phones._hex(body.get("card"), 40))
-                        result = self.server.card_link(self.user, body["card"])
+                        result = self.server.card_link(body["card"])
                     else:
                         phones.require(action == "card" or (action == "remember" and not isinstance(marker, tuple)))
                         result = phones.change(self.user, body, marker=marker, dk=self.dk)
@@ -1631,7 +1631,6 @@ class Handler(BaseHTTPRequestHandler):
             d["newest"] = _version.newest()
         elif self.login_id and isinstance(self.login_marker, tuple):
             d["phone"] = True
-            d["scanned"] = phones.scanned(self.user, self.login_marker)
         if self.role == "user":
             # the computer's own account: a phone cannot keep this login
             # (api_phone), so the page must not offer to

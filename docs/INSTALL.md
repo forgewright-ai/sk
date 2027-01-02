@@ -745,12 +745,12 @@ pauses. Existing logins keep their settings.
    running. A successful login alone does not check the model.
 
 **Keep a way back in.** In settings, choose **Save recovery card**.
-Print it, or photograph it with another phone. To open your chats
-again, join the same Wi-Fi and point the phone's camera at its code.
-No invitation is needed, so keep the card private. Confirming a new
-card replaces the old one and signs out phones that scanned it. A
-phone that scanned a card cannot make a new one. A card written by
-hand still works, with an invitation. A new invitation for the same
+Print it, or photograph it with another phone. Keep it private.
+Confirming a new card replaces the old one. After a lost phone, the
+owner opens an invitation. On the new phone, follow its setup, then
+point the camera at the card's code and choose **Join with an
+invitation**. Stop at any security warning. You can also type the
+card. Once you are in, save a new card. A new invitation for the same
 person also needs the card or approval from their signed-in browser. A
 personal login from an earlier version still works. Use it on the
 secure page and choose **Remember this phone** under settings. A
@@ -760,9 +760,6 @@ signing out.
 
 In the admin's settings, enter the person's name and choose **Manage
 phones** to rename or disconnect one phone. This preserves chats.
-If a card is lost, choose **Cancel recovery card** there. It also signs
-out phones that scanned the card. Check first that the person has
-another phone signed in, or their chats stay locked.
 Removing a user deletes their data. If no way back remains, choose a
 separate new name to start again. The owner cannot reopen old chats
 with an invitation. The usual retention rules still apply.

@@ -2127,16 +2127,12 @@ and may change freely.
    `sk serve boot --confirm` can apply that request. A request
    expires in five minutes or when the process stops.
    `POST /api/phone` starts, polls and claims the single invitation,
-   or renews a browser login. Its `card` action signs a browser in
-   with a name and that person's recovery card, and no invitation. The
-   card's code opens the page with both in the fragment, which no
-   browser sends. A browser that came in this way cannot replace the
-   card. A new card, or removing `card` by the owner, ends the old
-   card and every browser that came in with it. `POST /api/my-phone`
-   requires the user's own cookie. It approves another device,
-   remembers a personal login or replaces an offline recovery card.
-   With an invitation, an existing account also needs its own approval
-   or recovery card.
+   or renews a browser login. `POST /api/my-phone` requires the user's
+   own cookie. It approves another device, remembers a personal login
+   or replaces an offline recovery card. The card's code opens the
+   page with the card in the fragment, which no browser sends, and the
+   page fills it in. Existing accounts always need their own approval
+   or recovery card in addition to the invitation.
    Phone sessions last up to 12 hours. Temporary access has no reusable
    wrap. Sign-out removes the device. The server stores up to 20 named
    devices per account, each with a separate wrap of the same data key.
