@@ -2435,12 +2435,8 @@ def cmd_voice(args):
         return show(cfg)
     word, rest = args[0].lower(), args[1:]
     if word == "on" and not rest:
-        from . import look
-        if not look.awake():
-            say(hinted("%s voice -- no voice of its own yet -- sk awaken, or sk voice clear") % MARK)
-            return 1
         r = read_recipe()
-        if r is None:
+        if r is None:       # never awakened: the plain temperament's voice
             from . import awaken, words
             r = write_recipe(mint(words.temper(), awaken._seed(cfg)))
             say("* its voice: %s" % describe(r))

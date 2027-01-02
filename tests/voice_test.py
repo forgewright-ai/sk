@@ -91,7 +91,7 @@ os.makedirs(os.environ["SPARK_SYS_MODULE"])
 from fixtures import sk_first  # noqa: E402
 sk_first()
 sys.path.insert(0, os.path.join(REPO, "lib"))
-from spark import IS_MAC, config, voice  # noqa: E402
+from spark import IS_MAC, config, look, voice  # noqa: E402
 
 FAILED = 0
 
@@ -993,8 +993,11 @@ check("spark voice off: SPARK_VOICE=off", rc == 0 and "SPARK_VOICE=off\n" in sen
 rc, out = spark("voice", "test")
 check("spark voice test while off: says so, exit 1", rc == 1 and "off" in out, out)
 rc, out = spark("voice", "on")
-check("spark voice on, unawakened: refused, naming spark awaken and clear",
-      rc == 1 and "sk awaken" in out and "sk voice clear" in out and "SPARK_VOICE=on" not in senv(), out)
+check("spark voice on, unawakened: a voice of its own is picked and kept, as the README says",
+      rc == 0 and "* its voice: " in out and "SPARK_VOICE=on\n" in senv() and voice.read_recipe()
+      and not look.awake(), out)
+spark("voice", "off")
+os.remove(voice.RECIPE_FILE)
 stub("defaults", "#!/bin/sh\necho 1\n")
 os.makedirs(os.path.join(proc, "4545"))
 with open(os.path.join(proc, "4545", "comm"), "w") as f:

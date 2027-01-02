@@ -8,6 +8,8 @@
   when the computer has a second one.
 - With your own change to sk's service, `sk serve off` and `sk uninstall`
   refuse before they touch anything, and say the way out.
+- `sk voice on` works on a new computer. It picks a voice by itself, and
+  `sk awaken` is no longer needed first.
 - The question before a tool call shows each value in full. Ctrl-D there
   means no.
 

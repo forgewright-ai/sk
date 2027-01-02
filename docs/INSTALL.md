@@ -537,8 +537,9 @@ The voice. `sk voice` reads aloud and listens, on this machine.
 - `off`: silent. The default.
 - `clear`: a plain voice for low vision. It reads commands with their
   symbols, the hints, the steps of `sk do` and the chat's replies.
-- `on`: the voice `sk awaken` picked for this machine, plain, with
-  no effect. It reads the chat's replies.
+- `on`: this machine's own voice, plain, with no effect. `sk awaken`
+  picks it, or `sk voice on` when there is none yet. It reads the
+  chat's replies.
 
 `Esc v` listens. A pause ends it, and your words land in the line.
 Nothing runs until you press `Enter`. `Esc x` stops the speaking. After

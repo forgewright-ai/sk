@@ -645,8 +645,8 @@ Runtime paths. Config is `~/.config/spark/`: `site.env`, `spark.env`,
 `privacy-terms`, `soul`, `personality`, `faces`, `voice` and `memory`
 (the pre-v1.4 facts file, read until the first write). `voice` (0600)
 is the machine's own voice, `KEY=value`: `SID` and `SID_PT`, its two
-speakers. Awaken writes it, or `sk voice on` on an awake
-machine that has none. `personality` (0600) is the paragraph
+speakers. Awaken writes it, or `sk voice on` on a machine
+that has none. `personality` (0600) is the paragraph
 `sk awaken` writes after the soul's fixed core. `faces` (0600) is
 `MOOD=frame` per line, every mood, plus `RATE=` and `TEMPER=`. Awaken
 writes it, and every face passes `look.clean` when it is stored and
